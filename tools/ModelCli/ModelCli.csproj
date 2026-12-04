@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <LangVersion>9.0</LangVersion>
+    <AssemblyName>Rougelike.ModelCli</AssemblyName>
+    <RootNamespace>Rougelike.Cli</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The Model and the engine-free half of the shared layer are compiled from the
+         Unity project itself, so the CLI can never drift from what the game runs. -->
+    <Compile Include="../../Assets/Model/**/*.cs" LinkBase="Model" />
+    <Compile Include="../../Packages/com.rougelike.core/Runtime/**/*.cs" LinkBase="Core" />
+    <Compile Include="*.cs" />
+  </ItemGroup>
+
+</Project>
