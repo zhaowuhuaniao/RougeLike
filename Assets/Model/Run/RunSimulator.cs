@@ -9,6 +9,7 @@ namespace Rougelike.Model
     {
         public int Runs;
         public int Clears;
+        public int Stalled;
         public int SeedBase;
         public readonly Dictionary<DeathCause, int> Deaths = new Dictionary<DeathCause, int>();
         public double AvgTurns;
@@ -25,6 +26,7 @@ namespace Rougelike.Model
                 ["runs"] = Runs,
                 ["seedBase"] = SeedBase,
                 ["clears"] = Clears,
+                ["stalled"] = Stalled,
                 ["avgTurns"] = Math.Round(AvgTurns, 2),
                 ["avgFood"] = Math.Round(AvgFood, 2),
                 ["maxTurns"] = MaxTurns,
@@ -41,6 +43,7 @@ namespace Rougelike.Model
     public static class RunSimulator
     {
         private const int MaxTurnsPerRun = 10000;
+        private const int StuckTurns = 400;
 
         public static SimulationReport Simulate(GameConfig config, int runs, int seedBase)
         {
@@ -53,14 +56,25 @@ namespace Rougelike.Model
                 var seed = seedBase + i;
                 var run = LevelGenerator.CreateRun(config, seed);
                 var rng = new RandomSource(seed ^ 0x5F3759DF);
+                var foodBefore = 0;
                 var turns = 0;
+                var lastFoodTurn = 0;
 
                 while (run.Status == RunStatus.Playing && turns < MaxTurnsPerRun)
                 {
                     var dir = ChooseDirection(run, rng);
                     run.Step(dir);
                     turns++;
+                    if (run.FoodEaten != foodBefore)
+                    {
+                        foodBefore = run.FoodEaten;
+                        lastFoodTurn = turns;
+                    }
+                    // A greedy policy can orbit a blocked goal forever; report it instead of
+                    // pretending the run lasted 10000 turns.
+                    if (turns - lastFoodTurn > StuckTurns) break;
                 }
+                if (run.Status == RunStatus.Playing) report.Stalled++;
 
                 totalTurns += turns;
                 totalFood += run.FoodEaten;

@@ -46,3 +46,6 @@ Thumbs.db
 
 # Generated screenshots and reports
 /out/
+
+# Generated content mirror for player builds (tools/pack.ps1)
+/Assets/StreamingAssets/Content/

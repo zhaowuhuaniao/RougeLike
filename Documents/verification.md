@@ -1,0 +1,116 @@
+# 验证记录
+
+每条检查都做过「故意改坏 → 确认报错 → 改回 → 确认通过」。下面贴的是实际输出，不是概括。
+
+## 1. `--check` 的反向验证
+
+### A. 代码引用了不存在的界面 key
+
+改坏：新建 `tools/_probe.cs`，内容 `// probe: static readonly string Bad = "ui.does_not_exist";`。
+
+```
+check: 13 ui keys, languages: zh, en
+ERROR code references missing ui key 'ui.does_not_exist'
+CHECK FAILED (1 errors)
+```
+
+改回后：`CHECK OK`。
+
+### B. ui.csv 某行缺英文列
+
+改坏：`ui.hud.level,第 {0} 层,Level {0}` → `ui.hud.level,第 {0} 层,`。
+
+```
+check: 13 ui keys, languages: zh, en
+ERROR ui.csv: ui.hud.level: missing 'en' translation
+CHECK FAILED (1 errors)
+```
+
+### C. 代码引用了不存在的资源 key
+
+改坏：`// probe: static readonly string Bad = "sfx.does_not_exist";`
+
+```
+check: 13 ui keys, languages: zh, en
+ERROR code references missing asset key 'sfx.does_not_exist'
+CHECK FAILED (1 errors)
+```
+
+### D. 数值超出规则允许范围
+
+改坏：`Content/data/game.json` 的 `board.columns` 从 16 改成 2。
+
+```
+check: 13 ui keys, languages: zh, en
+ERROR Content\data\game.json: board.columns must be 8..64 (got 2)
+CHECK FAILED (1 errors)
+```
+
+改回后：
+
+```
+check: 13 ui keys, languages: zh, en
+CHECK OK
+```
+
+## 2. `--simulate`
+
+```
+simulate: 30 runs, seed 12345..12374
+  avg turns: 52.30   avg food: 4.43   max turns: 93   max food: 6
+  clears: 24
+  deaths/wall: 6
+```
+
+## 3. `--play`（最小可玩流程，Model 层）
+
+```
+play: seed=12345 level=1 turns=8
+  t  1 Down  head=(8,5) len=3 food=0 status=Playing
+  t  2 Left  head=(7,5) len=3 food=0 status=Playing
+  t  3 Left  head=(6,5) len=3 food=0 status=Playing
+  t  4 Left  head=(5,5) len=3 food=0 status=Playing
+  t  5 Down  head=(5,4) len=3 food=0 status=Playing
+  t  6 Down  head=(5,3) len=3 food=0 status=Playing
+  t  7 Down  head=(5,2) len=3 food=0 status=Playing
+  t  8 Left  head=(4,2) len=3 food=0 status=Playing
+play: final status=Playing cause=None turns=8 food=0
+```
+
+## 4. 场景真的能跑（PlaySmoke，Unity batchmode）
+
+```
+[Bootstrap] pid=18048 seed=12345 test=True saves=E:\Unity\Project01\Roge\Rougelike\Temp\TestSaves debug=http://127.0.0.1:7300/
+SMOKE OK status=Playing turn=0 length=3 seed=12345 test=True
+```
+
+`test=True` 说明 batchmode 启动自动进入测试模式：存档落在 `Temp/TestSaves`，不碰玩家存档。
+
+## 5. 离屏截图（`--shot`）
+
+```
+SHOT OK E:\Unity\Project01\Roge\Rougelike\out\shot-board.png 960x720 seed=12345 level=1
+```
+
+截图里能看到 HUD（`第 1 层  回合 0  食物 0/5  进行中`）、蛇（三格，头更亮）、红色食物、紫色陷阱、灰色墙。
+
+## 6. 调试接口（真实进程，外部 HTTP 客户端）
+
+进入播放模式后，`http://127.0.0.1:7300`：
+
+```
+GET /pid   -> {"pid":20100,"endpoint":"http://127.0.0.1:7300/"}
+GET /state -> {"pid":20100,"seed":12345,"level":1,"status":"playing","turn":0,...,
+               "snake":[[8,6],[7,6],[6,6]],"hazards":[[3,3],[15,3],[0,5],[11,9]]}
+POST /action {"action":"move","args":{"dir":"down"}}
+           -> {"ok":true,"moved":true,"ate":false,"died":false,"turn":1,"status":"playing"}
+GET /state -> turn=1 head=8,5 length=3
+GET /shot?width=480&height=360 -> 7609 字节 PNG，画面与新状态一致
+POST /quit -> {"ok":true,"quitting":true}，随后 Unity 进程退出
+```
+
+## 7. 待补的检查（已知缺口）
+
+- 还没有「死亡后按 R 重开」的自动检查；现在只验证了 `restart` 动作返回 seed+1。
+- `--shot` 只覆盖非交互的棋盘；按钮类画面还没有，等出现按钮时补「模拟输入点一次」的检查。
+- 声音只验证了「测试模式静音」，没有验证实际播放。
