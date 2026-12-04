@@ -45,7 +45,10 @@ namespace Rougelike.EditorTools
                     go.transform.position = new Vector3(0f, 0f, -10f);
                 }
 
-                var session = GameSession.Create(content, palette, seed, null, camera);
+                var localization = new Rougelike.Core.I18n.Localization(content.Config.DefaultLanguage);
+                var uiPath = Rougelike.Core.Unity.ContentPaths.I18n("ui.csv");
+                if (File.Exists(uiPath)) localization.LoadCsv(File.ReadAllText(uiPath));
+                var session = GameSession.Create(content, palette, localization, seed, null, camera);
                 var png = Render(camera, width, height);
                 var full = Path.GetFullPath(path);
                 var dir = Path.GetDirectoryName(full);

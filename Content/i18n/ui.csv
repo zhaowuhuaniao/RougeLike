@@ -1,0 +1,14 @@
+key,zh,en
+ui.hud.level,第 {0} 层,Level {0}
+ui.hud.turn,回合 {0},Turn {0}
+ui.hud.food,食物 {0}/{1},Food {0}/{1}
+ui.status.playing,进行中,Playing
+ui.status.dead,已死亡,Dead
+ui.status.cleared,通过本层,Cleared
+ui.hint.restart,按 R 重开,R to restart
+ui.hint.next,按 Enter 进入下一层,Enter to descend
+ui.death.wall,撞墙了,You hit a wall
+ui.death.self,咬到自己了,You bit yourself
+ui.death.hazard,踩到陷阱了,You stepped on a hazard
+ui.death.starved,回合用尽了,Out of turns
+ui.title,肉鸽贪吃蛇,Roguelike Snake

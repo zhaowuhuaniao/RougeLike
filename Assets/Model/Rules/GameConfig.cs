@@ -17,6 +17,7 @@ namespace Rougelike.Model
         public double HazardChance = 0.03;
         public double WallDensity = 0.08;
         public int TurnLimit = 0;
+        public string DefaultLanguage = "zh";
 
         public static GameConfig FromJson(JsonObject root)
         {
@@ -30,7 +31,8 @@ namespace Rougelike.Model
                 FoodToDescend = o.GetInt("foodToDescend", 5),
                 HazardChance = o.GetDouble("hazardChance", 0.03),
                 WallDensity = o.GetDouble("wallDensity", 0.08),
-                TurnLimit = o.GetInt("turnLimit", 0)
+                TurnLimit = o.GetInt("turnLimit", 0),
+                DefaultLanguage = root?.GetString("locale", "zh") ?? "zh"
             };
         }
 
@@ -45,7 +47,8 @@ namespace Rougelike.Model
                 ["foodToDescend"] = FoodToDescend,
                 ["hazardChance"] = HazardChance,
                 ["wallDensity"] = WallDensity,
-                ["turnLimit"] = TurnLimit
+                ["turnLimit"] = TurnLimit,
+                ["locale"] = DefaultLanguage
             };
         }
 

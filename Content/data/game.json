@@ -1,5 +1,7 @@
 {
+  "locale": "zh",
   "board": {
+  "locale": "zh",
     "columns": 16,
     "rows": 12,
     "startLength": 3,

@@ -1,0 +1,16 @@
+{
+  "sfx": [
+    "sfx.eat",
+    "sfx.die",
+    "sfx.step",
+    "sfx.stairs"
+  ],
+  "music": [
+    "music.board"
+  ],
+  "sprites": [
+    "sprites.cell_white",
+    "sprites.food",
+    "sprites.stairs"
+  ]
+}

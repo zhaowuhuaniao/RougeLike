@@ -72,7 +72,7 @@ namespace Rougelike.Bootstrap
                 return;
             }
 
-            Localization = new Localization(LanguageArg());
+            Localization = new Localization(LanguageArg(Content.Config.DefaultLanguage));
             var uiCsv = ReadContentFile("i18n", "ui.csv");
             if (uiCsv != null) Localization.LoadCsv(uiCsv);
 
@@ -88,7 +88,7 @@ namespace Rougelike.Bootstrap
             }
             ViewCamera = camera;
 
-            Session = GameSession.Create(Content, Palette, SeedArg(), transform, camera);
+            Session = GameSession.Create(Content, Palette, Localization, SeedArg(), transform, camera);
             StartDebugServer();
 
             var debugEndpoint = DebugEndpointOrOff();
@@ -150,13 +150,13 @@ namespace Rougelike.Bootstrap
             return seed;
         }
 
-        private string LanguageArg()
+        private string LanguageArg(string fallback)
         {
             var args = Environment.GetCommandLineArgs();
             for (var i = 0; i < args.Length - 1; i++)
                 if (string.Equals(args[i], "-lang", StringComparison.OrdinalIgnoreCase))
                     return args[i + 1];
-            return "zh";
+            return fallback;
         }
     }
 }

@@ -85,8 +85,8 @@ namespace Rougelike.Screens
             camera.orthographic = true;
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = _palette?.Background ?? Color.black;
-            camera.transform.position = new Vector3((_columns - 1) * _cellSize * 0.5f, (_rows - 1) * _cellSize * 0.5f, -10f);
-            camera.orthographicSize = _rows * _cellSize * 0.5f + 0.4f;
+            camera.transform.position = new Vector3((_columns - 1) * _cellSize * 0.5f, (_rows - 1) * _cellSize * 0.5f + 1.6f, -10f);
+            camera.orthographicSize = _rows * _cellSize * 0.5f + 2.0f;
         }
 
         public void SetVisible(bool visible)
