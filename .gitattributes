@@ -1,0 +1,17 @@
+# Normalize text files to LF in the repository so Unity's serialized
+# YAML does not churn between platforms.
+* text=auto
+
+*.cs        text eol=lf
+*.unity     text eol=lf
+*.prefab    text eol=lf
+*.asset     text eol=lf
+*.mat       text eol=lf
+*.anim      text eol=lf
+*.controller text eol=lf
+*.meta      text eol=lf
+*.shader    text eol=lf
+*.compute   text eol=lf
+*.json      text eol=lf
+*.inputactions text eol=lf
+*.asmdef    text eol=lf
