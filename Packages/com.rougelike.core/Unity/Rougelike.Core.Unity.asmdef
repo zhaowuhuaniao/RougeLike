@@ -1,0 +1,16 @@
+{
+  "name": "Rougelike.Core.Unity",
+  "rootNamespace": "Rougelike.Core.Unity",
+  "references": [
+    "Rougelike.Core"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

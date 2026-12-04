@@ -1,0 +1,15 @@
+{
+  "name": "com.rougelike.core",
+  "displayName": "Rougelike Core",
+  "version": "0.1.0",
+  "unity": "6000.0",
+  "description": "自研共享层：存档、多语言、音频、对话、成就与云存档、调试接口、平台接口。游戏代码只调用这里，不在游戏里复制一份。",
+  "author": {
+    "name": "zhaowuhuaniao"
+  },
+  "keywords": [
+    "core",
+    "shared",
+    "framework"
+  ]
+}
