@@ -1,0 +1,12 @@
+{
+  "board": {
+    "columns": 16,
+    "rows": 12,
+    "startLength": 3,
+    "foodGrowth": 1,
+    "foodToDescend": 5,
+    "hazardChance": 0.03,
+    "wallDensity": 0.08,
+    "turnLimit": 0
+  }
+}

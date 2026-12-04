@@ -1,0 +1,17 @@
+{
+  "name": "Rougelike.Screens",
+  "rootNamespace": "Rougelike.Screens",
+  "references": [
+    "Rougelike.Model",
+    "Rougelike.Core"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

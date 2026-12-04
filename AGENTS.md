@@ -85,8 +85,8 @@
 | # | 砖 | 状态 |
 |---|---|---|
 | 1 | 说明书（本文件 + `CLAUDE.md` + `Documents/concept.md`） | 完成 |
-| 2 | 自研共享层 `Packages/com.rougelike.core` | 待办 |
-| 3 | 逻辑/画面分家 + 最小可玩场景 | 待办 |
+| 2 | 自研共享层 `Packages/com.rougelike.core` | 完成 |
+| 3 | 逻辑/画面分家 + 最小可玩场景 | 完成 |
 | 4 | 内容全是数据 | 待办 |
 | 5 | 自带体检 `run-game` | 待办 |
 | 6 | 本地调试接口 + 测试模式默认值 | 待办 |

@@ -1,0 +1,20 @@
+{
+  "name": "Rougelike.Bootstrap",
+  "rootNamespace": "Rougelike.Bootstrap",
+  "references": [
+    "Rougelike.Model",
+    "Rougelike.Screens",
+    "Rougelike.Core",
+    "Rougelike.Core.Unity",
+    "Unity.InputSystem"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

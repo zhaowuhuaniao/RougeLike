@@ -1,0 +1,22 @@
+{
+  "name": "Rougelike.Editor",
+  "rootNamespace": "Rougelike.EditorTools",
+  "references": [
+    "Rougelike.Bootstrap",
+    "Rougelike.Screens",
+    "Rougelike.Model",
+    "Rougelike.Core",
+    "Rougelike.Core.Unity"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

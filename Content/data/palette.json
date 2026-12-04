@@ -1,0 +1,10 @@
+{
+  "background": "#12141C",
+  "open": "#1E2230",
+  "wall": "#3A4055",
+  "snakeHead": "#7CFFB2",
+  "snakeBody": "#3DDC84",
+  "food": "#FF5D5D",
+  "stairs": "#5DA9FF",
+  "hazard": "#B061FF"
+}

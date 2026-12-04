@@ -1,0 +1,66 @@
+using System;
+using Rougelike.Core.Json;
+
+namespace Rougelike.Model
+{
+    /// <summary>
+    /// Every tunable number comes from Content/data/game.json. Defaults exist only so a
+    /// missing file fails loudly in --check instead of producing an unplayable board.
+    /// </summary>
+    public sealed class GameConfig
+    {
+        public int Columns = 16;
+        public int Rows = 12;
+        public int StartLength = 3;
+        public int FoodGrowth = 1;
+        public int FoodToDescend = 5;
+        public double HazardChance = 0.03;
+        public double WallDensity = 0.08;
+        public int TurnLimit = 0;
+
+        public static GameConfig FromJson(JsonObject root)
+        {
+            var o = root?.GetObject("board") ?? root ?? new JsonObject();
+            return new GameConfig
+            {
+                Columns = o.GetInt("columns", 16),
+                Rows = o.GetInt("rows", 12),
+                StartLength = o.GetInt("startLength", 3),
+                FoodGrowth = o.GetInt("foodGrowth", 1),
+                FoodToDescend = o.GetInt("foodToDescend", 5),
+                HazardChance = o.GetDouble("hazardChance", 0.03),
+                WallDensity = o.GetDouble("wallDensity", 0.08),
+                TurnLimit = o.GetInt("turnLimit", 0)
+            };
+        }
+
+        public JsonObject ToJson()
+        {
+            return new JsonObject
+            {
+                ["columns"] = Columns,
+                ["rows"] = Rows,
+                ["startLength"] = StartLength,
+                ["foodGrowth"] = FoodGrowth,
+                ["foodToDescend"] = FoodToDescend,
+                ["hazardChance"] = HazardChance,
+                ["wallDensity"] = WallDensity,
+                ["turnLimit"] = TurnLimit
+            };
+        }
+
+        /// <summary>Checks that only make sense for the rules themselves, shared by --check.</summary>
+        public string Validate()
+        {
+            if (Columns < 8 || Columns > 64) return $"board.columns must be 8..64 (got {Columns})";
+            if (Rows < 6 || Rows > 48) return $"board.rows must be 6..48 (got {Rows})";
+            if (StartLength < 2 || StartLength > 20) return $"board.startLength must be 2..20 (got {StartLength})";
+            if (FoodGrowth < 1 || FoodGrowth > 5) return $"board.foodGrowth must be 1..5 (got {FoodGrowth})";
+            if (FoodToDescend < 1) return $"board.foodToDescend must be >= 1 (got {FoodToDescend})";
+            if (HazardChance < 0 || HazardChance > 0.25) return $"board.hazardChance must be 0..0.25 (got {HazardChance})";
+            if (WallDensity < 0 || WallDensity > 0.3) return $"board.wallDensity must be 0..0.3 (got {WallDensity})";
+            if (TurnLimit < 0) return $"board.turnLimit must be >= 0 (got {TurnLimit})";
+            return null;
+        }
+    }
+}

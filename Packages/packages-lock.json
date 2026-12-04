@@ -1,5 +1,11 @@
 {
   "dependencies": {
+    "com.rougelike.core": {
+      "version": "file:com.rougelike.core",
+      "depth": 0,
+      "source": "embedded",
+      "dependencies": {}
+    },
     "com.unity.2d.animation": {
       "version": "13.0.6",
       "depth": 0,

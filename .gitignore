@@ -43,3 +43,6 @@ crashlytics-build.properties
 # OS cruft
 .DS_Store
 Thumbs.db
+
+# Generated screenshots and reports
+/out/
