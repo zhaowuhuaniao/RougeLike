@@ -49,3 +49,7 @@ Thumbs.db
 
 # Generated content mirror for player builds (tools/pack.ps1)
 /Assets/StreamingAssets/Content/
+
+# .NET build output for tools/ModelCli
+/tools/ModelCli/bin/
+/tools/ModelCli/obj/
