@@ -48,9 +48,34 @@
 
 # 跑一遍最小可玩流程（Model 层，无渲染）
 .\tools\run-game.ps1 --play --turns 60
+
+# 把 Content/data/palette.json 同步成美术能用的调色板（生成 Documents/palette.gpl）
+.\tools\sync-palette.ps1
+
+# 打包前内容准备：先跑 --check，再把 Content/ 镜像到 StreamingAssets（构建用）
+.\tools\pack.ps1
+
+# 导出 Demo：只裁剪副本到 out/demo-source，不动源码
+.\tools\export-demo.ps1
 ```
 
+验证结果与「改坏→报错→改回」的记录在 `Documents/verification.md`。
+
 `--check` / `--simulate` / `--play` 走 `dotnet` 控制台（秒级，不需要 Unity）；`--shot` 走 Unity batchmode 离屏渲染。
+
+## 调试接口（只在编辑器与调试构建里编译）
+
+游戏启动后在 `127.0.0.1:7300`（占用则 7301…7349）起一个只监听本机的 HTTP 服务，自动化只能通过它操作游戏：
+
+| 方法 | 路径 | 用途 |
+|---|---|---|
+| GET | `/state` | 当前状态（回合、蛇、食物、陷阱、层数、种子、pid） |
+| POST | `/action` | `{"action":"move","args":{"dir":"down"}}`，另有 `restart`、`next_level` |
+| GET | `/shot?width=960&height=720` | 当前画面 PNG（主线程离屏渲染） |
+| POST | `/quit` | 退出进程 |
+| GET | `/pid` | 进程号，重启后用它确认连的是新进程 |
+
+启动游戏供外部驱动：`Unity.exe -projectPath . -executeMethod Rougelike.EditorTools.PlaySession.Start`，日志里 `[Bootstrap] ... debug=http://127.0.0.1:7300/` 给出实际地址。发行构建里 `#if UNITY_EDITOR || DEVELOPMENT_BUILD` 会把整套接口编译掉。
 
 ## 拍板记录
 
@@ -87,7 +112,7 @@
 | 1 | 说明书（本文件 + `CLAUDE.md` + `Documents/concept.md`） | 完成 |
 | 2 | 自研共享层 `Packages/com.rougelike.core` | 完成 |
 | 3 | 逻辑/画面分家 + 最小可玩场景 | 完成 |
-| 4 | 内容全是数据 | 待办 |
-| 5 | 自带体检 `run-game` | 待办 |
-| 6 | 本地调试接口 + 测试模式默认值 | 待办 |
-| 7 | `tools/` 稳定流程脚本 | 待办 |
+| 4 | 内容全是数据 | 完成 |
+| 5 | 自带体检 `run-game` | 完成 |
+| 6 | 本地调试接口 + 测试模式默认值 | 完成 |
+| 7 | `tools/` 稳定流程脚本 | 完成 |
