@@ -5,7 +5,7 @@
   --simulate [--runs N]    headless Model runs + numeric report
   --play [--turns N]       one scripted Model run with a turn log
   --shot <screen> <png>    offscreen render of a screen (Unity batchmode)
-  --build                  force a rebuild of the CLI
+  --no-build               skip rebuilding the CLI (not recommended)
 
   Exit codes: 0 ok, 1 check/run failed, 2 usage error.
 #>
@@ -24,7 +24,7 @@ $runs = 200
 $seed = 12345
 $turns = 60
 $json = $false
-$forceBuild = $false
+$noBuild = $false
 $width = 960
 $height = 720
 
@@ -34,7 +34,7 @@ for ($i = 0; $i -lt $args.Count; $i++) {
         '--simulate' { $simulate = $true }
         '--play'     { $play = $true }
         '--json'     { $json = $true }
-        '--build'    { $forceBuild = $true }
+        '--no-build' { $noBuild = $true }
         '--runs'     { $i++; $runs = [int]$args[$i] }
         '--seed'     { $i++; $seed = [int]$args[$i] }
         '--turns'    { $i++; $turns = [int]$args[$i] }
@@ -51,7 +51,8 @@ if (-not ($check -or $simulate -or $play -or $shotScreen)) {
     exit 2
 }
 
-if ($forceBuild -or -not (Test-Path $cliDll)) {
+# Always build: a stale CLI would report numbers for code that no longer exists.
+if (-not $noBuild) {
     & dotnet build $cliProj -v q --nologo | Out-Null
     if ($LASTEXITCODE -ne 0) {
         Write-Host "FAIL: model CLI did not build"

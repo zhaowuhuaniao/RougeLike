@@ -229,7 +229,7 @@ namespace Rougelike.Cli
             {
                 Console.WriteLine($"simulate: {report.Runs} runs, seed {report.SeedBase}..{report.SeedBase + report.Runs - 1}");
                 Console.WriteLine($"  avg turns: {report.AvgTurns:F2}   avg food: {report.AvgFood:F2}   max turns: {report.MaxTurns}   max food: {report.MaxFood}");
-                Console.WriteLine($"  clears: {report.Clears}");
+                Console.WriteLine($"  clears: {report.Clears}   stalled: {report.Stalled}");
                 foreach (var pair in report.Deaths.OrderBy(p => p.Key))
                     Console.WriteLine($"  deaths/{pair.Key.ToString().ToLowerInvariant()}: {pair.Value}");
             }
