@@ -13,7 +13,7 @@ using Rougelike.Core.Unity.Diagnostics;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-namespace Rougelike.Bootstrap
+namespace Rougelike.Game
 {
     /// <summary>
     /// The only entry point in the scene: wires the shared layer, the Model and the view

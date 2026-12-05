@@ -21,8 +21,8 @@ namespace Rougelike.Core.Unity.Diagnostics
     /// </summary>
     public sealed class DebugHttpServer : IDisposable
     {
-        private const int FirstPort = 7300;
-        private const int LastPort = 7349;
+        private const int FirstPort = 8787;
+        private const int LastPort = 8836;
 
         private readonly IDebugSurface _surface;
         private readonly IPlatform _platform;
@@ -49,7 +49,15 @@ namespace Rougelike.Core.Unity.Diagnostics
         {
             if (_running) return true;
 
-            var candidates = _desiredPort > 0 ? new[] { _desiredPort } : BuildRange();
+            var explicitPort = _desiredPort;
+            if (explicitPort <= 0 &&
+                int.TryParse(Environment.GetEnvironmentVariable("PROJECT01_DEBUG_PORT"), out var fromEnvironment) &&
+                fromEnvironment > 0)
+            {
+                explicitPort = fromEnvironment;
+            }
+
+            var candidates = explicitPort > 0 ? new[] { explicitPort } : BuildRange();
             foreach (var port in candidates)
             {
                 var listener = new HttpListener();

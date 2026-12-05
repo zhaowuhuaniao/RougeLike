@@ -4,7 +4,7 @@ using Rougelike.Model.Content;
 using Rougelike.Screens;
 using UnityEngine;
 
-namespace Rougelike.Bootstrap
+namespace Rougelike.Game
 {
     /// <summary>
     /// One playable session: Model state plus the views that draw it. Views never mutate

@@ -2,7 +2,7 @@
   "name": "Rougelike.Editor",
   "rootNamespace": "Rougelike.EditorTools",
   "references": [
-    "Rougelike.Bootstrap",
+    "Rougelike.Game",
     "Rougelike.Screens",
     "Rougelike.Model",
     "Rougelike.Core",

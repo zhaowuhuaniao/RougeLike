@@ -1,6 +1,6 @@
 using System;
 using System.IO;
-using Rougelike.Bootstrap;
+using Rougelike.Game;
 using Rougelike.Model.Content;
 using Rougelike.Screens;
 using UnityEditor;

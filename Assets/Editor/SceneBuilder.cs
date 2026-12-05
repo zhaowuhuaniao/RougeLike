@@ -1,5 +1,5 @@
 using System.IO;
-using Rougelike.Bootstrap;
+using Rougelike.Game;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;

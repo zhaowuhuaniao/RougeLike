@@ -51,8 +51,8 @@ Thumbs.db
 /Assets/StreamingAssets/Content/
 
 # .NET build output for tools/ModelCli
-/tools/ModelCli/bin/
-/tools/ModelCli/obj/
+/tools/ModelHarness/bin/
+/tools/ModelHarness/obj/
 
 # the headless CLI is a real project file, not Unity-generated
 !/tools/ModelCli/ModelCli.csproj

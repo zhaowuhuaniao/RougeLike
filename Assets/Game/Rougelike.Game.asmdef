@@ -1,6 +1,6 @@
 {
-  "name": "Rougelike.Bootstrap",
-  "rootNamespace": "Rougelike.Bootstrap",
+  "name": "Rougelike.Game",
+  "rootNamespace": "Rougelike.Game",
   "references": [
     "Rougelike.Model",
     "Rougelike.Screens",

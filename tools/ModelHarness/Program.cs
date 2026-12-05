@@ -7,7 +7,7 @@ using Rougelike.Core.I18n;
 using Rougelike.Model;
 using Rougelike.Model.Content;
 
-namespace Rougelike.Cli
+namespace Rougelike.ModelHarness
 {
     /// <summary>
     /// Headless entry point for the Model: data checks, batch simulation and a scripted
@@ -265,7 +265,7 @@ namespace Rougelike.Cli
 
         private static void PrintUsage()
         {
-            Console.WriteLine("usage: Rougelike.ModelCli [--check | --simulate | --play] [options]");
+            Console.WriteLine("usage: Rougelike.ModelHarness [--check | --simulate | --play] [options]");
             Console.WriteLine("  --check              validate content, i18n and key references (exit 1 on failure)");
             Console.WriteLine("  --simulate           play headless runs and print numbers");
             Console.WriteLine("  --play               scripted single run with a turn log");

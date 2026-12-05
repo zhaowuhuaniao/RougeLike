@@ -1,5 +1,5 @@
 <#
-  run-game.ps1 â€?one entry point for every automated check.
+  run-game.ps1 ï¿½?one entry point for every automated check.
 
   --check                 validate content data, i18n columns and key references
   --simulate [--runs N]    headless Model runs + numeric report
@@ -12,8 +12,8 @@
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$cliDll = Join-Path $root 'tools\ModelCli\bin\Debug\net8.0\Rougelike.ModelCli.dll'
-$cliProj = Join-Path $root 'tools\ModelCli\ModelCli.csproj'
+$cliDll = Join-Path $root 'tools\ModelHarness\bin\Debug\net8.0\Rougelike.ModelHarness.dll'
+$cliProj = Join-Path $root 'tools\ModelHarness\ModelHarness.csproj'
 
 $check = $false
 $simulate = $false

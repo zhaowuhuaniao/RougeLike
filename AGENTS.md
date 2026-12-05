@@ -8,7 +8,7 @@
 |---|---|
 | `Assets/Model/` | 纯 C# 规则层：网格、蛇、回合、生成、经济。禁止引用 `UnityEngine`（asmdef 设 `noEngineReferences`，引用即编译失败）。 |
 | `Assets/Screens/` | 表现层：只读 `Model` 状态负责画和收输入，不改规则。 |
-| `Assets/Bootstrap/` | 组合根：装配 Model、Screens 与共享层；场景里唯一的入口。 |
+| `Assets/Game/` | 组合根：装配 Model、Screens 与共享层；场景里唯一的入口。 |
 | `Assets/Scenes/` | 场景资源（`Game.unity` 为主场景，`SampleScene.unity` 为模板残留）。 |
 | `Assets/Settings/` | URP、Input System 等工程级资源。 |
 | `Packages/com.rougelike.core/` | 自研共享层（UPM 本地包）：存档、多语言、音频、对话、成就/云存档、调试接口、平台接口。游戏代码只调用它，不在游戏里复制一份。 |
@@ -17,12 +17,12 @@
 | `Content/keys.json` | 音效/特效/贴图等资源 key 的集中登记。 |
 | `Documents/gdd/` | 设计真相与专题文档（GDD）；`concept.md` 是设计真相，说明书只放链接。 |
 | `Documents/engineering/` | 工程侧：分层说明、验证记录、验收摘要、生成物（`palette.gpl`）。 |
-| `tools/` | 稳定流程脚本（`run-game.ps1`、同步色板、打包、导出 Demo）与 `ModelCli/` 控制台工程。 |
+| `tools/` | 稳定流程脚本（`run-game.ps1`、同步色板、打包、导出 Demo）与 `ModelHarness/` 控制台工程。 |
 | `Library/`、`Logs/`、`UserSettings/` | Unity 生成或本机状态，已 gitignore。 |
 
 ## 硬约定
 
-1. **逻辑与画面分家**：`Model` 不引用任何渲染/引擎 API；`Screens` 只读 `Model`。`Model` 必须能脱离 Unity 在命令行跑（`tools/ModelCli` 直接编译同一批源文件）。
+1. **逻辑与画面分家**：`Model` 不引用任何渲染/引擎 API；`Screens` 只读 `Model`。`Model` 必须能脱离 Unity 在命令行跑（`tools/ModelHarness` 直接编译同一批源文件）。
 2. **内容全是数据**：数值只写在 `Content/data/*.json`；界面文字只写在 `Content/i18n/ui.csv`（中英齐全）；资源 key 只登记在 `Content/keys.json`。代码里出现写死的文案、数值、资源路径即视为 bug。
 3. **平台差异关在接口后面**：Steam / 手机 / 主机的差异只出现在 `com.rougelike.core` 的平台接口实现里；玩法代码不写平台宏，不写 `UNITY_EDITOR` / `DEVELOPMENT_BUILD` 分支。
 4. **调试工具不进发行版**：调试接口、调试面板、开发者菜单用编译开关包裹，发行构建必须剔除。
@@ -66,7 +66,7 @@
 
 ## 调试接口（只在编辑器与调试构建里编译）
 
-游戏启动后在 `127.0.0.1:7300`（占用则 7301…7349）起一个只监听本机的 HTTP 服务，自动化只能通过它操作游戏：
+游戏启动后在 `127.0.0.1:8787`（占用则 8788…8836，可用环境变量 `PROJECT01_DEBUG_PORT` 指定）起一个只监听本机的 HTTP 服务，自动化只能通过它操作游戏：
 
 | 方法 | 路径 | 用途 |
 |---|---|---|
@@ -76,7 +76,7 @@
 | POST | `/quit` | 退出进程 |
 | GET | `/pid` | 进程号，重启后用它确认连的是新进程 |
 
-启动游戏供外部驱动：`Unity.exe -projectPath . -executeMethod Rougelike.EditorTools.PlaySession.Start`，日志里 `[Bootstrap] ... debug=http://127.0.0.1:7300/` 给出实际地址。发行构建里 `#if UNITY_EDITOR || DEVELOPMENT_BUILD` 会把整套接口编译掉。
+启动游戏供外部驱动：`Unity.exe -projectPath . -executeMethod Rougelike.EditorTools.PlaySession.Start`，日志里 `[Bootstrap] ... debug=http://127.0.0.1:8787/` 给出实际地址。发行构建里 `#if UNITY_EDITOR || DEVELOPMENT_BUILD` 会把整套接口编译掉。
 
 ## 拍板记录
 

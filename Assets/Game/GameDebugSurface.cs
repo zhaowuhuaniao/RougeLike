@@ -5,7 +5,7 @@ using Rougelike.Model;
 using UnityEngine;
 using J = Rougelike.Core.Json.Json;
 
-namespace Rougelike.Bootstrap
+namespace Rougelike.Game
 {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
     /// <summary>
