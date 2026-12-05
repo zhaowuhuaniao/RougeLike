@@ -36,3 +36,7 @@ ui.meta.line,{0}  Lv{1}/{2}  下一级 {3} 金,{0}  Lv{1}/{2}  next {3}g
 ui.meta.gold,局外金币 {0},Meta gold {0}
 shop.heal_small,小回血,Small heal
 shop.heal_large,大回血,Large heal
+ui.ending.title,结局,Ending
+ui.ending.score,分数 {0}  局外金币 {1},Score {0}  meta gold {1}
+ui.ending.stats,击杀 {0}  通关 {1} 关,Kills {0}  levels {1}
+ui.ending.hint,按 Enter 开始新的一局,Press Enter for a new run

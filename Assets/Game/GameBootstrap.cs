@@ -123,7 +123,16 @@ namespace Rougelike.Game
             _view?.Render(Session.Run);
             _hud?.Render(Session.Run, Session.ChapterId, Session.LevelId);
             if (Session.Run.Status == RunStatus.Dead) RecordRunEnd();
+            if (Session.IsAtEnding) ShowEnding();
             return result;
+        }
+
+public void ShowEnding()
+        {
+            if (Session == null) return;
+            var settlement = Session.Settle();
+            RecordRunEnd();
+            _overlay?.Show(OverlayText.Ending(Session.EndingKey, Session.Stats, settlement, Localization));
         }
 
         public bool AdvanceLevel()
@@ -171,7 +180,11 @@ public void ShowShop()
             else if (keyboard.leftArrowKey.wasPressedThisFrame || keyboard.aKey.wasPressedThisFrame) Step(Direction.Left);
             else if (keyboard.rightArrowKey.wasPressedThisFrame || keyboard.dKey.wasPressedThisFrame) Step(Direction.Right);
 
-            if (keyboard.enterKey.wasPressedThisFrame || keyboard.nKey.wasPressedThisFrame) AdvanceLevel();
+if (keyboard.enterKey.wasPressedThisFrame || keyboard.nKey.wasPressedThisFrame)
+            {
+                if (Session.IsAtEnding) StartRun(Session.Seed + 1);
+                else AdvanceLevel();
+            }
 if (keyboard.rKey.wasPressedThisFrame) StartRun(seed++);
             if (keyboard.sKey.wasPressedThisFrame) { if (_overlayMode == "shop") HideOverlay(); else ShowShop(); }
             if (keyboard.mKey.wasPressedThisFrame) { if (_overlayMode == "meta") HideOverlay(); else ShowMeta(); }

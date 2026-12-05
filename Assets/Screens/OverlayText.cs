@@ -22,6 +22,17 @@ namespace Rougelike.Screens
             return sb.ToString();
         }
 
+public static string Ending(string endingKey, RunStats stats, RunSettlement settlement, Localization localization)
+        {
+            var sb = new StringBuilder();
+            sb.Append(localization.T("ui.ending.title")).Append('\n');
+            sb.Append(localization.T(endingKey ?? "ending.b")).Append('\n');
+            sb.Append(localization.T("ui.ending.score", settlement?.Score ?? 0, settlement?.MetaGold ?? 0)).Append('\n');
+            sb.Append(localization.T("ui.ending.stats", stats?.Kills ?? 0, stats?.LevelsCleared ?? 0)).Append('\n');
+            sb.Append(localization.T("ui.ending.hint"));
+            return sb.ToString();
+        }
+
         public static string Meta(MetaProgression meta, ProgressionConfig progression, Localization localization)
         {
             var sb = new StringBuilder();

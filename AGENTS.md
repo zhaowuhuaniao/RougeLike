@@ -137,3 +137,4 @@
 | 20 | 商店/局外覆盖层 + `--shot shop|meta`（37 个文案 key） | 完成 |
 | 21 | 数值占位调整（26 血/10 血 2 攻/2 金）+ 验收摘要与全量验收 | 完成 |
 | 22 | 三种弹型（projectile/laser/chain）+ spread/radial 发射（自检 50 条） | 完成 |
+| 23 | 结局流程：B5 清空显示 ending.b + 结算，Enter 开新局（41 个文案 key） | 完成 |

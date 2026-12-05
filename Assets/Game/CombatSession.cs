@@ -36,6 +36,18 @@ namespace Rougelike.Game
         public int LevelCount => _order.Count;
         public bool HasNextLevel => _index + 1 < _order.Count;
 
+        /// <summary>Cleared the last authored level: the run reached its ending.</summary>
+        public bool IsAtEnding => Run.Status == RunStatus.Cleared && !HasNextLevel;
+
+        public string EndingKey
+        {
+            get
+            {
+                if (Content.Chapters.TryGet(ChapterId, out var chapter)) return chapter.EndingKey;
+                return null;
+            }
+        }
+
         public CombatTurnResult Move(Direction direction)
         {
             var result = Engine.Move(direction);

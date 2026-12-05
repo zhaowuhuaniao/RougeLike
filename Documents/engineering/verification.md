@@ -349,3 +349,14 @@ SELFTEST PASSED 50
 - 子弹轨迹改成向量步进（0.25 格采样），支持任意角度；撞墙即停。
 
 反验（本次真实 bug）：`weapon.spread-fires-a-fan` 第一次输出 `shots 18`——角度循环里又把 `bulletCount` 乘了一遍；改成「spread/radial 每个角度只发 1 颗，burst 才发 N 颗」后通过。
+## 22. 结局流程（2026-12-05）
+
+```
+check     CHECK OK（41 个 ui key）
+selftest  SELFTEST PASSED 50
+shot      SHOT OK ... screen=board
+```
+
+- `CombatSession.IsAtEnding`：清空最后一关（B5）且没有下一关时为真；`EndingKey` 从章节表取（当前 `ending.b`）。
+- `OverlayText.Ending`：显示结局名、分数、局外金币、击杀数、通关数。
+- `GameBootstrap`：进入结局时结算并写档（只写一次），`Enter` 以新种子开新局；死亡仍走原来的结算路径。
