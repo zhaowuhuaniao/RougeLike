@@ -182,3 +182,4 @@
 | 39 | 跨关携带规则下沉 RunCarry（纯 Model），ModelHarness 只编译 Model；自检 96 条、反向用例 13 条 | 完成 |
 | 40 | 文档统一：回合五阶段口径（concept / combat-bullets / requirements-summary / AGENTS / verification） | 完成 |
 | 41 | 代码按五阶段拆分：RunStart/Player/Monster/Environment/Settlement（行为与模拟结果不变） | 完成 |
+| 42 | 玩家初始武器改为近战 wp_sword（game.json 一行数据） | 完成 |

@@ -5,7 +5,7 @@
     "playerAttack": 2,
     "playerDefense": 1,
     "playerMove": 1,
-    "playerWeapon": "wp_bow",
+    "playerWeapon": "wp_sword",
     "enemyHp": 10,
     "enemyAttack": 2,
     "enemyDefense": 0,
