@@ -134,8 +134,7 @@ namespace Rougelike.Model
                 EnemyGold = source.EnemyGold,
                 EnemyChargeTurns = source.EnemyChargeTurns,
                 BodyLength = source.BodyLength,
-                SegmentHp = source.SegmentHp,
-                RegenPerTurn = source.RegenPerTurn
+                SegmentHp = source.SegmentHp
             };
         }
     }

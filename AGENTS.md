@@ -47,10 +47,10 @@
 | `weapons.csv` | `id,nameKey,descKey,icon,kind,damage,cooldown,range,firePattern,bulletCount,bulletType,pierce,playerCellsPerTurn` |
 | `items.csv` | `id,nameKey,descKey,icon,kind,amount,durationTurns` |
 | `equipment.csv` | `id,nameKey,descKey,icon,attack,defense` |
-| `global.csv` | `id,enemyHp,enemyAttack,enemyDefense,enemyMove,enemyGold,enemyChargeTurns,bossHp,bossAttack,regenPerTurn`（单行 `default`） |
+| `global.csv` | `id,enemyHp,enemyAttack,enemyDefense,enemyMove,enemyGold,enemyChargeTurns,bossHp,bossAttack`（单行 `default`） |
 | `progression.csv` | `id,type,nameKey,descKey,icon,cost,currency`（图鉴占位） |
 
-`characters.csv` 当前只有一行 `default`，写 `game.json` 的 `combat.player*` / `bodyLength` / `segmentHp` 与 `character` 元数据；`global.csv` 写 `combat` 的 `enemy*` / `boss*` / `regenPerTurn`。`progression.csv` 由 `progression.json` 的 `unlockPrices` + `weapons.json` 推导，**暂不写回运行时**：`-Apply` 明确跳过，`progression.json` 保持原样。
+`characters.csv` 当前只有一行 `default`，写 `game.json` 的 `combat.player*` / `bodyLength` / `segmentHp` 与 `character` 元数据；`global.csv` 写 `combat` 的 `enemy*` / `boss*`。`progression.csv` 由 `progression.json` 的 `unlockPrices` + `weapons.json` 推导，**暂不写回运行时**：`-Apply` 明确跳过，`progression.json` 保持原样。
 
 ### 空值语义
 
@@ -103,7 +103,7 @@
 | 2 玩家阶段 | 玩家 | 每点行动点执行一次移动/撞击/拾取，即时结算；耗尽后玩家武器自动开火、玩家子弹推进 | 不是「回合结束自动开火」；子弹 10 格/回合 |
 | 3 怪物阶段 | 敌人 | 逐个决策、蓄力/移动/出手，伤害即时结算 | 不处理敌弹；移动进范围当回合不蓄力；出手后进后摇 |
 | 4 环境阶段 | 环境 | 敌弹推进，以及陷阱/毒雾/增援（当前版本只有敌弹） | 敌弹 1 格/回合 |
-| 5 结算与回合结束 | 回合引擎 | 死亡/清层/传送门/金币 → 武器冷却 -1 → 身体回血 → 回合 +1 → 下一回合开始 | 下一回合的「开始阶段」再做行动点重置 |
+| 5 结算与回合结束 | 回合引擎 | 死亡/清层/传送门/金币 → 武器冷却 -1 → 回合 +1 → 下一回合开始 | 下一回合的「开始阶段」再做行动点重置 |
 
 配套细则（完整版见 `Documents/gdd/concept.md`「回合五阶段」与 `combat-bullets.md` §1–§3）：
 

@@ -19,8 +19,7 @@
     "bossHp": 24,
     "bossAttack": 4,
     "bodyLength": 2,
-    "segmentHp": 8,
-    "regenPerTurn": 0.5
+    "segmentHp": 8
   },
   "board": {
     "columns": 16,

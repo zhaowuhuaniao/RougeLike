@@ -38,7 +38,8 @@ namespace Rougelike.Model
     /// 固定的五阶段回合流程：回合开始（状态/增益计时、行动点重置）→
     /// 玩家阶段（动作、武器自动开火、玩家子弹）→ 怪物阶段（敌人决策、蓄力、
     /// 移动、出手）→ 环境阶段（敌弹，以及未来的陷阱/毒雾/增援）→ 结算阶段
-    /// （死亡/清层/传送门、金币、冷却、回血、回合 +1、下一回合开始）。
+    /// （死亡/清层/传送门、金币、冷却、回合 +1、下一回合开始）。
+    /// 身体节不再每回合自动回血；自动回血机制已移除，后续由道具提供。
     /// 每个被接受的动作推进一个回合。敌人先在射程外移动，站定且能打到
     /// 玩家时才起手蓄力；出手后进入数据配置的后摇，后摇结束才会重新行动。
     /// </summary>
@@ -147,7 +148,8 @@ namespace Rougelike.Model
 
         /// <summary>
         /// 结算与回合结束阶段：死亡/清层/传送门 → 击杀金币 → 武器冷却 -1 →
-        /// 身体回血 → 回合 +1 → 下一回合开始（RunStartPhase，行动点重置在这里）。
+        /// 回合 +1 → 下一回合开始（RunStartPhase，行动点重置在这里）。
+        /// 身体节不在这里回血：自动回血已移除，回血只由后续道具效果显式提供。
         /// </summary>
         private CombatTurnResult RunSettlementPhase(bool moved, bool attacked, bool killed,
             int damageToEnemy, int damageToPlayer, int shotsFired, int aliveBefore)
@@ -161,7 +163,6 @@ namespace Rougelike.Model
 
             _run.PlayerWeapon?.Tick();
             foreach (var enemy in _run.Enemies) enemy.Weapon?.Tick();
-            _run.Player.Body?.Regenerate((float)(_run.Combat?.RegenPerTurn ?? 0));
 
             _run.AdvanceTurn();
             RunStartPhase();

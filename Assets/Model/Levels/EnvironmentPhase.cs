@@ -231,7 +231,7 @@ namespace Rougelike.Model
 
                 // 身体节：每节只有独立 HP，没有防御字段（等价于防御 0），
                 // 所以直接吃敌人的有效攻击，不能借蛇头的防御减伤；
-                // 否则攻击 2 打身体只掉 1，再叠加每回合回血，8 血要挨很多下。
+                // 否则攻击 2 打身体只掉 1，8 血要挨很多下。
                 // 有效攻击是 float，在最终伤害处取整；最低 1 点保底与打蛇头一致。
                 var bodyDamage = Math.Max(1, (int)Math.Round(enemy.EffectiveAttack, MidpointRounding.AwayFromZero));
                 var body = _run.Player.Body;

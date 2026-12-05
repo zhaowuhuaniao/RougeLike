@@ -31,12 +31,6 @@ namespace Rougelike.Model
             Hp -= applied;
             return applied;
         }
-
-        public void Regenerate(float amount)
-        {
-            if (amount <= 0) return;
-            Hp = Math.Min(MaxHp, Hp + amount);
-        }
     }
 
     /// <summary>所在身体节死亡时掉落在地上的装备。</summary>

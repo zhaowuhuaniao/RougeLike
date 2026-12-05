@@ -39,7 +39,6 @@ namespace Rougelike.Model
         /// <summary>玩家蛇：总长度（蛇头 + 身体节）；生成蛇身时向下取整，拖尾节数由 floor(BodyLength) - 1 得出。</summary>
         public float BodyLength = 2f;
         public float SegmentHp = 8f;
-        public double RegenPerTurn = 0.5;
 
         public static CombatConfig FromJson(JsonObject root)
         {
@@ -62,8 +61,7 @@ namespace Rougelike.Model
                 BossAttack = root.GetInt("bossAttack", 6),
                 EnemyChargeTurns = root.GetInt("enemyChargeTurns", 1),
                 BodyLength = ReadFloat(root, "bodyLength", 2f),
-                SegmentHp = ReadFloat(root, "segmentHp", 8f),
-                RegenPerTurn = root.GetDouble("regenPerTurn", 0.5)
+                SegmentHp = ReadFloat(root, "segmentHp", 8f)
             };
         }
 
@@ -96,8 +94,7 @@ namespace Rougelike.Model
                 ["enemyGold"] = EnemyGold,
                 ["enemyChargeTurns"] = EnemyChargeTurns,
                 ["bodyLength"] = (double)BodyLength,
-                ["segmentHp"] = (double)SegmentHp,
-                ["regenPerTurn"] = RegenPerTurn
+                ["segmentHp"] = (double)SegmentHp
             };
         }
 
@@ -120,7 +117,6 @@ namespace Rougelike.Model
                 return $"combat.bodyLength must be 2..20 (got {Number(BodyLength)})";
             if (SegmentHp < 1f || SegmentHp > 99f)
                 return $"combat.segmentHp must be 1..99 (got {Number(SegmentHp)})";
-            if (RegenPerTurn < 0 || RegenPerTurn > 5) return $"combat.regenPerTurn must be 0..5 (got {RegenPerTurn})";
             return null;
         }
 

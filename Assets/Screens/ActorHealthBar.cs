@@ -168,7 +168,7 @@ namespace Rougelike.Screens
                 bar.Fill.color = Color.Lerp(_palette.Food, _palette.SnakeBody, ratio);
             }
 
-            // 身体节的血量可能带 .5（每回合回血 0.5），用 "0.#" 保留小数又不显示多余的 .0。
+            // 身体节的血量是 float（百分比加成可能产生 .5），用 "0.#" 保留小数又不显示多余的 .0。
             var text = _localization.T("ui.enemy.hp", FormatHp(hp), FormatHp(maxHp));
             if (bar.HpText != text)
             {

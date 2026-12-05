@@ -406,8 +406,7 @@ namespace Rougelike.ModelHarness
                 EnemyGold = source.EnemyGold,
                 EnemyChargeTurns = source.EnemyChargeTurns,
                 BodyLength = source.BodyLength,
-                SegmentHp = source.SegmentHp,
-                RegenPerTurn = source.RegenPerTurn
+                SegmentHp = source.SegmentHp
             };
         }
 
@@ -441,8 +440,7 @@ namespace Rougelike.ModelHarness
                 && left.BossAttack == right.BossAttack
                 && left.EnemyChargeTurns == right.EnemyChargeTurns
                 && left.BodyLength == right.BodyLength
-                && left.SegmentHp == right.SegmentHp
-                && Math.Abs(left.RegenPerTurn - right.RegenPerTurn) < 1e-9;
+                && left.SegmentHp == right.SegmentHp;
         }
     }
 }

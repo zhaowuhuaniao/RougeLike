@@ -1878,3 +1878,114 @@ SHOT OK E:\Unity\Project01\Roge\Rougelike\out\board.png 960x720 seed=12345 level
 - Model：`CharacterStat`、`CharacterStats`、`CharacterSheet`、`CombatConfig`、`MetaBoosts`、`LevelBuilder`、`SkirmishLevel`、`WeaponPhase`、`PlayerPhase`、`Actor`、`BulletResolver`。
 - 数据：`game.json`（删 `playerAttack`）、`progression.json`（atk → `weaponAttack`）、`Content/data/tuning/characters.csv`（删 `attack` 列）、`tools/lib/tuning-common.ps1`、`tools/lib/tuning-csv.ps1`、`tools/tuning.ps1`。
 - 测试：`tools/ModelHarness/Tests/CharacterTests.cs`、`ProgressionTests.cs`、新增 `WeaponAttackTests.cs`、`SelfTest.cs`。
+
+## 53. 移除身体节每回合自动回血（2026-12-06）
+
+自动回血从规则层整体删除，后续改由道具效果提供；苹果「回当前 HP」与商店回血行为不变。
+
+### 53.1 改动
+
+- `CombatConfig`：删除 `RegenPerTurn` 字段、JSON 读写与 `Validate` 校验；`MetaBoosts.Clone` 不再复制。
+- `SnakeBody.Regenerate` / `Segment.Regenerate`：删除。删除后已无生产调用，按「不留死代码」一并移除。
+- `TurnEngine.RunSettlementPhase`：结算阶段不再调用 `Body.Regenerate`；五阶段第 5 段只保留 死亡/清层/传送门/金币 → 武器冷却 -1 → 回合 +1。
+- 数据：`game.json` 删除 `combat.regenPerTurn`；`global.csv` 删除 `regenPerTurn` 列；`tools/tuning.ps1`、`tools/lib/tuning-common.ps1`、`tools/lib/tuning-csv.ps1` 同步字段映射。
+
+### 53.2 检查调整（125 → 126）
+
+| 操作 | 检查 | 说明 |
+|---|---|---|
+| 删除 | `snake.regenerate-caps-at-max` | 直接调用已删除的 `Segment.Regenerate`，属于自动回血机制的旧检查 |
+| 新增 | `body.no-auto-regen` | 身体节受伤后走完一个完整结算阶段（玩家 → 怪物 → 环境 → 结算），HP 不增加 |
+| 新增 | `body.regen-only-by-effect` | 反射断言 `CombatConfig` 无 regen 字段/属性；连续 3 回合 HP 不涨 |
+
+### 53.3 反向验证
+
+临时恢复旧机制（`CombatConfig.RegenPerTurn` 字段 + `Segment.Regenerate` / `SnakeBody.Regenerate` + 结算阶段硬编码 `Regenerate(0.5f)`）：
+
+```
+FAIL body.no-auto-regen: segment hp 5 -> 5.5 after one settlement
+FAIL body.regen-only-by-effect: CombatConfig still exposes field 'RegenPerTurn'
+FAIL enemy.body-takes-full-attack: segment hp 6.5, expected 6
+FAIL player.body-dies-after-eight-damage: segment hp 6.5 after 2 damage, expected 6
+FAIL enemy.melee-hits-body-not-head: body hp 5.5, expected 5
+SELFTEST FAILED 5 (passed 121)
+```
+
+临时实现把 0.5 写死，连 `Combat` 为 null 的旧测试也回血，所以另外 3 条既有检查一起报错；这不影响结论——两条新检查都点名抓到自动回血。
+
+改回后：
+
+```
+PASS body.no-auto-regen
+PASS body.regen-only-by-effect
+SELFTEST PASSED 126
+```
+
+### 53.4 数值表同步
+
+```
+.\tools\tuning.ps1 -Export
+tuning: exported characters.csv (1 rows x 10 columns)
+tuning: exported units.csv (4 rows x 11 columns)
+tuning: exported weapons.csv (2 rows x 13 columns)
+tuning: exported items.csv (3 rows x 7 columns)
+tuning: exported equipment.csv (2 rows x 6 columns)
+tuning: exported global.csv (1 rows x 9 columns)
+tuning: exported progression.csv (1 rows x 7 columns)
+tuning: export self-check OK
+
+.\tools\tuning.ps1 -Apply
+tuning: applied 13 rows; running --check...
+TUNING OK (7 tables, 14 rows)
+CHECK OK
+tuning: APPLY OK (13 rows)
+
+.\tools\tuning.ps1 -Verify
+TUNING OK (7 tables, 14 rows)
+```
+
+`-Export` 后除 `global.csv`（少一列）外 6 张 CSV 的 SHA256 不变；`-Apply` 后除 `game.json` 少 `regenPerTurn` 外无其他数据改动。
+
+### 53.5 全量验收
+
+```
+dotnet build tools\ModelHarness\ModelHarness.csproj -v q --nologo
+    0 个警告
+    0 个错误
+
+--check
+TUNING OK (7 tables, 14 rows)
+check: 88 ui keys, languages: zh, en
+CHECK OK
+
+--selftest
+SELFTEST PASSED 126
+
+--simulate --runs 10（跑两次，逐字一致）
+simulate: 10 runs, seed 12345..12354
+  avg levels: 7.00 / 10   max level: 7
+  skill skill.move: 840
+  skill skill.charge: 370
+  bt substream base seed: 12345
+  avg kills: 13.00   avg turns: 133.00
+  deaths: 10   total kills: 130
+
+cmd /c tools\test-checks.cmd
+TEST-CHECKS OK (19 cases)
+
+.\tools\run-game.ps1 --shot board out\board.png
+SHOT OK E:\Unity\Project01\Roge\Rougelike\out\board.png 960x720 seed=12345 level=A-A1 screen=board
+日志无 `error CS` / 编译失败。
+```
+
+**模拟数字说明**：本次 10 局输出与改前基线（`levels 7.00 / kills 13.00 / turns 133.00 / deaths 10`）逐字一致，不是漏改。把旧机制临时恢复后做 200 局 A/B：两次都是 `levels 7.00 / kills 13.00 / turns 133.00 / deaths 200 / total kills 2600`。原因是身体节的 HP/长度不参与模拟器的「通关层数 / 击杀 / 回合 / 死亡」判定，死亡只由蛇头 HP 决定，所以自动回血消失不会改变这些聚合数字。
+
+### 53.6 文件
+
+- Model：`CombatConfig`、`Segment`、`SnakeBody`、`TurnEngine`、`MetaBoosts`、`EnvironmentPhase`（仅注释）。
+- Screens：`ActorHealthBar`（仅注释）。
+- 数据/脚本：`Content/data/game.json`、`Content/data/tuning/global.csv`、`tools/tuning.ps1`、`tools/lib/tuning-common.ps1`、`tools/lib/tuning-csv.ps1`。
+- 检查：`tools/ModelHarness/SelfTest.cs`、`tools/ModelHarness/Tests/RulesTests.cs`、`tools/ModelHarness/Tests/CharacterTests.cs`。
+- 文档：`AGENTS.md`、`Documents/gdd/{concept,gdd-tables,gdd-progression,requirements-summary,combat-bullets}.md`、`Documents/engineering/architecture.md`。
+
+未改：关卡、行为树、UI 布局、苹果回血、商店回血。

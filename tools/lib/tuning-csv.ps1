@@ -74,7 +74,6 @@ function Get-ExportRows($Table) {
                 enemyChargeTurns  = Get-JsonRequiredValue $combat 'enemyChargeTurns' $where
                 bossHp            = Get-JsonRequiredValue $combat 'bossHp' $where
                 bossAttack        = Get-JsonRequiredValue $combat 'bossAttack' $where
-                regenPerTurn      = Get-JsonRequiredValue $combat 'regenPerTurn' $where
             })
         }
         'units' {

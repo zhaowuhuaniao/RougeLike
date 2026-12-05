@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Reflection;
 using System.Text;
 using Rougelike.Core.Assets;
 using Rougelike.Core.I18n;
@@ -125,15 +126,49 @@ private static void SnakeBodyTests()
                 if (body.Count != 2) return $"count {body.Count}";
                 return body.Segments[0].Position == new Cell(3, 5) ? null : "segments did not splice";
             });
+        }
 
-            Check("snake.regenerate-caps-at-max", () =>
+private static void BodyRegenTests()
+        {
+            Check("body.no-auto-regen", () =>
             {
-                var segment = new Segment(new Cell(4, 5), Direction.Right, 8);
-                segment.TakeDamage(3);
-                segment.Regenerate(0.5f);
-                if (Math.Abs(segment.Hp - 5.5f) > 0.001f) return $"hp {segment.Hp}";
-                segment.Regenerate(100);
-                return Math.Abs(segment.Hp - 8f) < 0.001f ? null : $"hp {segment.Hp} above max";
+                // 自动回血已移除：身体节受伤后走完一个完整结算阶段，HP 不得自己涨回去。
+                var body = new SnakeBody(new[] { new Segment(new Cell(3, 2), Direction.Left, 8) });
+                var run = SkirmishRun(new Cell(2, 2), new Cell(7, 5), playerHp: 10, enemyHp: 5,
+                    playerDefense: 1, body: body, combat: new CombatConfig());
+                body.DamageAt(new Cell(3, 2), 3, area: false);
+                var before = body.Segments[0].Hp;
+
+                new TurnEngine(run).Wait(); // 玩家 → 怪物 → 环境 → 结算，完整一轮
+
+                if (run.Turn != 1) return $"turn {run.Turn}, expected 1";
+                return Math.Abs(body.Segments[0].Hp - before) < 0.001f
+                    ? null
+                    : $"segment hp {before} -> {body.Segments[0].Hp} after one settlement";
+            });
+
+            Check("body.regen-only-by-effect", () =>
+            {
+                // 规则层不能重新长出自动回血字段；连续多回合 HP 不涨（只有显式道具效果才能回血）。
+                foreach (var field in typeof(CombatConfig).GetFields(BindingFlags.Public | BindingFlags.Instance))
+                    if (field.Name.IndexOf("regen", StringComparison.OrdinalIgnoreCase) >= 0)
+                        return $"CombatConfig still exposes field '{field.Name}'";
+                foreach (var property in typeof(CombatConfig).GetProperties(BindingFlags.Public | BindingFlags.Instance))
+                    if (property.Name.IndexOf("regen", StringComparison.OrdinalIgnoreCase) >= 0)
+                        return $"CombatConfig still exposes property '{property.Name}'";
+
+                var body = new SnakeBody(new[] { new Segment(new Cell(3, 2), Direction.Left, 8) });
+                var run = SkirmishRun(new Cell(2, 2), new Cell(7, 5), playerHp: 10, enemyHp: 5,
+                    playerDefense: 1, body: body, combat: new CombatConfig());
+                body.DamageAt(new Cell(3, 2), 3, area: false);
+                var before = body.Segments[0].Hp;
+
+                var engine = new TurnEngine(run);
+                for (var turn = 0; turn < 3; turn++) engine.Wait();
+
+                return Math.Abs(body.Segments[0].Hp - before) < 0.001f
+                    ? null
+                    : $"segment hp {before} -> {body.Segments[0].Hp} after 3 turns";
             });
         }
 
@@ -445,7 +480,7 @@ private static void EnemyTests()
 
 private static RunState SkirmishRun(Cell playerCell, Cell enemyCell, int playerHp = 10,
             int enemyHp = 5, int playerAttack = 2, int enemyAttack = 1, IEnumerable<Cell> walls = null,
-            int playerDefense = 0, SnakeBody body = null)
+            int playerDefense = 0, SnakeBody body = null, CombatConfig combat = null)
         {
             var config = SmallConfig();
             var board = new Board(config.Columns, config.Rows);
@@ -458,7 +493,7 @@ private static RunState SkirmishRun(Cell playerCell, Cell enemyCell, int playerH
                 Id = "enemy_melee", NameKey = "weapon.sword", Kind = WeaponKind.Melee,
                 Damage = 1, Cooldown = 0, Range = 1
             });
-            return new RunState(board, player, new[] { enemy }, 1);
+            return new RunState(board, player, new[] { enemy }, 1, combat);
         }
 
 private static void CombatTests()

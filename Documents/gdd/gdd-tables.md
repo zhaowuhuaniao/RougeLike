@@ -39,7 +39,6 @@
 | `bodyLength` | int | 仅 player | 初始身体长度（默认 2） |
 | `hp` | int | ✓ | 基础血量。**玩家：头部血量**（见下方说明） |
 | `segmentHp` | int | 仅 player | **每一节身体的独立血量**（已定 **8**） |
-| `regenPerTurn` | int | 仅 player | 每节身体每回合回血量（0 = 不回） |
 | `weapons` | string[] | ✓ | 携带武器 id（玩家：一局只能 1 件） |
 | `items` | string[] | | 初始携带道具（局外成长带进来的） |
 | `eliteOf` | string | 仅 elite | 对应普通怪 id（`--check` 验证存在且 tier=normal） |
@@ -82,14 +81,14 @@
 
 ### 1.3 玩家血量（已定方向，数值待定）
 
-`hp` = **头部血量**；`segmentHp` = **每一节身体的血量**；`regenPerTurn` = 每节每回合回血量。
+`hp` = **头部血量**；`segmentHp` = **每一节身体的血量**。身体节**不再每回合自动回血**：原 `regenPerTurn` 已移除，后续改由道具效果提供。
 
 - 头有独立血条，**头死＝整条蛇死**。
-- 身体节缓慢回血，速率由 `regenPerTurn` 控制，可被装备修改。
+- 身体节不会自己回血；后续的回血类道具/装备需要显式效果实现，不能依赖已删除的 `regenPerTurn`。
 - **死亡的身体节不再生**。
-- 已定数值：**`segmentHp = 8`、`regenPerTurn = 0.5`**。
+- 已定数值：**`segmentHp = 8`**；不再有默认每回合回血速率。
 
-> 0.5 有小数，血量不能用整型直接存（会被截断成 0）。建议内部按「毫血」整数（×10）或浮点存，显示时再取整。
+> 血量仍用浮点（百分比公式可能产生 52.5 这类小数），显示时再取整。
 
 ### 1.4 `--check` 必须抓住
 
@@ -157,12 +156,11 @@
 两种典型效果：
 
 ```json
-{ "id": "it_regen", "effect": "bonusStat", "params": { "stat": "regenPerTurn", "value": 0.5 } }
-
 { "id": "it_bloodpact", "effect": "triggerHeal",
   "params": { "trigger": "damageTaken", "every": 5, "heal": 1 } }
 ```
 
+> 每回合自动回血已从规则层移除（2026-12-06）；回血类道具需要重新设计独立效果，不能引用已删除的 `regenPerTurn`。
 > 「每受到 5 点伤害回 1 点血」这类需要**触发器**：`damageTaken / kill / turnStart / bodySegmentLost`。
 > 触发器是有限枚举，效果是接口实现——**复杂度可控，又能扩展**。
 

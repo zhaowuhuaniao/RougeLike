@@ -87,11 +87,6 @@ namespace Rougelike.Model
             return drops;
         }
 
-        public void Regenerate(float perTurn)
-        {
-            foreach (var segment in _segments) segment.Regenerate(perTurn);
-        }
-
         public IEnumerable<Cell> OccupiedCells()
         {
             foreach (var segment in _segments) yield return segment.Position;

@@ -1,2 +1,2 @@
-﻿id,enemyHp,enemyAttack,enemyDefense,enemyMove,enemyGold,enemyChargeTurns,bossHp,bossAttack,regenPerTurn
-default,10,2,0,1,2,1,24,4,0.5
+﻿id,enemyHp,enemyAttack,enemyDefense,enemyMove,enemyGold,enemyChargeTurns,bossHp,bossAttack
+default,10,2,0,1,2,1,24,4

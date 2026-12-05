@@ -78,7 +78,7 @@ function Invoke-Apply {
     Set-EntityText $script:Game.character $characterRow
     $applied += @($tables['characters']).Count
 
-    # global：单行 default，写回 game.json 的敌人 / Boss / 回血数值。
+    # global：单行 default，写回 game.json 的敌人 / Boss 数值。
     $globalRow = @($tables['global'])[0]
     if ([string]$globalRow.id -ne 'default') {
         Fail "global.csv 的 id 必须是 'default'（实际 '$($globalRow.id)'）"
@@ -91,7 +91,6 @@ function Invoke-Apply {
     Set-JsonPropertyIfPresent $combat 'enemyChargeTurns' $globalRow.enemyChargeTurns
     Set-JsonPropertyIfPresent $combat 'bossHp' $globalRow.bossHp
     Set-JsonPropertyIfPresent $combat 'bossAttack' $globalRow.bossAttack
-    Set-JsonPropertyIfPresent $combat 'regenPerTurn' $globalRow.regenPerTurn
     $applied += @($tables['global']).Count
 
     foreach ($row in @($tables['units'])) {
@@ -216,7 +215,6 @@ function Invoke-Verify {
     Add-Mismatch $mismatches $file $id 'enemyChargeTurns' $globalRow.enemyChargeTurns $combat 'enemyChargeTurns'
     Add-Mismatch $mismatches $file $id 'bossHp' $globalRow.bossHp $combat 'bossHp'
     Add-Mismatch $mismatches $file $id 'bossAttack' $globalRow.bossAttack $combat 'bossAttack'
-    Add-Mismatch $mismatches $file $id 'regenPerTurn' $globalRow.regenPerTurn $combat 'regenPerTurn'
 
     foreach ($row in @($tables['units'])) {
         $unit = Find-Entity $script:UnitsRoot.units $row.id

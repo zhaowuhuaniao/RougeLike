@@ -94,8 +94,7 @@ $script:Tables = @(
         (New-TuningColumn 'enemyGold' 'int' $false),
         (New-TuningColumn 'enemyChargeTurns' 'int' $false),
         (New-TuningColumn 'bossHp' 'int' $false),
-        (New-TuningColumn 'bossAttack' 'int' $false),
-        (New-TuningColumn 'regenPerTurn' 'number' $false)
+        (New-TuningColumn 'bossAttack' 'int' $false)
     )),
     (New-TuningTable 'progression' @(
         (New-TuningColumn 'id' 'string' $true),
