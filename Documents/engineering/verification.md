@@ -144,3 +144,21 @@ SELFTEST PASSED 20
 四条战斗检查对应 GDD 的固定规则：玩家阶段先于环境阶段、敌人不穿墙、朝敌人按方向是攻击且不移动、死亡只结算一次。`combat.level-deterministic` 锁住「同种子同关卡」。
 
 反验方式：把 `TurnEngine.Move` 里的玩家/环境两段调换顺序，`combat.player-acts-then-enemy` 会因敌人位置停在 6,2 而失败；改回即通过。
+## 10. BFS 寻路 + 多敌人（2026-12-05）
+
+`--selftest` 新增 4 条，总数 24：
+
+```
+  PASS combat.multi-enemy-both-act
+  PASS combat.enemy-detours-around-wall
+  PASS pathfinder.detours-around-wall
+  PASS pathfinder.unreachable
+SELFTEST PASSED 24
+```
+
+- `combat.enemy-detours-around-wall` 用「墙列只留一个缺口」的迷宫验证敌人真的绕路；旧的贪心走位会停在墙前不动，这条会失败。
+- `combat.multi-enemy-both-act` 锁住环境阶段「列表顺序逐个体行动」，两只敌人都必须动。
+- `pathfinder.detours-around-wall` 要求路径长度大于曼哈顿距离且经过缺口 `(4,5)`，防止把直线距离当路径。
+- `pathfinder.unreachable` 封死目标后必须返回空。
+
+反验：把 `TurnEngine` 里的 `Pathfinder.NextStep` 换回旧的贪心 `ChooseStep`，`combat.enemy-detours-around-wall` 立刻失败（敌人停在墙前）。

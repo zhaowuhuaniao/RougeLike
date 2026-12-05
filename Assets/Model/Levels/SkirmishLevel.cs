@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Rougelike.Model
 {
@@ -9,7 +10,7 @@ namespace Rougelike.Model
     /// </summary>
     public static class SkirmishLevel
     {
-        public static RunState Create(GameConfig config, int seed)
+        public static RunState Create(GameConfig config, int seed, int enemyCount = 1)
         {
             if (config == null) throw new ArgumentNullException(nameof(config));
             var combat = config.Combat ?? new CombatConfig();
@@ -25,10 +26,17 @@ namespace Rougelike.Model
 
             var player = new Actor("player", ActorKind.Player,
                 new Cell(1, lane), combat.PlayerHp, combat.PlayerAttack, combat.PlayerDefense);
-            var enemy = new Actor("enemy", ActorKind.Enemy,
-                new Cell(config.Columns - 2, lane), combat.EnemyHp, combat.EnemyAttack, combat.EnemyDefense);
 
-            return new RunState(board, player, new[] { enemy }, seed);
+            var enemies = new List<Actor>();
+            for (var i = 0; i < enemyCount; i++)
+            {
+                var x = config.Columns - 2 - i * 2;
+                if (x <= 1) break;
+                enemies.Add(new Actor($"enemy_{i}", ActorKind.Enemy,
+                    new Cell(x, lane), combat.EnemyHp, combat.EnemyAttack, combat.EnemyDefense));
+            }
+
+            return new RunState(board, player, enemies, seed);
         }
     }
 }

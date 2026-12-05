@@ -116,32 +116,13 @@ namespace Rougelike.Model
                     continue;
                 }
 
-                var step = ChooseStep(enemy.Position, _run.Player.Position);
+                var step = Pathfinder.NextStep(_run.Board, enemy.Position, _run.Player.Position,
+                    cell => _run.IsOccupied(cell) && cell != enemy.Position);
                 if (step.HasValue) enemy.Position = step.Value;
             }
             return damageToPlayer;
         }
 
-        /// <summary>Greedy step: axis with the larger gap first, then the other; walls block both.</summary>
-        private Cell? ChooseStep(Cell from, Cell to)
-        {
-            var dx = Math.Sign(to.X - from.X);
-            var dy = Math.Sign(to.Y - from.Y);
-            var candidates = new List<Cell>(2);
-            if (Math.Abs(to.X - from.X) >= Math.Abs(to.Y - from.Y))
-            {
-                if (dx != 0) candidates.Add(new Cell(from.X + dx, from.Y));
-                if (dy != 0) candidates.Add(new Cell(from.X, from.Y + dy));
-            }
-            else
-            {
-                if (dy != 0) candidates.Add(new Cell(from.X, from.Y + dy));
-                if (dx != 0) candidates.Add(new Cell(from.X + dx, from.Y));
-            }
-
-            foreach (var candidate in candidates)
-                if (_run.IsWalkable(candidate)) return candidate;
-            return null;
-        }
+        
     }
 }

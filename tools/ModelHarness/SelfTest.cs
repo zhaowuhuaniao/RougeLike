@@ -30,6 +30,7 @@ namespace Rougelike.ModelHarness
             LevelTests();
             SnakeRuleTests();
             CombatTests();
+            PathfinderTests();
             SaveTests();
             LocalizationTests();
             JsonTests();
@@ -181,6 +182,27 @@ namespace Rougelike.ModelHarness
                 if (a.Player.Position != b.Player.Position) return "player spawn differs";
                 return a.Enemies[0].Position == b.Enemies[0].Position ? null : "enemy spawn differs";
             });
+
+            Check("combat.multi-enemy-both-act", () =>
+            {
+                var run = MultiEnemyRun(new Cell(2, 2), new[] { new Cell(6, 2), new Cell(6, 4) });
+                new TurnEngine(run).Move(Direction.Right);
+                if (run.Enemies[0].Position != new Cell(5, 2)) return $"first enemy at {run.Enemies[0].Position}";
+                if (run.Enemies[1].Position == new Cell(6, 4)) return "second enemy did not act";
+                return run.Turn == 1 ? null : $"turn {run.Turn}";
+            });
+
+            Check("combat.enemy-detours-around-wall", () =>
+            {
+                var board = MazeBoard();
+                var player = new Actor("player", ActorKind.Player, new Cell(2, 3), 10, 2, 0);
+                var enemy = new Actor("enemy", ActorKind.Enemy, new Cell(6, 3), 5, 1, 0);
+                var run = new RunState(board, player, new[] { enemy }, 1);
+                var before = enemy.Position;
+                new TurnEngine(run).Move(Direction.Right);
+                if (enemy.Position == before) return "enemy stayed in front of the wall";
+                return board.IsWall(enemy.Position) ? "enemy is inside a wall" : null;
+            });
         }
 
         private static RunState SkirmishRun(Cell playerCell, Cell enemyCell, int playerHp = 10,
@@ -193,6 +215,47 @@ namespace Rougelike.ModelHarness
             var player = new Actor("player", ActorKind.Player, playerCell, playerHp, playerAttack, 0);
             var enemy = new Actor("enemy", ActorKind.Enemy, enemyCell, enemyHp, enemyAttack, 0);
             return new RunState(board, player, new[] { enemy }, 1);
+        }
+        private static void PathfinderTests()
+        {
+            Check("pathfinder.detours-around-wall", () =>
+            {
+                var board = MazeBoard();
+                var path = Pathfinder.FindPath(board, new Cell(7, 3), new Cell(1, 3));
+                if (path == null) return "no path through the gap";
+                if (path.Count - 1 <= 6) return $"path of {path.Count - 1} steps is not a detour";
+                return path.Contains(new Cell(4, 5)) ? null : "path did not use the gap at (4,5)";
+            });
+
+            Check("pathfinder.unreachable", () =>
+            {
+                var board = MazeBoard();
+                board.SetWall(new Cell(0, 3), true);
+                board.SetWall(new Cell(1, 2), true);
+                board.SetWall(new Cell(1, 4), true);
+                board.SetWall(new Cell(2, 3), true);
+                return Pathfinder.NextStep(board, new Cell(7, 3), new Cell(1, 3)) == null
+                    ? null
+                    : "found a path into a sealed cell";
+            });
+        }
+
+        private static Board MazeBoard()
+        {
+            var board = new Board(9, 7);
+            for (var y = 0; y < 7; y++)
+                if (y != 5) board.SetWall(new Cell(4, y), true);
+            return board;
+        }
+
+        private static RunState MultiEnemyRun(Cell playerCell, Cell[] enemyCells)
+        {
+            var board = new Board(8, 6);
+            var player = new Actor("player", ActorKind.Player, playerCell, 10, 2, 0);
+            var enemies = new List<Actor>();
+            for (var i = 0; i < enemyCells.Length; i++)
+                enemies.Add(new Actor($"enemy_{i}", ActorKind.Enemy, enemyCells[i], 5, 1, 0));
+            return new RunState(board, player, enemies, 1);
         }
         private static void SaveTests()
         {
