@@ -16,7 +16,7 @@ namespace Rougelike.Screens
     {
         private readonly BoardRenderer _board = new BoardRenderer();
         private readonly ActorAnimator _actors = new ActorAnimator();
-        private readonly EnemyHealthBar _health = new EnemyHealthBar();
+        private readonly ActorHealthBar _health = new ActorHealthBar();
         private readonly CombatEffects _effects = new CombatEffects();
         private readonly IrisTransition _iris = new IrisTransition();
         private readonly StartPrompt _prompt = new StartPrompt();
@@ -104,6 +104,9 @@ namespace Rougelike.Screens
                     case CombatEventKind.Death:
                         // 敌人死后血条/数字立刻隐藏，不等下一次 Render。
                         _health.Hide(combatEvent.ActorId);
+                        // 蛇头死亡时玩家与身体节的血条一起收掉；身体节死亡已由
+                        // Render 按移除后的 Segments 重新对齐，多出来的池对象自动隐藏。
+                        if (combatEvent.ActorId == _run.Player.Id) _health.HidePlayer();
                         break;
 
                     case CombatEventKind.ShotFired:

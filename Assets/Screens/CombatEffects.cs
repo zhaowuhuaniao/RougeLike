@@ -60,7 +60,9 @@ namespace Rougelike.Screens
             _damageText.color = Color.white;
             _damageText.text = string.Empty;
             var renderer = go.GetComponent<MeshRenderer>();
-            if (renderer != null) renderer.sortingOrder = 9;
+            // 伤害数字要压在全部血条数字之上（玩家蛇头血条最高到 ActorHealthBar.PlayerTopTextOrder），
+            // 否则玩家受击时新刷新的 HP 数字会盖住“-N”反馈；仍低于商店/局外覆盖层 50。
+            if (renderer != null) renderer.sortingOrder = ActorHealthBar.PlayerTopTextOrder + 1;
             go.SetActive(false);
         }
 
