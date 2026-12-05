@@ -448,3 +448,8 @@ SELFTEST PASSED 64
 ```
 
 `--shot portal` 可以先自动打到清层再截图（`out\portal.png`：右上角蓝色传送门，HUD 显示「走进传送门」）。
+## 28. 传送门改为离出生点最远（2026-12-05）
+
+`RunState.SpawnCell` 记录关卡开始时玩家所在格；`PortalPlacement` 的 BFS 起点改为 `SpawnCell`，传送门固定在「离出生点」最远的可走格（仍排除玩家当前格、敌人与拾取物）。
+
+检查 `portal.opens-far-from-spawn` 同时验证两件事：距离 ≥ 4，且等于全图最远可走格（空地图上 BFS 距离与曼哈顿一致）。`SELFTEST PASSED 64`。

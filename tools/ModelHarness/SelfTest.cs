@@ -191,8 +191,13 @@ namespace Rougelike.ModelHarness
                 var portal = run.Portal.Value;
                 if (portal == run.Player.Position) return "portal spawned on the player";
                 if (!run.Board.IsOpen(portal)) return "portal is inside a wall";
-                var distance = Math.Abs(portal.X - run.Player.Position.X) + Math.Abs(portal.Y - run.Player.Position.Y);
-                return distance >= 4 ? null : $"portal only {distance} cells away";
+                var distance = Math.Abs(portal.X - run.SpawnCell.X) + Math.Abs(portal.Y - run.SpawnCell.Y);
+                if (distance < 4) return $"portal only {distance} cells from spawn";
+                var farthest = 0;
+                foreach (var cell in run.Board.Cells())
+                    if (run.Board.IsOpen(cell))
+                        farthest = Math.Max(farthest, Math.Abs(cell.X - run.SpawnCell.X) + Math.Abs(cell.Y - run.SpawnCell.Y));
+                return distance == farthest ? null : $"portal {distance} from spawn, farthest {farthest}";
             });
 
             Check("portal.entry-completes-level", () =>

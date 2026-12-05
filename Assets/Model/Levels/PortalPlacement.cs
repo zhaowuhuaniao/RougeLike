@@ -13,7 +13,7 @@ namespace Rougelike.Model
         public static Cell? Choose(RunState run)
         {
             if (run == null) return null;
-            var start = run.Player.Position;
+            var start = run.SpawnCell;
             var distance = new Dictionary<Cell, int> { [start] = 0 };
             var queue = new Queue<Cell>();
             queue.Enqueue(start);
@@ -36,7 +36,7 @@ namespace Rougelike.Model
             foreach (var pair in distance)
             {
                 var cell = pair.Key;
-                if (cell == start) continue;
+                if (cell == start || cell == run.Player.Position) continue;
                 if (run.IsOccupied(cell)) continue;
                 var blockedByPickup = false;
                 foreach (var pickup in run.Pickups)

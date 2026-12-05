@@ -23,6 +23,7 @@ namespace Rougelike.Model
             Player = player ?? throw new ArgumentNullException(nameof(player));
             _enemies = new List<Actor>(enemies ?? throw new ArgumentNullException(nameof(enemies)));
             Seed = seed;
+            SpawnCell = player.Position;
             Combat = combat;
             PlayerWeapon = weapon;
         }
@@ -33,6 +34,9 @@ namespace Rougelike.Model
         public int Turn { get; private set; }
         public RunStatus Status { get; private set; } = RunStatus.Playing;
         public int Seed { get; }
+
+        /// <summary>Player position at level start; portal distance is measured from here.</summary>
+        public Cell SpawnCell { get; }
         public CombatConfig Combat { get; }
 
         /// <summary>Gold earned during this level; CombatSession mirrors it into RunStats.</summary>
