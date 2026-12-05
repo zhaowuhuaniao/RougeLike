@@ -1,0 +1,46 @@
+using System;
+using System.Collections.Generic;
+
+namespace Rougelike.Model
+{
+    /// <summary>Turns an authored level into a runnable RunState.</summary>
+    public static class LevelBuilder
+    {
+        public static RunState Create(LevelDef level, GameConfig config, WeaponDatabase weapons, int seed)
+        {
+            if (level == null) throw new ArgumentNullException(nameof(level));
+            if (config == null) throw new ArgumentNullException(nameof(config));
+
+            var combat = config.Combat ?? new CombatConfig();
+            var board = new Board(level.Width, level.Height);
+            for (var y = 0; y < level.Height; y++)
+                for (var x = 0; x < level.Width; x++)
+                    if (level.Rows[y][x] == '#') board.SetWall(new Cell(x, y), true);
+
+            var segments = new List<Segment>();
+            for (var i = 0; i < combat.BodyLength - 1; i++)
+                segments.Add(new Segment(new Cell(level.PlayerX - (i + 1), level.PlayerY), Direction.Right, combat.SegmentHp));
+
+            var player = new Actor("player", ActorKind.Player,
+                new Cell(level.PlayerX, level.PlayerY), combat.PlayerHp, combat.PlayerAttack, combat.PlayerDefense,
+                new SnakeBody(segments));
+
+            WeaponState playerWeapon = null;
+            if (weapons != null && weapons.TryGet(combat.PlayerWeapon, out var playerDef))
+                playerWeapon = new WeaponState(playerDef);
+
+            var enemies = new List<Actor>();
+            var index = 0;
+            foreach (var spawn in level.Enemies)
+            {
+                var enemy = new Actor($"enemy_{index++}", ActorKind.Enemy, new Cell(spawn.X, spawn.Y),
+                    combat.EnemyHp, combat.EnemyAttack, combat.EnemyDefense);
+                if (weapons != null && weapons.TryGet(spawn.WeaponId, out var weaponDef))
+                    enemy.Weapon = new WeaponState(weaponDef);
+                enemies.Add(enemy);
+            }
+
+            return new RunState(board, player, enemies, seed, combat, playerWeapon);
+        }
+    }
+}

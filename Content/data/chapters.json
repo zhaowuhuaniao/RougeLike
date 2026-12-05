@@ -1,0 +1,35 @@
+{
+    "chapters":  [
+                     {
+                         "id":  "A",
+                         "nameKey":  "chapter.a",
+                         "levels":  [
+                                        "A1",
+                                        "A2",
+                                        "A3",
+                                        "A4",
+                                        "A5"
+                                    ],
+                         "next":  [
+                                      "B"
+                                  ],
+                         "isFinal":  false
+                     },
+                     {
+                         "id":  "B",
+                         "nameKey":  "chapter.b",
+                         "levels":  [
+                                        "B1",
+                                        "B2",
+                                        "B3",
+                                        "B4",
+                                        "B5"
+                                    ],
+                         "next":  [
+
+                                  ],
+                         "isFinal":  true,
+                         "endingKey":  "ending.b"
+                     }
+                 ]
+}

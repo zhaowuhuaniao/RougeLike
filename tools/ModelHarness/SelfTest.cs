@@ -35,6 +35,7 @@ namespace Rougelike.ModelHarness
             SnakeBodyTests();
             WeaponTests();
             EnemyTests();
+            LevelDataTests();
             PathfinderTests();
             SaveTests();
             LocalizationTests();
@@ -227,6 +228,62 @@ namespace Rougelike.ModelHarness
                 Damage = 1, Cooldown = 0, Range = 1
             });
             return new RunState(board, player, new[] { enemy }, 1);
+        }
+        private static void LevelDataTests()
+        {
+            Check("levels.load-ten-unique", () =>
+            {
+                var table = LevelTable.Load(File.ReadAllText(Path.Combine(_contentRootForTests, "data", "levels.json")), out var error);
+                if (table == null) return error;
+                if (table.Count != 10) return $"loaded {table.Count} levels";
+                var ids = new HashSet<string>();
+                foreach (var level in table.All)
+                    if (!ids.Add(level.Id)) return $"duplicate '{level.Id}'";
+                return null;
+            });
+
+            Check("levels.boss-flags", () =>
+            {
+                var table = LevelTable.Load(File.ReadAllText(Path.Combine(_contentRootForTests, "data", "levels.json")), out var error);
+                if (table == null) return error;
+                foreach (var id in new[] { "A5", "B5" })
+                {
+                    if (!table.TryGet(id, out var boss) || !boss.Boss) return $"{id} is not a boss level";
+                }
+                return table.TryGet("A1", out var normal) && !normal.Boss ? null : "A1 should not be a boss level";
+            });
+
+            Check("chapters.chain", () =>
+            {
+                var table = ChapterTable.Load(File.ReadAllText(Path.Combine(_contentRootForTests, "data", "chapters.json")), out var error);
+                if (table == null) return error;
+                if (!table.TryGet("A", out var a)) return "chapter A missing";
+                if (a.Next.Count != 1 || a.Next[0] != "B") return "A.next should be [B]";
+                if (!table.TryGet("B", out var b)) return "chapter B missing";
+                if (!b.IsFinal) return "B should be final";
+                return b.EndingKey == "ending.b" ? null : $"ending key {b.EndingKey}";
+            });
+
+            Check("level.builds-runnable-run", () =>
+            {
+                var bundle = ContentBundle.Load(_contentRootForTests, out var error);
+                if (bundle == null) return error;
+                if (!bundle.Levels.TryGet("A1", out var level)) return "A1 missing";
+                var run = LevelBuilder.Create(level, bundle.Config, bundle.Weapons, 42);
+                if (run.Player.Position != new Cell(2, 4)) return $"player at {run.Player.Position}";
+                if (run.Enemies.Count != 1) return $"enemies {run.Enemies.Count}";
+                if (!run.Board.IsWall(new Cell(4, 2))) return "authored wall missing";
+                return run.PlayerWeapon != null ? null : "player weapon was not equipped";
+            });
+
+            Check("levels.duplicate-id-detected", () =>
+            {
+                const string json = "{\"levels\":[{\"id\":\"X1\",\"chapter\":\"X\",\"rows\":[\"###\",\"#.#\",\"###\"],\"player\":{\"x\":1,\"y\":1},\"enemies\":[]},{\"id\":\"X1\",\"chapter\":\"X\",\"rows\":[\"###\",\"#.#\",\"###\"],\"player\":{\"x\":1,\"y\":1},\"enemies\":[]}]}";
+                var table = LevelTable.Load(json, out var error);
+                return table == null && error != null && error.Contains("duplicate")
+                    ? null
+                    : "duplicate level ids were accepted";
+            });
         }
         private static void EnemyTests()
         {

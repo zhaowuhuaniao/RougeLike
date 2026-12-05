@@ -212,3 +212,21 @@ SELFTEST PASSED 39
 时序按 GDD 钉死：E0 起手（charge=2，不动、不伤害）→ E1 继续（2→1）→ E2 出手（1→0），命中与否在出手那一刻判定；落空也清蓄力并进冷却。敌人子弹每回合 1 格，命中时**身体节先挡**，没有身体才打头。
 
 回归更新：`combat.death-only-once` 原先假设「相邻立刻挨打」，改为按两回合预警走三步后才死亡，否则这条检查会与 GDD 冲突。
+## 14. 章节与 10 张地图（2026-12-05）
+
+`--selftest` 新增 5 条，总数 44：
+
+```
+  PASS levels.load-ten-unique
+  PASS levels.boss-flags
+  PASS chapters.chain
+  PASS level.builds-runnable-run
+  PASS levels.duplicate-id-detected
+SELFTEST PASSED 44
+```
+
+- `Content/data/levels.json`：10 张 15×9 手写地图（A1–A5 / B1–B5），A5/B5 为 boss 关；每关带玩家出生点与敌人布置（含武器 id）。
+- `Content/data/chapters.json`：A（5 关，next=B）→ B（5 关，终章，ending.b）。
+- `--check` 校验：章节引用的关卡存在、关卡 chapter 与所属章节一致、next 章节存在、每章最后一关必须是 boss 关、关卡尺寸/字符/出生点合法。
+
+反验：把 A3 的玩家出生点改成墙格，`--check` 与 `levels.load-ten-unique` 都会报 `A3: player spawn (2,4) is not floor`（本次真踩到了，已修正地图）。

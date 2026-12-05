@@ -15,6 +15,8 @@ namespace Rougelike.Model.Content
         public JsonObject GameJson;
         public GameConfig Config;
         public WeaponDatabase Weapons;
+        public LevelTable Levels;
+        public ChapterTable Chapters;
 
         public static ContentBundle Load(string contentRoot, out string error)
         {
@@ -46,6 +48,32 @@ bundle.Config = GameConfig.FromJson(bundle.GameJson);
                 error = weaponsError;
                 return null;
             }
+
+            var levelsPath = Path.Combine(contentRoot, "data", "levels.json");
+            if (!File.Exists(levelsPath))
+            {
+                error = $"missing content file: {levelsPath}";
+                return null;
+            }
+            bundle.Levels = LevelTable.Load(File.ReadAllText(levelsPath), out var levelsError);
+            if (bundle.Levels == null)
+            {
+                error = levelsError;
+                return null;
+            }
+
+            var chaptersPath = Path.Combine(contentRoot, "data", "chapters.json");
+            if (!File.Exists(chaptersPath))
+            {
+                error = $"missing content file: {chaptersPath}";
+                return null;
+            }
+            bundle.Chapters = ChapterTable.Load(File.ReadAllText(chaptersPath), out var chaptersError);
+            if (bundle.Chapters == null)
+            {
+                error = chaptersError;
+                return null;
+            }
             var invalid = bundle.Config.Validate();
             if (invalid != null)
             {
@@ -61,9 +89,29 @@ bundle.Config = GameConfig.FromJson(bundle.GameJson);
             if (Config == null) return "config was not loaded";
 var invalid = Config.Validate();
             if (invalid != null) return invalid;
-            return Weapons.TryGet(Config.Combat.PlayerWeapon, out _)
-                ? null
-                : $"combat.playerWeapon '{Config.Combat.PlayerWeapon}' is not in weapons.json";
+            if (!Weapons.TryGet(Config.Combat.PlayerWeapon, out _))
+                return $"combat.playerWeapon '{Config.Combat.PlayerWeapon}' is not in weapons.json";
+            return ValidateChapters();
+        }
+
+        private string ValidateChapters()
+        {
+            foreach (var chapter in Chapters.All)
+            {
+                foreach (var levelId in chapter.Levels)
+                {
+                    if (!Levels.TryGet(levelId, out var level)) return $"{chapter.Id}: unknown level '{levelId}'";
+                    if (level.Chapter != chapter.Id) return $"{levelId}: chapter is '{level.Chapter}', expected '{chapter.Id}'";
+                }
+
+                foreach (var next in chapter.Next)
+                    if (!Chapters.TryGet(next, out _)) return $"{chapter.Id}: next chapter '{next}' does not exist";
+
+                var last = chapter.Levels[chapter.Levels.Count - 1];
+                if (Levels.TryGet(last, out var lastLevel) && !lastLevel.Boss)
+                    return $"{chapter.Id}: last level '{last}' must be a boss level";
+            }
+            return null;
         }
     }
 }
