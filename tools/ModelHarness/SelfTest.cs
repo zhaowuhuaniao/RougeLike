@@ -20,10 +20,12 @@ namespace Rougelike.ModelHarness
     public static class SelfTest
     {
         private static int _passed;
+        private static string _contentRootForTests;
         private static int _failed;
 
         public static int Run(string contentRoot, string sourceRoot)
         {
+            _contentRootForTests = contentRoot;
             Console.WriteLine("selftest: rules, save, i18n, json, content");
 
             RngTests();
@@ -31,6 +33,7 @@ namespace Rougelike.ModelHarness
             SnakeRuleTests();
             CombatTests();
             SnakeBodyTests();
+            WeaponTests();
             PathfinderTests();
             SaveTests();
             LocalizationTests();
@@ -216,6 +219,88 @@ namespace Rougelike.ModelHarness
             var player = new Actor("player", ActorKind.Player, playerCell, playerHp, playerAttack, 0);
             var enemy = new Actor("enemy", ActorKind.Enemy, enemyCell, enemyHp, enemyAttack, 0);
             return new RunState(board, player, new[] { enemy }, 1);
+        }
+        private static void WeaponTests()
+        {
+            Check("weapon.database-loads", () =>
+            {
+                var database = WeaponDatabase.LoadFromFile(
+                    Path.Combine(_contentRootForTests, "data", "weapons.json"), out var error);
+                if (database == null) return error;
+                if (!database.TryGet("wp_bow", out var bow)) return "wp_bow missing";
+                if (bow.Kind != WeaponKind.Ranged) return "wp_bow is not ranged";
+                if (bow.Range != 6) return $"range {bow.Range}";
+                return bow.Damage == 2 ? null : $"damage {bow.Damage}";
+            });
+
+            Check("weapon.cooldown-cycle", () =>
+            {
+                var state = new WeaponState(TestBow());
+                if (!state.Ready) return "weapon starts on cooldown";
+                state.Consume();
+                if (state.Ready) return "consume did not start cooldown";
+                state.Tick();
+                return state.Ready ? null : "cooldown 1 did not expire after one tick";
+            });
+
+            Check("bullet.hits-and-pierces", () =>
+            {
+                var run = WeaponRun(new Cell(2, 2), new[] { new Cell(2, 1), new Cell(2, 0) }, TestBow(pierce: 1));
+                var hits = BulletResolver.Fire(run, new Cell(2, 2), Direction.Down, TestBow(pierce: 1));
+                if (hits != 2) return $"hits {hits}";
+                if (run.Enemies[0].Hp != 4 || run.Enemies[1].Hp != 4)
+                    return $"hp {run.Enemies[0].Hp}/{run.Enemies[1].Hp}";
+                return null;
+            });
+
+            Check("bullet.stops-at-wall", () =>
+            {
+                var run = WeaponRun(new Cell(2, 2), new[] { new Cell(2, 0) }, TestBow(pierce: 1));
+                run.Board.SetWall(new Cell(2, 1), true);
+                var hits = BulletResolver.Fire(run, new Cell(2, 2), Direction.Down, TestBow(pierce: 1));
+                if (hits != 0) return $"hits {hits}";
+                return run.Enemies[0].Hp == 6 ? null : "enemy behind a wall was damaged";
+            });
+
+            Check("turn.fires-from-head-sides", () =>
+            {
+                var run = WeaponRun(new Cell(2, 2), new[] { new Cell(3, 0) }, TestBow(pierce: 0));
+                var result = new TurnEngine(run).Move(Direction.Right);
+                if (result.ShotsFired == 0) return "weapon did not fire";
+                return run.Enemies[0].Hp == 4 ? null : $"enemy hp {run.Enemies[0].Hp} head={run.Player.Position} facing={run.Player.Facing} enemy={run.Enemies[0].Position} shots={result.ShotsFired}";
+            });
+
+            Check("turn.no-enemies-no-fire", () =>
+            {
+                var run = WeaponRun(new Cell(2, 2), new Cell[0], TestBow(pierce: 0));
+                var result = new TurnEngine(run).Move(Direction.Right);
+                return result.ShotsFired == 0 ? null : $"fired {result.ShotsFired} shots with no enemies";
+            });
+        }
+
+        private static WeaponDef TestBow(int pierce = 0)
+        {
+            return new WeaponDef
+            {
+                Id = "test_bow",
+                NameKey = "weapon.bow",
+                Kind = WeaponKind.Ranged,
+                Damage = 2,
+                Cooldown = 1,
+                Range = 6,
+                Pierce = pierce,
+                BulletCount = 1
+            };
+        }
+
+        private static RunState WeaponRun(Cell playerCell, Cell[] enemyCells, WeaponDef weapon)
+        {
+            var board = new Board(8, 6);
+            var player = new Actor("player", ActorKind.Player, playerCell, 10, 2, 0, null, Direction.Right);
+            var enemies = new List<Actor>();
+            for (var i = 0; i < enemyCells.Length; i++)
+                enemies.Add(new Actor($"enemy_{i}", ActorKind.Enemy, enemyCells[i], 6, 1, 0));
+            return new RunState(board, player, enemies, 1, new CombatConfig(), new WeaponState(weapon));
         }
         private static void SnakeBodyTests()
         {

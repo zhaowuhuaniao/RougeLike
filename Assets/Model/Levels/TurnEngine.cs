@@ -10,17 +10,19 @@ namespace Rougelike.Model
         public readonly bool EnemyKilled;
         public readonly int DamageToEnemy;
         public readonly int DamageToPlayer;
+        public readonly int ShotsFired;
         public readonly int Turn;
         public readonly RunStatus Status;
 
         public CombatTurnResult(bool moved, bool attacked, bool enemyKilled, int damageToEnemy,
-            int damageToPlayer, int turn, RunStatus status)
+            int damageToPlayer, int turn, RunStatus status, int shotsFired = 0)
         {
             Moved = moved;
             Attacked = attacked;
             EnemyKilled = enemyKilled;
             DamageToEnemy = damageToEnemy;
             DamageToPlayer = damageToPlayer;
+            ShotsFired = shotsFired;
             Turn = turn;
             Status = status;
         }
@@ -45,7 +47,7 @@ namespace Rougelike.Model
         public CombatTurnResult Move(Direction direction)
         {
             if (_run.Status != RunStatus.Playing)
-                return Snapshot(false, false, false, 0, 0);
+                return Snapshot(false, false, false, 0, 0, 0);
 
             var moved = false;
             var attacked = false;
@@ -71,20 +73,24 @@ namespace Rougelike.Model
             }
 
             var damageToPlayer = 0;
+            var shotsFired = 0;
             if (moved || attacked)
             {
+                shotsFired = FirePlayerWeapon();
                 damageToPlayer = ResolveEnvironment();
                 _run.AdvanceTurn();
+                _run.PlayerWeapon?.Tick();
+                _run.Player.Body?.Regenerate((float)(_run.Combat?.RegenPerTurn ?? 0));
             }
 
             if (!_run.Player.IsAlive) _run.End(RunStatus.Dead);
             else if (!HasLivingEnemies()) _run.End(RunStatus.Cleared);
 
-            return Snapshot(moved, attacked, killed, damageToEnemy, damageToPlayer);
+            return Snapshot(moved, attacked, killed, damageToEnemy, damageToPlayer, shotsFired);
         }
 
-        private CombatTurnResult Snapshot(bool moved, bool attacked, bool killed, int damageToEnemy, int damageToPlayer)
-            => new CombatTurnResult(moved, attacked, killed, damageToEnemy, damageToPlayer, _run.Turn, _run.Status);
+        private CombatTurnResult Snapshot(bool moved, bool attacked, bool killed, int damageToEnemy, int damageToPlayer, int shotsFired)
+            => new CombatTurnResult(moved, attacked, killed, damageToEnemy, damageToPlayer, _run.Turn, _run.Status, shotsFired);
 
         private Actor EnemyAt(Cell cell)
         {
@@ -98,6 +104,38 @@ namespace Rougelike.Model
             foreach (var enemy in _run.Enemies)
                 if (enemy.IsAlive) return true;
             return false;
+        }
+
+        /// <summary>Ranged weapon fires at the end of the player phase, from the head's two sides.</summary>
+        private int FirePlayerWeapon()
+        {
+            var weapon = _run.PlayerWeapon;
+            if (weapon == null || weapon.Def.Kind != WeaponKind.Ranged || !weapon.Ready) return 0;
+            if (!HasLivingEnemies()) return 0;
+
+            weapon.Consume();
+            var fired = 0;
+            foreach (var direction in SideDirections(_run.Player.Facing))
+            {
+                for (var i = 0; i < weapon.Def.BulletCount; i++)
+                {
+                    BulletResolver.Fire(_run, _run.Player.Position, direction, weapon.Def);
+                    fired++;
+                }
+            }
+            return fired;
+        }
+
+        private static IEnumerable<Direction> SideDirections(Direction facing)
+        {
+            switch (facing)
+            {
+                case Direction.Up:
+                case Direction.Down:
+                    return new[] { Direction.Left, Direction.Right };
+                default:
+                    return new[] { Direction.Up, Direction.Down };
+            }
         }
 
         /// <summary>Enemies act in list order; each one attacks if adjacent, otherwise steps one cell.</summary>

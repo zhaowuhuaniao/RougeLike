@@ -1,0 +1,25 @@
+{
+  "weapons": [
+    {
+      "id": "wp_sword",
+      "nameKey": "weapon.sword",
+      "kind": "melee",
+      "damage": 2,
+      "cooldown": 0,
+      "range": 1
+    },
+    {
+      "id": "wp_bow",
+      "nameKey": "weapon.bow",
+      "kind": "ranged",
+      "damage": 2,
+      "cooldown": 1,
+      "range": 6,
+      "firePattern": "burst",
+      "bulletCount": 1,
+      "bulletType": "projectile",
+      "pierce": 0,
+      "speed": 500
+    }
+  ]
+}

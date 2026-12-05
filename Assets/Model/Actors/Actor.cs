@@ -15,7 +15,7 @@ namespace Rougelike.Model
     /// </summary>
     public sealed class Actor
     {
-        public Actor(string id, ActorKind kind, Cell position, int hp, int attack, int defense, SnakeBody body = null)
+        public Actor(string id, ActorKind kind, Cell position, int hp, int attack, int defense, SnakeBody body = null, Direction facing = Direction.Right)
         {
             if (string.IsNullOrEmpty(id)) throw new ArgumentException("id must be set", nameof(id));
             if (hp < 1) throw new ArgumentOutOfRangeException(nameof(hp), "hp must be at least 1");
@@ -26,6 +26,8 @@ namespace Rougelike.Model
             MaxHp = hp;
             Attack = attack;
             Defense = defense;
+            Body = body;
+            Facing = facing;
         }
 
         public string Id { get; }
@@ -37,6 +39,8 @@ namespace Rougelike.Model
         public int Defense { get; }
 
         public SnakeBody Body { get; }
+
+        public Direction Facing { get; private set; }
 
         public bool IsAlive => Hp > 0;
 

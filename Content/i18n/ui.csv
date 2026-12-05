@@ -12,3 +12,5 @@ ui.death.self,咬到自己了,You bit yourself
 ui.death.hazard,踩到陷阱了,You stepped on a hazard
 ui.death.starved,回合用尽了,Out of turns
 ui.title,肉鸽贪吃蛇,Roguelike Snake
+weapon.sword,长剑,Long Sword
+weapon.bow,短弓,Short Bow

@@ -13,6 +13,7 @@ namespace Rougelike.Model
         public int PlayerAttack = 2;
         public int PlayerDefense = 1;
         public int PlayerMove = 1;
+        public string PlayerWeapon = "wp_sword";
 
         public int EnemyHp = 6;
         public int EnemyAttack = 2;
@@ -33,6 +34,7 @@ namespace Rougelike.Model
                 PlayerAttack = root.GetInt("playerAttack", 2),
                 PlayerDefense = root.GetInt("playerDefense", 1),
                 PlayerMove = root.GetInt("playerMove", 1),
+                PlayerWeapon = root.GetString("playerWeapon", "wp_sword"),
                 EnemyHp = root.GetInt("enemyHp", 6),
                 EnemyAttack = root.GetInt("enemyAttack", 2),
                 EnemyDefense = root.GetInt("enemyDefense", 0),
@@ -51,6 +53,7 @@ namespace Rougelike.Model
                 ["playerAttack"] = PlayerAttack,
                 ["playerDefense"] = PlayerDefense,
                 ["playerMove"] = PlayerMove,
+                ["playerWeapon"] = PlayerWeapon,
                 ["enemyHp"] = EnemyHp,
                 ["enemyAttack"] = EnemyAttack,
                 ["enemyDefense"] = EnemyDefense,

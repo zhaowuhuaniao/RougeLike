@@ -178,3 +178,22 @@ SELFTEST PASSED 29
 对应 GDD 的蛇身规则：身体跟着头的历史格走、允许回头叠在自己身上、单发伤害只打离头最近的一节、节死亡后剩余节补位、每回合回血且不超过上限。数值来自 `Content/data/game.json` 的 `combat.bodyLength / segmentHp / regenPerTurn`。
 
 反验：把 `SnakeBody.Move` 里「段 i 取段 i-1 的位置」改成「每段原地不动」，`snake.body-follows-head` 立刻失败。
+## 12. 武器与子弹（2026-12-05）
+
+`--selftest` 新增 6 条，总数 35：
+
+```
+  PASS weapon.database-loads
+  PASS weapon.cooldown-cycle
+  PASS bullet.hits-and-pierces
+  PASS bullet.stops-at-wall
+  PASS turn.fires-from-head-sides
+  PASS turn.no-enemies-no-fire
+SELFTEST PASSED 35
+```
+
+`Content/data/weapons.json` 新增 `wp_sword`（近战）与 `wp_bow`（远程、连发 1 颗、射程 6、冷却 1、穿透 0），`--check` 校验 `combat.playerWeapon` 指向存在的武器。
+
+### 反验（又抓到一个真 bug）
+
+第一次跑 `turn.fires-from-head-sides` 失败，输出 `head=3,2 facing=Up enemy=3,1 shots=2`：`Actor` 构造函数**没有给 `Body` / `Facing` 赋值**，`Facing` 一直是枚举默认值 `Up`，所以子弹朝上打空。修复后该检查通过；同一提交里保留了这条检查，防止回归。

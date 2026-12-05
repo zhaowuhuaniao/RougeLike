@@ -14,6 +14,7 @@ namespace Rougelike.Model.Content
         public string Root;
         public JsonObject GameJson;
         public GameConfig Config;
+        public WeaponDatabase Weapons;
 
         public static ContentBundle Load(string contentRoot, out string error)
         {
@@ -36,7 +37,15 @@ namespace Rougelike.Model.Content
                 return null;
             }
 
-            bundle.Config = GameConfig.FromJson(bundle.GameJson);
+bundle.Config = GameConfig.FromJson(bundle.GameJson);
+
+            var weaponsPath = Path.Combine(contentRoot, "data", "weapons.json");
+            bundle.Weapons = WeaponDatabase.LoadFromFile(weaponsPath, out var weaponsError);
+            if (bundle.Weapons == null)
+            {
+                error = weaponsError;
+                return null;
+            }
             var invalid = bundle.Config.Validate();
             if (invalid != null)
             {
@@ -50,7 +59,11 @@ namespace Rougelike.Model.Content
         public string Validate()
         {
             if (Config == null) return "config was not loaded";
-            return Config.Validate();
+var invalid = Config.Validate();
+            if (invalid != null) return invalid;
+            return Weapons.TryGet(Config.Combat.PlayerWeapon, out _)
+                ? null
+                : $"combat.playerWeapon '{Config.Combat.PlayerWeapon}' is not in weapons.json";
         }
     }
 }

@@ -11,13 +11,14 @@ namespace Rougelike.Model
     {
         private readonly List<Actor> _enemies;
 
-        public RunState(Board board, Actor player, IEnumerable<Actor> enemies, int seed, CombatConfig combat = null)
+        public RunState(Board board, Actor player, IEnumerable<Actor> enemies, int seed, CombatConfig combat = null, WeaponState weapon = null)
         {
             Board = board ?? throw new ArgumentNullException(nameof(board));
             Player = player ?? throw new ArgumentNullException(nameof(player));
             _enemies = new List<Actor>(enemies ?? throw new ArgumentNullException(nameof(enemies)));
             Seed = seed;
             Combat = combat;
+            PlayerWeapon = weapon;
         }
 
         public Board Board { get; }
@@ -27,6 +28,8 @@ namespace Rougelike.Model
         public RunStatus Status { get; private set; } = RunStatus.Playing;
         public int Seed { get; }
         public CombatConfig Combat { get; }
+        public WeaponState PlayerWeapon { get; }
+        public List<EnemyBullet> EnemyBullets { get; } = new List<EnemyBullet>();
 
         public Actor ActorAt(Cell cell)
         {
