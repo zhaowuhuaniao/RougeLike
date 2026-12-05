@@ -56,6 +56,8 @@ $cases = @(
     } 'duplicate unit id'),
     (New-Case 'unknown-behavior-ref' 'data/units.json' { param($dir) & $replace (Join-Path $dir 'data/units.json') '"behavior"\s*:\s*"tree\.boss_basic"' '"behavior": "tree.missing"' } 'unknown behavior'),
     (New-Case 'unit-missing-behavior' 'data/units.json' { param($dir) & $replace (Join-Path $dir 'data/units.json') ',\s*"behavior"\s*:\s*"tree\.enemy_basic"' '' } "needs 'behavior'"),
+    (New-Case 'unit-bad-move-speed' 'data/units.json' { param($dir) & $replace (Join-Path $dir 'data/units.json') '"moveSpeed"\s*:\s*0\.5' '"moveSpeed": 0' } 'moveSpeed must be'),
+    (New-Case 'unit-bad-recovery' 'data/units.json' { param($dir) & $replace (Join-Path $dir 'data/units.json') '"recovery"\s*:\s*2' '"recovery": -1' } 'recovery must be'),
     (New-Case 'level-references-missing-unit' 'data/levels.json' { param($dir) & $replace (Join-Path $dir 'data/levels.json') '"unit"\s*:\s*"unit_boss_a5"' '"unit": "unit_missing"' } 'references unknown unit'),
     (New-Case 'inline-enemy-fields-rejected' 'data/levels.json' { param($dir) & $replace (Join-Path $dir 'data/levels.json') '"unit"\s*:\s*"unit_sword"' '"unit": "unit_sword", "weapon": "wp_sword"' } "inline 'weapon'"),
     (New-Case 'enemy-missing-unit' 'data/levels.json' { param($dir) & $replace (Join-Path $dir 'data/levels.json') ',\s*"unit"\s*:\s*"unit_sword"' '' } "missing 'unit'"),
@@ -93,7 +95,11 @@ foreach ($case in $cases) {
 # 源码改写用例：复制整棵源码树到系统临时目录，改坏一处纯函数后跑自检，
 # 断言自检点名报错。它证明“跨关携带装备”的检查真的在测代码，而不是在测注释。
 $sourceCases = @(
-    (New-SourceCase 'carry-drops-equipment-detected' 'Assets/Model/Actors/RunCarry.cs' 'equipment\[i\] = body\.Segments\[i\]\.EquipmentId;' 'equipment[i] = null;' 'carry.capture-takes-hp-length-equipment')
+    (New-SourceCase 'carry-drops-equipment-detected' 'Assets/Model/Actors/RunCarry.cs' 'equipment\[i\] = body\.Segments\[i\]\.EquipmentId;' 'equipment[i] = null;' 'carry.capture-takes-hp-length-equipment'),
+    (New-SourceCase 'recovery-broken-detected' 'Assets/Model/Levels/EnvironmentPhase.cs' 'enemy\.RecoverTurns = Math\.Max\(0, enemy\.Recovery\);' 'enemy.RecoverTurns = 0;' 'enemy.recovery-blocks-after-attack'),
+    (New-SourceCase 'half-speed-broken-detected' 'Assets/Model/Levels/EnvironmentPhase.cs' 'enemy\.MovePoints = Math\.Min\(1\.0, enemy\.MovePoints \+ enemy\.MoveSpeed\);' 'enemy.MovePoints = 1.0;' 'enemy.half-speed-moves-every-other-turn'),
+    (New-SourceCase 'move-turn-charges-detected' 'Assets/Model/Levels/EnvironmentPhase.cs' 'if \(!moved && EnemyTargeting\.CanHitPlayer\(_run, enemy\)\) StartCharge\(enemy\);' 'if (EnemyTargeting.CanHitPlayer(_run, enemy)) StartCharge(enemy);' 'enemy.no-charge-after-moving-into-range'),
+    (New-SourceCase 'enemy-attack-event-missing-detected' 'Assets/Model/Levels/EnvironmentPhase.cs' 'Emit\(CombatEvent\.Attack\(enemy\.Id, targetId, target\)\);' '/* no attack event */' 'combat.events-order-and-kinds')
 )
 
 $tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())

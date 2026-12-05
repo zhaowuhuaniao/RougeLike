@@ -107,6 +107,7 @@ namespace Rougelike.Model.Ai
             Defs["near"] = ctx => ctx.Distance <= 2;
             Defs["far"] = ctx => ctx.Distance >= 4;
             Defs["charging"] = ctx => ctx.IsCharging;
+            Defs["recovering"] = ctx => ctx.IsRecovering;
         }
 
         public static void Register(string id, Func<BtContext, bool> predicate)

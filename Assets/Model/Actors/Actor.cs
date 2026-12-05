@@ -45,8 +45,25 @@ namespace Rougelike.Model
         public int ChargeRemaining { get; set; }
 
         /// <summary>
+        /// 移动点数累加器：每个环境阶段累加一次 MoveSpeed，攒满 1 才走一格并扣 1。
+        /// 0.5 的单位因此两回合走一格；不足 1 的回合原地不动。
+        /// </summary>
+        public double MovePoints { get; set; }
+
+        /// <summary>数据配置的移速（格/回合）：0.5 = 半速，1.0 = 每回合一格。</summary>
+        public double MoveSpeed { get; set; } = 1.0;
+
+        /// <summary>数据配置的攻击后摇：出手后要待机的环境阶段数。</summary>
+        public int Recovery { get; set; }
+
+        /// <summary>剩余后摇环境阶段数；大于 0 时不移动、不蓄力、不能被打断。</summary>
+        public int RecoverTurns { get; set; }
+
+        public bool IsRecovering => RecoverTurns > 0;
+
+        /// <summary>
         /// 蓄力预警要指的方向：开始蓄力时按“敌人 → 最近的玩家格（含身体节）”写入，
-        /// 出手或落空后清空。表现层据此在敌人头顶画方向箭头。
+        /// 出手或进入后摇时清空。表现层据此在敌人头顶画方向箭头。
         /// </summary>
         public Direction? TelegraphDirection { get; set; }
 

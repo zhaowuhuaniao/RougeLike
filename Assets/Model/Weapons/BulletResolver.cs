@@ -39,15 +39,17 @@ namespace Rougelike.Model
         }
 
         /// <summary>沿某个角度发射一发子弹（单位：度，0 = 向右，90 = 向上）。</summary>
-        public static int FireVector(RunState run, Cell start, double angleDegrees, WeaponDef weapon)
+        public static int FireVector(RunState run, Cell start, double angleDegrees, WeaponDef weapon,
+            Action<Actor, int> onHit = null)
         {
             var radians = angleDegrees * Math.PI / 180.0;
             var cells = TraceVector(run.Board, start, Math.Cos(radians), Math.Sin(radians), weapon.Range);
-            return Resolve(run, cells, weapon);
+            return Resolve(run, cells, weapon, onHit);
         }
 
-        public static int Fire(RunState run, Cell start, Direction direction, WeaponDef weapon)
-            => FireVector(run, start, AngleOf(direction), weapon);
+        public static int Fire(RunState run, Cell start, Direction direction, WeaponDef weapon,
+            Action<Actor, int> onHit = null)
+            => FireVector(run, start, AngleOf(direction), weapon, onHit);
 
 public static PlayerBullet Spawn(Cell start, double angleDegrees, WeaponDef weapon)
         {
@@ -81,9 +83,10 @@ public static PlayerBullet Spawn(Cell start, double angleDegrees, WeaponDef weap
             }
         }
 
-        private static int Resolve(RunState run, List<Cell> cells, WeaponDef weapon)
+        private static int Resolve(RunState run, List<Cell> cells, WeaponDef weapon,
+            Action<Actor, int> onHit)
         {
-            if (weapon.Bullet == BulletType.Chain) return ResolveChain(run, cells, weapon);
+            if (weapon.Bullet == BulletType.Chain) return ResolveChain(run, cells, weapon, onHit);
 
             var hits = 0;
             var remainingPierce = weapon.Bullet == BulletType.Laser ? int.MaxValue : weapon.Pierce;
@@ -94,7 +97,8 @@ public static PlayerBullet Spawn(Cell start, double angleDegrees, WeaponDef weap
                 var enemy = EnemyAt(run, cell);
                 if (enemy == null || !hitOnce.Add(enemy)) continue;
 
-                enemy.TakeDamage(weapon.Damage);
+                var applied = enemy.TakeDamage(weapon.Damage);
+                onHit?.Invoke(enemy, applied);
                 hits++;
                 if (remainingPierce <= 0) return hits;
                 remainingPierce--;
@@ -102,7 +106,8 @@ public static PlayerBullet Spawn(Cell start, double angleDegrees, WeaponDef weap
             return hits;
         }
 
-        private static int ResolveChain(RunState run, List<Cell> cells, WeaponDef weapon)
+        private static int ResolveChain(RunState run, List<Cell> cells, WeaponDef weapon,
+            Action<Actor, int> onHit)
         {
             Actor current = null;
             foreach (var cell in cells)
@@ -117,7 +122,8 @@ public static PlayerBullet Spawn(Cell start, double angleDegrees, WeaponDef weap
             var jumps = Math.Max(1, weapon.ChainCount);
             while (current != null && hits < jumps && hit.Add(current))
             {
-                current.TakeDamage(weapon.Damage);
+                var applied = current.TakeDamage(weapon.Damage);
+                onHit?.Invoke(current, applied);
                 hits++;
                 current = NearestEnemy(run, current.Position, weapon.ChainRadius, hit);
             }
@@ -162,18 +168,23 @@ public static PlayerBullet Spawn(Cell start, double angleDegrees, WeaponDef weap
     /// <summary>敌人子弹：每回合前进一格，跨回合保留，直到命中或撞墙。</summary>
     public sealed class EnemyBullet
     {
-        public EnemyBullet(Cell position, Direction direction, int damage, int range)
+        public EnemyBullet(Cell position, Direction direction, int damage, int range, string ownerId = null)
         {
             Position = position;
             Direction = direction;
             Damage = damage;
             Range = range;
+            OwnerId = ownerId;
         }
 
         public Cell Position { get; private set; }
         public Direction Direction { get; }
         public int Damage { get; }
         public int Range { get; private set; }
+
+        /// <summary>开火者 id，供命中事件标注伤害来源；旧数据可为 null。</summary>
+        public string OwnerId { get; }
+
         public bool Expired => Range <= 0;
 
         /// <summary>前进一格；撞墙或耗尽射程时返回 true。</summary>

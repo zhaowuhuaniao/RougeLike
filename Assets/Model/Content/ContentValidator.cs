@@ -125,7 +125,9 @@ namespace Rougelike.Model.Content
                     NameKey = unit.GetString("nameKey"),
                     BehaviorId = unit.GetString("behavior"),
                     Weapon = unit.GetString("weapon"),
-                    Size = Math.Max(1, unit.GetInt("size", 1))
+                    Size = Math.Max(1, unit.GetInt("size", 1)),
+                    MoveSpeed = unit.GetDouble("moveSpeed", 1.0),
+                    Recovery = unit.GetInt("recovery", 0)
                 };
                 if (unit.ContainsKey("hp")) def.Hp = unit.GetInt("hp", 0);
                 if (unit.ContainsKey("attack")) def.Attack = unit.GetInt("attack", 0);
@@ -140,6 +142,11 @@ namespace Rougelike.Model.Content
                     errors.Add($"units.json: unit '{id}' needs 'behavior'");
                 else if (!behaviors.Contains(def.BehaviorId))
                     errors.Add($"units.json: unit '{id}' references unknown behavior '{def.BehaviorId}'");
+
+                if (def.MoveSpeed <= 0 || def.MoveSpeed > 4)
+                    errors.Add($"units.json: '{id}' moveSpeed must be > 0 and <= 4");
+                if (def.Recovery < 0 || def.Recovery > 10)
+                    errors.Add($"units.json: '{id}' recovery must be 0..10");
             }
 
             return units;

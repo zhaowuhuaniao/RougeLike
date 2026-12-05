@@ -972,3 +972,132 @@ TEST-CHECKS OK (13 cases)
 ```
 
 验收：`dotnet build` 0 error；`--check` `CHECK OK`；`--selftest` `SELFTEST PASSED 96`；`--simulate --runs 10` 两次逐字一致，avg levels 4.00 / max 4 / kills 5.00 / turns 54.00 / deaths 10，与基线一致。
+
+## 42. 战斗节奏：半速移动 + 攻击后摇 + 战斗事件（2026-12-05）
+
+本砖只改纯 Model、`Content/data` 与检查，不动 `Assets/Screens`、关卡地图与道具数值。
+
+### 42.1 规则
+
+1. 删除“反应”概念，不再新增 reaction 字段。是否起手完全由“本回合是否真正走了一格”决定：
+   - 站定且能打到玩家 → 当回合起手蓄力；
+   - 刚走完一格进入射程 → 当回合不蓄力，下一回合站定才起手。
+2. 移速改为数据字段 `moveSpeed`（double，默认 1.0），Model 使用移动点数累加器：
+   每环境阶段 `MovePoints = min(1, MovePoints + MoveSpeed)`，攒满 1 才走一格并扣 1；
+   只有真正改变位置才把本回合标记为“移动过”。点数上限 1 是为了避免蓄力/后摇期间囤出多步。
+3. 出手（命中或落空）后进入后摇：`RecoverTurns = recovery`，之后每个环境阶段
+   检查到 `RecoverTurns > 0` 就递减并待机；因此 recovery N 恰好是 N 个环境阶段。
+   后摇期间不移动、不蓄力、不因受击而重置，预警方向保持 null；计数归零后的下一个阶段才恢复决策。
+   取消旧的“出手后仍能打到就立刻续蓄力”。
+4. `CombatTurnResult` 新增只读 `Events`；`Move()` 产生 `Move`，`Wait()` 产生 `Wait`，
+   其余事件按实际结算顺序追加（玩家攻击 → 玩家开火 → 敌人攻击 → 敌弹命中）。
+   事件只带 id、格子、伤害量，不带任何动画/材质信息。既有字段（Moved/Attacked/
+   EnemyKilled/DamageToEnemy/DamageToPlayer/ShotsFired/Turn/Status）保持原义。
+
+### 42.2 `units.json` 最终字段
+
+| id | moveSpeed | recovery | 说明 |
+|---|---|---|---|
+| `unit_sword` | 0.5 | 2 | 两回合走一格，出手后 2 阶段后摇 |
+| `unit_bow` | 0.5 | 1 | 两回合走一格，出手后 1 阶段后摇 |
+| `unit_boss_a5` | 1.0 | 3 | 每回合走一格，出手后 3 阶段后摇 |
+| `unit_boss_b5` | 1.0 | 3 | 每回合走一格，出手后 3 阶段后摇 |
+
+默认值：`moveSpeed` 缺省 1.0，`recovery` 缺省 0；校验范围 `0 < moveSpeed <= 4`、`0 <= recovery <= 10`。
+`UnitDatabase` 与 `ContentValidator` 都解析并校验这两个字段；`LevelBuilder` 把它们写进
+`Actor.MoveSpeed` / `Actor.Recovery`。`EnemyIntent` 末尾新增 `Recover`，HUD 文案 key
+`ui.intent.recover`（后摇/recovering），`/state` 的 `intent` 自动输出 `recover`，
+行为树谓词新增 `recovering`。
+
+### 42.3 新增 / 改写检查
+
+`--selftest` 从 96 条增至 105 条（新增 9 条，另改写 4 条旧节奏检查）：
+
+```
+PASS units.move-speed-and-recovery-from-data
+PASS enemy.half-speed-moves-every-other-turn
+PASS enemy.charge-when-stationary-in-range
+PASS enemy.recovery-blocks-after-attack
+PASS enemy.recovery-from-miss
+PASS enemy.recovery-clears-telegraph
+PASS boss.recovery-three-turns
+PASS combat.events-move-and-wait
+PASS combat.events-order-and-kinds
+```
+
+改写：`enemy.charge-one-telegraph-turn`（出手后断言进入后摇，不再断言当场续蓄力）、
+`enemy.no-charge-after-moving-into-range`（原 `enemy.charge-starts-after-move`）、
+`enemy.charge-rhythm-recovers-after-hit`（原 `enemy.charge-rhythm-recharges-after-hit`）、
+`boss.charge-one-telegraph-turn`（走进射程当回合不蓄力，站定后才蓄力）。
+
+### 42.4 验收输出
+
+```
+> dotnet build tools\ModelHarness\ModelHarness.csproj -v q --nologo
+已成功生成。
+    0 个警告
+    0 个错误
+
+> .\tools\run-game.ps1 --check
+check: 54 ui keys, languages: zh, en
+CHECK OK
+
+> .\tools\run-game.ps1 --selftest
+...
+SELFTEST PASSED 105
+```
+
+`--simulate --runs 10` 改动前后对比（种子 12345，连续两次输出逐字一致）：
+
+```
+改动前：
+  avg levels: 4.00 / 10   max level: 4
+  avg kills: 5.00   avg turns: 54.00
+  deaths: 10   total kills: 50
+  skill skill.move: 340   skill skill.charge: 20
+
+改动后：
+  avg levels: 9.00 / 10   max level: 9
+  avg kills: 13.00   avg turns: 149.00
+  deaths: 10   total kills: 130
+  skill skill.move: 1150   skill skill.charge: 390
+```
+
+平均关卡 4.00 → 9.00，平均击杀 5.00 → 13.00，平均回合 54 → 149。变化符合预期：
+小怪移速减半、后摇期间不再行动、且取消了“出手后立刻续蓄力”，玩家在场上的存活时间变长；
+10 局都推进到第 10 关（B5）并在那里结束，没有出现清空全部章节的局。
+
+### 42.5 反向验证
+
+`cmd /c tools\test-checks.cmd` 从 13 条扩到 19 条，新增：
+
+- 数据校验：`unit-bad-move-speed`（0.5 → 0，`--validate` 报 `moveSpeed must be`）、
+  `unit-bad-recovery`（2 → -1，报 `recovery must be`）。
+- 源码改写：`recovery-broken-detected`（`BeginRecovery` 的 `RecoverTurns` 改 0，
+  断言 `enemy.recovery-blocks-after-attack` 报错）、`half-speed-broken-detected`
+  （累加器直接置 1，断言 `enemy.half-speed-moves-every-other-turn` 报错）、
+  `move-turn-charges-detected`（移动分支无论是否走成一律 `StartCharge`，断言
+  `enemy.no-charge-after-moving-into-range` 报错）、`enemy-attack-event-missing-detected`
+  （删掉 FireEnemyWeapon 的 Attack 事件，断言 `combat.events-order-and-kinds` 报错）。
+
+```
+[PASS] unit-bad-move-speed              file=data/units.json        expect='moveSpeed must be'
+[PASS] unit-bad-recovery                file=data/units.json        expect='recovery must be'
+[PASS] recovery-broken-detected         file=Assets/Model/Levels/EnvironmentPhase.cs expect='enemy.recovery-blocks-after-attack' exit=1
+[PASS] half-speed-broken-detected       file=Assets/Model/Levels/EnvironmentPhase.cs expect='enemy.half-speed-moves-every-other-turn' exit=1
+[PASS] move-turn-charges-detected       file=Assets/Model/Levels/EnvironmentPhase.cs expect='enemy.no-charge-after-moving-into-range' exit=1
+[PASS] enemy-attack-event-missing-detected file=Assets/Model/Levels/EnvironmentPhase.cs expect='combat.events-order-and-kinds' exit=1
+TEST-CHECKS OK (19 cases)
+```
+
+### 42.6 半速移动 + 后摇 + 事件顺序说明
+
+- 半速移动：`unit_sword` / `unit_bow` 每阶段只攒 0.5 点，第一回合 0.5 原地不动、
+  第二回合 1.0 走一格并扣到 0。蓄力/后摇阶段点数封顶 1，不会把等待期存成额外步数。
+- 后摇：出手后先清预警，再写 `RecoverTurns = recovery`，例如剑士为 2。
+  接下来两个环境阶段都在开头递减并待机（2→1、1→0），第 3 个阶段才重新决策；
+  Boss 为 3 个阶段。受击只会扣 HP，不改变 `RecoverTurns`，因此“打不断”。
+- 事件顺序：`RunEnvironmentPhase` 的真实顺序是 玩家动作 → 玩家武器开火 →
+  玩家子弹推进 → 所有敌人行动 → 敌弹推进；`CombatEvent` 按同一顺序追加，
+  所以检查里看到的顺序就是结算顺序。玩家子弹命中排在敌人行动之前，
+  “玩家开火 → 敌人攻击”之间允许夹着玩家子弹的 Hit；敌弹命中固定在本回合最后。

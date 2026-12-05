@@ -25,9 +25,11 @@ namespace Rougelike.Model.Ai
             HpPercent = enemy.MaxHp <= 0 ? 0 : enemy.Hp / (double)enemy.MaxHp;
             WeaponReady = enemy.Weapon != null && enemy.Weapon.Ready;
             IsCharging = enemy.IsCharging;
+            IsRecovering = enemy.IsRecovering;
             ChargeRemaining = enemy.ChargeRemaining;
+            RecoverTurns = enemy.RecoverTurns;
             LastIntent = enemy.Intent;
-            CanCharge = EnemyTargeting.CanHitPlayer(run, enemy);
+            CanCharge = !enemy.IsRecovering && EnemyTargeting.CanHitPlayer(run, enemy);
             LineOfSight = enemy.Weapon != null && enemy.Weapon.Def.Kind == WeaponKind.Ranged &&
                           EnemyTargeting.TryFindRangedTarget(run, enemy, out _);
             Random = new RandomSource(SubstreamSeed(run.Seed, enemy.Id, turn));
@@ -52,7 +54,9 @@ namespace Rougelike.Model.Ai
         public double HpPercent { get; }
         public bool WeaponReady { get; }
         public bool IsCharging { get; }
+        public bool IsRecovering { get; }
         public int ChargeRemaining { get; }
+        public int RecoverTurns { get; }
         public EnemyIntent LastIntent { get; }
         public bool CanCharge { get; }
         public bool LineOfSight { get; }

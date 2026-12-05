@@ -20,18 +20,36 @@ namespace Rougelike.Model
             {
                 for (var i = 0; i < perAngle; i++)
                 {
+                    // 先记录开火，再结算命中；保证事件顺序是“开火 → 命中”。
+                    Emit(CombatEvent.ShotFired(_run.Player.Id, _run.Player.Position, ShotTargetCell(angle)));
                     if (weapon.Def.Bullet == BulletType.Projectile)
                     {
                         _run.PlayerBullets.Add(BulletResolver.Spawn(_run.Player.Position, angle, weapon.Def));
                     }
                     else
                     {
-                        BulletResolver.FireVector(_run, _run.Player.Position, angle, weapon.Def);
+                        BulletResolver.FireVector(_run, _run.Player.Position, angle, weapon.Def, OnPlayerBulletHit);
                     }
                     fired++;
                 }
             }
             return fired;
+        }
+
+        /// <summary>开火事件里的“朝哪格”：沿射线方向能到达的最后一格。</summary>
+        private Cell ShotTargetCell(double angle)
+        {
+            var radians = angle * Math.PI / 180.0;
+            var cells = BulletResolver.TraceVector(_run.Board, _run.Player.Position,
+                Math.Cos(radians), Math.Sin(radians), _run.PlayerWeapon.Def.Range);
+            return cells.Count > 0 ? cells[cells.Count - 1] : _run.Player.Position;
+        }
+
+        /// <summary>玩家即时子弹（laser / chain）命中时补 Hit / Death 事件。</summary>
+        private void OnPlayerBulletHit(Actor enemy, int applied)
+        {
+            Emit(CombatEvent.Hit(enemy.Id, _run.Player.Id, applied, enemy.Position));
+            if (!enemy.IsAlive) Emit(CombatEvent.Death(enemy.Id));
         }
 
         /// <summary>Burst：两侧各发一次。Spread：每侧一个扇形。Radial：绕蛇头一圈，忽略朝向。</summary>
@@ -103,7 +121,9 @@ namespace Rougelike.Model
 
                     var enemy = EnemyAt(bullet.Position);
                     if (enemy == null) continue;
-                    enemy.TakeDamage(bullet.Damage);
+                    var applied = enemy.TakeDamage(bullet.Damage);
+                    Emit(CombatEvent.Hit(enemy.Id, _run.Player.Id, applied, bullet.Position));
+                    if (!enemy.IsAlive) Emit(CombatEvent.Death(enemy.Id));
                     hits++;
                     if (bullet.Pierce <= 0) consumed = true;
                     else bullet.Pierce--;

@@ -16,7 +16,10 @@ namespace Rougelike.Model
             if (enemy != null)
             {
                 var damage = _run.Player.DamageAgainst(enemy);
-                enemy.TakeDamage(damage);
+                Emit(CombatEvent.Attack(_run.Player.Id, enemy.Id, target));
+                var applied = enemy.TakeDamage(damage);
+                Emit(CombatEvent.Hit(enemy.Id, _run.Player.Id, applied, target));
+                if (!enemy.IsAlive) Emit(CombatEvent.Death(enemy.Id));
                 return (false, true, !enemy.IsAlive, damage);
             }
 

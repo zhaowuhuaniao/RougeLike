@@ -107,10 +107,11 @@ namespace Rougelike.ModelHarness
                 return enemy.Position == new Cell(1, 2) ? "enemy stepped onto the body cell" : null;
             });
 
-            Check("enemy.charge-rhythm-recharges-after-hit", () =>
+            Check("enemy.charge-rhythm-recovers-after-hit", () =>
             {
                 var run = EnemyBodyRun(new Cell(2, 2), null, new Cell(3, 2), new Cell(2, 1));
                 var enemy = run.Enemies[0];
+                enemy.Recovery = 2;
                 var engine = new TurnEngine(run);
 
                 var first = engine.Move(Direction.Down);
@@ -122,10 +123,21 @@ namespace Rougelike.ModelHarness
                 var second = engine.Move(Direction.Down);
                 if (run.Player.Hp != 7) return $"head hp {run.Player.Hp} after the hit, expected 7";
                 if (second.DamageToPlayer != 3) return $"damage accumulator {second.DamageToPlayer}, expected 3";
-                if (enemy.ChargeRemaining != 1 || enemy.Intent != EnemyIntent.Charge)
-                    return $"no immediate recharge: {enemy.ChargeRemaining}/{enemy.Intent}";
-                if (enemy.TelegraphDirection != Direction.Left)
-                    return $"telegraph not refreshed after the hit: {enemy.TelegraphDirection?.ToString() ?? "null"}";
+                if (enemy.IsCharging || enemy.Intent != EnemyIntent.Recover)
+                    return $"no recovery after the hit: {enemy.ChargeRemaining}/{enemy.Intent}";
+                if (enemy.RecoverTurns != 2) return $"recover turns {enemy.RecoverTurns}, expected 2";
+                if (enemy.TelegraphDirection != null)
+                    return $"telegraph not cleared after the hit: {enemy.TelegraphDirection}";
+
+                // 后摇期间仍可被玩家攻击，且攻击不会打断后摇。
+                var before = enemy.Position;
+                var hpBefore = enemy.Hp;
+                var third = engine.Move(Direction.Right);
+                if (!third.Attacked) return "player did not bump the recovering enemy";
+                if (enemy.Position != before) return $"recovering enemy moved to {enemy.Position}";
+                if (enemy.Hp == hpBefore) return "player attack did not damage the recovering enemy";
+                if (enemy.RecoverTurns != 1) return $"recover turns {enemy.RecoverTurns}, expected 1 after one phase";
+                if (enemy.Intent != EnemyIntent.Recover) return $"intent {enemy.Intent} during recovery";
                 return run.EnemyBullets.Count == 0 ? null : $"melee spawned {run.EnemyBullets.Count} bullets";
             });
 

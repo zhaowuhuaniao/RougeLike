@@ -48,7 +48,9 @@ namespace Rougelike.Model
                     enemyHp, enemyAttack, combat.EnemyDefense)
                 {
                     Size = Math.Max(1, unit?.Size ?? 1),
-                    Behavior = unit?.Behavior
+                    Behavior = unit?.Behavior,
+                    MoveSpeed = unit?.MoveSpeed ?? 1.0,
+                    Recovery = unit?.Recovery ?? 0
                 };
                 if (weapons != null && !string.IsNullOrEmpty(unit?.Weapon) && weapons.TryGet(unit.Weapon, out var weaponDef))
                     enemy.Weapon = new WeaponState(weaponDef);

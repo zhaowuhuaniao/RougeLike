@@ -289,6 +289,7 @@ private static void EnemyTests()
             {
                 var run = SkirmishRun(new Cell(2, 2), new Cell(3, 2), playerHp: 10, enemyHp: 20, enemyAttack: 3);
                 var enemy = run.Enemies[0];
+                enemy.Recovery = 2;
                 var engine = new TurnEngine(run);
 
                 // 第一个环境阶段只起手蓄力：显示预警、不移动、不伤害。
@@ -300,39 +301,48 @@ private static void EnemyTests()
                 if (enemy.Intent != EnemyIntent.Charge) return $"intent {enemy.Intent} during the warning phase";
                 if (enemy.Position != new Cell(3, 2)) return $"charging enemy moved to {enemy.Position}";
 
-                // 下一个环境阶段就出手，不再多等一回合。
+                // 下一个环境阶段就出手；出手后进入后摇，不再当场续蓄力。
                 var hit = engine.Wait();
                 if (run.Player.Hp != 7) return $"player hp {run.Player.Hp} after the hit, expected 7";
                 if (hit.DamageToPlayer != 3) return $"damage accumulator {hit.DamageToPlayer}, expected 3";
-                // 仍贴身：出手后立刻续蓄力，预警方向也按当前局面重算。
-                if (enemy.ChargeRemaining != 1 || enemy.Intent != EnemyIntent.Charge)
-                    return $"no immediate recharge: {enemy.ChargeRemaining}/{enemy.Intent}";
-                return enemy.TelegraphDirection == Direction.Left
+                if (enemy.IsCharging || enemy.Intent != EnemyIntent.Recover)
+                    return $"not recovering after the hit: {enemy.ChargeRemaining}/{enemy.Intent}";
+                if (enemy.RecoverTurns != 2) return $"recover turns {enemy.RecoverTurns}, expected 2";
+                return enemy.TelegraphDirection == null
                     ? null
                     : $"telegraph {enemy.TelegraphDirection?.ToString() ?? "null"} after the hit";
             });
 
-            Check("enemy.charge-starts-after-move", () =>
+            Check("enemy.no-charge-after-moving-into-range", () =>
             {
                 var content = ContentBundle.Load(_contentRootForTests, out var error);
                 if (content == null) return error;
                 if (!content.Units.TryGet("unit_sword", out var unit) || unit.Behavior == null)
                     return "unit_sword behavior missing";
 
-                // 敌人离玩家两格：这一步走进贴身范围后，同一环境阶段就要起手蓄力。
+                // 敌人离玩家两格：这一步走进贴身范围，但本环境阶段不蓄力；
+                // 下一个阶段站着不动，才起手蓄力。
                 var run = SkirmishRun(new Cell(2, 2), new Cell(4, 2), playerHp: 10, enemyHp: 20, enemyAttack: 3);
                 var enemy = run.Enemies[0];
                 enemy.Behavior = unit.Behavior;
+                enemy.MoveSpeed = 1.0;
+                enemy.Recovery = unit.Recovery;
                 var engine = new TurnEngine(run);
 
                 var moved = engine.Wait();
                 if (enemy.Position != new Cell(3, 2)) return $"enemy at {enemy.Position}, expected 3,2";
                 if (moved.DamageToPlayer != 0) return $"move phase dealt {moved.DamageToPlayer} damage";
-                if (!enemy.IsCharging || enemy.ChargeRemaining != 1)
-                    return $"charge {enemy.ChargeRemaining} after moving into range";
-                if (enemy.Intent != EnemyIntent.Charge) return $"intent {enemy.Intent} after moving into range";
+                if (enemy.IsCharging || enemy.ChargeRemaining != 0)
+                    return $"charged on the move turn: {enemy.ChargeRemaining}";
+                if (enemy.Intent != EnemyIntent.Move) return $"intent {enemy.Intent} after moving";
+                if (enemy.TelegraphDirection != null)
+                    return $"telegraph {enemy.TelegraphDirection} on the move turn";
+
+                engine.Wait();
+                if (!enemy.IsCharging || enemy.ChargeRemaining != 1)                    return $"charge {enemy.ChargeRemaining} after standing still";
+                if (enemy.Intent != EnemyIntent.Charge) return $"intent {enemy.Intent} after standing still";
                 if (enemy.TelegraphDirection != Direction.Left)
-                    return $"telegraph {enemy.TelegraphDirection?.ToString() ?? "null"} after moving";
+                    return $"telegraph {enemy.TelegraphDirection?.ToString() ?? "null"} after standing still";
 
                 engine.Wait();
                 return run.Player.Hp == 7 ? null : $"player hp {run.Player.Hp} on the next phase, expected 7";

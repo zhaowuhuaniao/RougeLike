@@ -15,8 +15,12 @@ namespace Rougelike.Model
         public readonly RunStatus Status;
         public readonly int ShotsFired;
 
+        /// <summary>本回合按实际结算顺序产生的只读事件，供表现层消费。</summary>
+        public readonly IReadOnlyList<CombatEvent> Events;
+
         public CombatTurnResult(bool moved, bool attacked, bool enemyKilled, int damageToEnemy,
-            int damageToPlayer, int turn, RunStatus status, int shotsFired = 0)
+            int damageToPlayer, int turn, RunStatus status, int shotsFired = 0,
+            IReadOnlyList<CombatEvent> events = null)
         {
             Moved = moved;
             Attacked = attacked;
@@ -26,17 +30,22 @@ namespace Rougelike.Model
             Turn = turn;
             Status = status;
             ShotsFired = shotsFired;
+            Events = events ?? Array.Empty<CombatEvent>();
         }
     }
 
     /// <summary>
     /// 固定的回合顺序：玩家阶段，然后是玩家的远程武器，接着是
     /// 环境（先所有敌人，再敌方子弹）。每个被接受的动作推进一个
-    /// 回合；敌人命中前需蓄力两回合（GDD combat-bullets §1）。
+    /// 回合。敌人先在射程外移动，站定且能打到玩家时才起手蓄力；
+    /// 出手后进入数据配置的后摇，后摇结束才会重新行动。
     /// </summary>
     public sealed partial class TurnEngine
     {
         private readonly RunState _run;
+
+        /// <summary>本回合的事件缓冲；每次 Move / Wait 开头重建，结果里持有副本。</summary>
+        private List<CombatEvent> _events = new List<CombatEvent>();
 
         public TurnEngine(RunState run)
         {
@@ -45,6 +54,11 @@ namespace Rougelike.Model
 
         public RunState Run => _run;
 
+        /// <summary>开始新回合的事件记录；早退路径也会得到空列表。</summary>
+        private void BeginEvents() => _events = new List<CombatEvent>();
+
+        private void Emit(CombatEvent combatEvent) => _events.Add(combatEvent);
+
         /// <summary>玩家是否还能行动：正常进行中，或清层后仍在走向传送门。</summary>
         private bool CanAct()
             => _run.Status == RunStatus.Playing
@@ -52,9 +66,11 @@ namespace Rougelike.Model
 
         public CombatTurnResult Move(Direction direction)
         {
+            BeginEvents();
             if (!CanAct() || _run.ActionsLeft <= 0)
                 return Snapshot(false, false, false, 0, 0, 0);
 
+            var from = _run.Player.Position;
             var aliveBefore = CountAlive();
             var action = TryPlayerAction(direction);
             var moved = action.Moved;
@@ -62,6 +78,8 @@ namespace Rougelike.Model
             var killed = action.Killed;
             var damageToEnemy = action.Damage;
             if (moved || attacked) _run.ConsumeAction();
+            // 玩家移动放在玩家动作之后记录，事件顺序仍是“先发生先记录”。
+            if (moved) Emit(CombatEvent.Move(_run.Player.Id, from, _run.Player.Position));
 
             var damageToPlayer = 0;
             var shotsFired = 0;
@@ -79,9 +97,11 @@ namespace Rougelike.Model
         /// </summary>
         public CombatTurnResult Wait()
         {
+            BeginEvents();
             if (!CanAct() || _run.ActionsLeft <= 0)
                 return Snapshot(false, false, false, 0, 0, 0);
 
+            Emit(CombatEvent.Wait(_run.Player.Id));
             var aliveBefore = CountAlive();
             while (_run.ActionsLeft > 0) _run.ConsumeAction();
             var (damageToPlayer, shotsFired) = RunEnvironmentPhase(aliveBefore);
@@ -130,7 +150,8 @@ namespace Rougelike.Model
 
         private CombatTurnResult Snapshot(bool moved, bool attacked, bool killed, int damageToEnemy,
             int damageToPlayer, int shotsFired)
-            => new CombatTurnResult(moved, attacked, killed, damageToEnemy, damageToPlayer, _run.Turn, _run.Status, shotsFired);
+            => new CombatTurnResult(moved, attacked, killed, damageToEnemy, damageToPlayer, _run.Turn,
+                _run.Status, shotsFired, _events.ToArray());
 
         private Actor EnemyAt(Cell cell)
         {

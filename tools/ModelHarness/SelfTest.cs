@@ -47,6 +47,7 @@ namespace Rougelike.ModelHarness
             BossTests();
             AiTests();
             EnemyTargetingTests();
+            CombatRhythmTests();
             PathfinderTests();
             SessionTests();
             SaveTests();
