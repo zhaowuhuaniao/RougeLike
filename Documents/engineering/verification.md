@@ -419,3 +419,13 @@ SELFTEST PASSED 61
 ```
 
 验证：compile 0 / check OK（46 key）/ shot OK（四向蛇头、苹果香蕉、bg 均可见）/ smoke OK / simulate 10 局平均 7 关、10 次死亡。
+## 26. 简易动画（2026-12-05）
+
+`CombatView` 从「每回合瞬移」改为带补间：
+
+- **移动**：每个精灵记忆上一格位置，`Render(run, animate:true)` 后在 0.16s 内 `Vector3.Lerp` 到新格；蛇头、身体节、敌人、子弹、拾取、掉落都走同一条动画路径。
+- **攻击**：撞击敌人时目标精灵闪白 0.16s、蛇头缩放 1.12 倍 0.1s（`PlayAttack`）。
+- **进关过渡**：`AdvanceLevel` 先 `FadeOut`（黑场 0.22s）→ 重建视图/关卡 → `FadeIn`；黑场是一张盖住相机的黑色 Sprite，`sortingOrder=100`。
+- 动画不阻塞逻辑：Model 仍然一帧内算完，补间只发生在表现层；`--shot` 走静态渲染，不受影响。
+
+验证：compile 0 / check OK / selftest 61 / shot OK / smoke OK（batchmode 下 Update 正常、无异常）。

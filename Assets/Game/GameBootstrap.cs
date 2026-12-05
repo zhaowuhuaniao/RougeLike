@@ -121,15 +121,25 @@ namespace Rougelike.Game
         public CombatTurnResult Step(Direction direction)
         {
             if (Session == null) return default;
+
+            var target = Session.Run.Player.Position + direction.Delta();
+            Actor attacked = null;
+            foreach (var enemy in Session.Run.Enemies)
+                if (enemy.IsAlive && enemy.Position == target) { attacked = enemy; break; }
+
+            _view?.Capture(Session.Run);
             var result = Session.Move(direction);
-            _view?.Render(Session.Run);
+            _view?.Render(Session.Run, animate: true);
+            if (attacked != null) _view?.PlayAttack(attacked);
             _hud?.Render(Session.Run, Session.ChapterId, Session.LevelId);
+
             if (Session.Run.Status == RunStatus.Dead) RecordRunEnd();
             if (Session.IsAtEnding) ShowEnding();
             return result;
         }
 
-public void ShowEnding()
+        public void ShowEnding()
+
         {
             if (Session == null) return;
             var settlement = Session.Settle();
@@ -139,10 +149,25 @@ public void ShowEnding()
 
         public bool AdvanceLevel()
         {
-            if (Session == null || !Session.TryAdvance()) return false;
-            _view?.Render(Session.Run);
-            _hud?.Render(Session.Run, Session.ChapterId, Session.LevelId);
+            if (Session == null || Session.Run.Status != RunStatus.Cleared || !Session.HasNextLevel) return false;
+            _view?.FadeOut(() =>
+            {
+                Session.TryAdvance();
+                RebuildViews();
+                _view?.FadeIn();
+            });
             return true;
+        }
+
+        private void RebuildViews()
+        {
+            if (_view != null) Destroy(_view.gameObject);
+            if (_hud != null) Destroy(_hud.gameObject);
+            if (_sprites == null) _sprites = new SpriteLibrary(Path.Combine(ContentPaths.Root, "art"));
+            _view = CombatView.Create(transform, Session.Run, Palette, _sprites);
+            _view.ConfigureCamera(ViewCamera);
+            _hud = CombatHud.Create(transform, Localization, Session.Run.Board.Rows, Palette);
+            _hud.Render(Session.Run, Session.ChapterId, Session.LevelId);
         }
 
 public void ShowShop()
