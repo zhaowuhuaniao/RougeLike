@@ -230,3 +230,19 @@ SELFTEST PASSED 44
 - `--check` 校验：章节引用的关卡存在、关卡 chapter 与所属章节一致、next 章节存在、每章最后一关必须是 boss 关、关卡尺寸/字符/出生点合法。
 
 反验：把 A3 的玩家出生点改成墙格，`--check` 与 `levels.load-ten-unique` 都会报 `A3: player spawn (2,4) is not floor`（本次真踩到了，已修正地图）。
+## 15. 统计、结算、局外成长（2026-12-05）
+
+`--selftest` 新增 4 条，总数 48：
+
+```
+  PASS progression.config-loads
+  PASS progression.buy-levels
+  PASS meta.migrates-v2-profile
+  PASS stats.score-and-settlement
+SELFTEST PASSED 48
+```
+
+- `RunStats`：击杀/精英/boss、道具数、已过关卡、剩余身体节、真实时长、局内金币；分数公式集中在一处（占位）。
+- `RunSettlement`：`metaGold = score × 100%（存活）/ 50%（死亡）`。
+- `Content/data/progression.json`：5 项永久成长（hp/atk/def/bodyLength/attackRange），价格数组长度必须等于等级上限；`wp_bow` 解锁价 50。
+- `MetaProgression`：金币、等级、解锁列表；从 v2 存档迁移（缺字段给默认值，输出 `version: 3`）。

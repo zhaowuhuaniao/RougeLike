@@ -17,6 +17,7 @@ namespace Rougelike.Model.Content
         public WeaponDatabase Weapons;
         public LevelTable Levels;
         public ChapterTable Chapters;
+        public ProgressionConfig Progression;
 
         public static ContentBundle Load(string contentRoot, out string error)
         {
@@ -74,6 +75,19 @@ bundle.Config = GameConfig.FromJson(bundle.GameJson);
                 error = chaptersError;
                 return null;
             }
+
+            var progressionPath = Path.Combine(contentRoot, "data", "progression.json");
+            if (!File.Exists(progressionPath))
+            {
+                error = $"missing content file: {progressionPath}";
+                return null;
+            }
+            bundle.Progression = ProgressionConfig.Load(File.ReadAllText(progressionPath), out var progressionError);
+            if (bundle.Progression == null)
+            {
+                error = progressionError;
+                return null;
+            }
             var invalid = bundle.Config.Validate();
             if (invalid != null)
             {
@@ -91,6 +105,9 @@ var invalid = Config.Validate();
             if (invalid != null) return invalid;
             if (!Weapons.TryGet(Config.Combat.PlayerWeapon, out _))
                 return $"combat.playerWeapon '{Config.Combat.PlayerWeapon}' is not in weapons.json";
+foreach (var unlock in Progression.UnlockPrices)
+                if (!Weapons.TryGet(unlock.Key, out _))
+                    return $"progression.json: unlock target '{unlock.Key}' is not a weapon";
             return ValidateChapters();
         }
 

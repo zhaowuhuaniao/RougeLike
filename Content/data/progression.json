@@ -1,0 +1,47 @@
+{
+  "upgrades": [
+    {
+      "id": "hp",
+      "stat": "playerHp",
+      "perLevel": 2,
+      "levelsPerStep": 1,
+      "maxLevel": 10,
+      "prices": [10, 15, 20, 25, 30, 35, 40, 45, 50, 60]
+    },
+    {
+      "id": "atk",
+      "stat": "playerAttack",
+      "perLevel": 1,
+      "levelsPerStep": 2,
+      "maxLevel": 6,
+      "prices": [15, 25, 35, 45, 55, 65]
+    },
+    {
+      "id": "def",
+      "stat": "playerDefense",
+      "perLevel": 1,
+      "levelsPerStep": 3,
+      "maxLevel": 3,
+      "prices": [20, 40, 60]
+    },
+    {
+      "id": "bodyLength",
+      "stat": "bodyLength",
+      "perLevel": 1,
+      "levelsPerStep": 1,
+      "maxLevel": 3,
+      "prices": [25, 50, 75]
+    },
+    {
+      "id": "attackRange",
+      "stat": "attackRange",
+      "perLevel": 1,
+      "levelsPerStep": 2,
+      "maxLevel": 2,
+      "prices": [30, 60]
+    }
+  ],
+  "unlockPrices": {
+    "wp_bow": 50
+  }
+}

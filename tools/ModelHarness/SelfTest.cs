@@ -36,6 +36,7 @@ namespace Rougelike.ModelHarness
             WeaponTests();
             EnemyTests();
             LevelDataTests();
+            ProgressionTests();
             PathfinderTests();
             SaveTests();
             LocalizationTests();
@@ -228,6 +229,54 @@ namespace Rougelike.ModelHarness
                 Damage = 1, Cooldown = 0, Range = 1
             });
             return new RunState(board, player, new[] { enemy }, 1);
+        }
+        private static void ProgressionTests()
+        {
+            Check("progression.config-loads", () =>
+            {
+                var config = ProgressionConfig.Load(
+                    File.ReadAllText(Path.Combine(_contentRootForTests, "data", "progression.json")), out var error);
+                if (config == null) return error;
+                if (config.Upgrades.Count != 5) return $"upgrades {config.Upgrades.Count}";
+                var hp = config.Find("hp");
+                if (hp == null) return "hp upgrade missing";
+                if (hp.Prices.Length != hp.MaxLevel) return "hp prices length mismatch";
+                return config.UnlockPrices.ContainsKey("wp_bow") ? null : "wp_bow unlock price missing";
+            });
+
+            Check("progression.buy-levels", () =>
+            {
+                var config = ProgressionConfig.Load(
+                    File.ReadAllText(Path.Combine(_contentRootForTests, "data", "progression.json")), out var error);
+                if (config == null) return error;
+                var meta = MetaProgression.FromJson(new JsonObject { ["metaGold"] = 25 });
+                var hp = config.Find("hp");
+                if (!meta.TryBuy(hp, out error)) return $"first purchase failed: {error}";
+                if (meta.LevelOf("hp") != 1) return "level did not increase";
+                if (meta.MetaGold != 15) return $"gold {meta.MetaGold} after first purchase";
+                if (!meta.TryBuy(hp, out error)) return $"second purchase failed: {error}";
+                if (meta.MetaGold != 0) return $"gold {meta.MetaGold} after second purchase";
+                return meta.TryBuy(hp, out _) ? "purchase succeeded without gold" : null;
+            });
+
+            Check("meta.migrates-v2-profile", () =>
+            {
+                var meta = MetaProgression.FromJson(new JsonObject { ["version"] = 2, ["bestScore"] = 123 });
+                var json = meta.ToJson();
+                if (json.GetInt("version") != 3) return $"version {json.GetInt("version")}";
+                if (json.GetInt("metaGold") != 0) return "metaGold should default to 0";
+                return json.GetObject("upgrades") != null ? null : "upgrades object missing";
+            });
+
+            Check("stats.score-and-settlement", () =>
+            {
+                var stats = new RunStats { Kills = 3, EliteKills = 1, BossKills = 1, LevelsCleared = 2, RemainingSegments = 3 };
+                if (stats.ComputeScore() != 54) return $"score {stats.ComputeScore()}";
+                var alive = RunSettlement.From(stats, survived: true);
+                var dead = RunSettlement.From(stats, survived: false);
+                if (alive.MetaGold != 54) return $"alive meta {alive.MetaGold}";
+                return dead.MetaGold == 27 ? null : $"dead meta {dead.MetaGold}";
+            });
         }
         private static void LevelDataTests()
         {
