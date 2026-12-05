@@ -35,6 +35,7 @@ namespace Rougelike.ModelHarness
             EnemyTests();
             LevelDataTests();
             ProgressionTests();
+            ShopTests();
             PathfinderTests();
             SaveTests();
             LocalizationTests();
@@ -167,6 +168,49 @@ namespace Rougelike.ModelHarness
                 Damage = 1, Cooldown = 0, Range = 1
             });
             return new RunState(board, player, new[] { enemy }, 1);
+        }
+        private static void ShopTests()
+        {
+            Check("shop.buy-heal", () =>
+            {
+                var run = WeaponRun(new Cell(2, 2), new Cell[0], TestBow());
+                run.Player.TakeDamage(6);
+                var stats = new RunStats { RunGold = 25 };
+                var shop = Shop.CreateDefault();
+                if (!shop.TryBuy("heal_small", run, stats, out var error)) return error;
+                if (stats.RunGold != 15) return $"gold {stats.RunGold}";
+                return run.Player.Hp == 9 ? null : $"hp {run.Player.Hp}";
+            });
+
+            Check("shop.rejects-poor", () =>
+            {
+                var run = WeaponRun(new Cell(2, 2), new Cell[0], TestBow());
+                var stats = new RunStats { RunGold = 0 };
+                var shop = Shop.CreateDefault();
+                return shop.TryBuy("heal_small", run, stats, out _) ? "bought without gold" : null;
+            });
+
+            Check("meta.applies-upgrades", () =>
+            {
+                var content = ContentBundle.Load(_contentRootForTests, out var error);
+                if (content == null) return error;
+                var meta = MetaProgression.FromJson(new JsonObject
+                {
+                    ["upgrades"] = new JsonObject { ["hp"] = 2, ["atk"] = 2 }
+                });
+                var boosted = MetaBoosts.Apply(content.Config, meta, content.Progression);
+                if (boosted.Combat.PlayerHp != 30) return $"hp {boosted.Combat.PlayerHp}";
+                return boosted.Combat.PlayerAttack == 3 ? null : $"attack {boosted.Combat.PlayerAttack}";
+            });
+
+            Check("combat.kill-awards-gold", () =>
+            {
+                var run = WeaponRun(new Cell(2, 2), new[] { new Cell(3, 2) }, TestBow());
+                run.Enemies[0].TakeDamage(5);
+                var result = new TurnEngine(run).Move(Direction.Right);
+                if (!result.EnemyKilled) return "enemy was not killed";
+                return run.RunGold == run.Combat.EnemyGold ? null : $"gold {run.RunGold}";
+            });
         }
         private static void ProgressionTests()
         {

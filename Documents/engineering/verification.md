@@ -288,3 +288,21 @@ play: final status=Playing turns=6 hp=25/26
 `--selftest` 剩余 42 条（删掉的 6 条属于旧吃豆蛇规则），`--check` 与 `--shot` 全绿。
 
 > 平衡注记：自动玩家 20 局全通 10 关，说明当前敌人强度偏低，属于占位数值，等试玩后再调 `units/enemy` 数值与地图布置。
+## 18. 商店、金币与局外加成（2026-12-05）
+
+`--selftest` 新增 4 条，总数 46：
+
+```
+  PASS shop.buy-heal
+  PASS shop.rejects-poor
+  PASS meta.applies-upgrades
+  PASS combat.kill-awards-gold
+SELFTEST PASSED 46
+```
+
+- 击杀奖励局内金币（`combat.enemyGold`，默认 1），TurnEngine 在回合结束按「本回合新增死亡数」结算。
+- `Shop`：两档回血（10 金回 5 / 18 金回 10），花的是 `RunStats.RunGold`，不会动局外金币。
+- `MetaBoosts`：把局外等级换算成 `CombatConfig` 加成（hp/atk/def/bodyLength），在 `CombatSession` 构造时套用，基础 `Content` 不被修改，所以 `--simulate` 仍然可复现。
+- 调试动作新增 `shop` / `buy` / `upgrade` / `unlock`，`upgrade`/`unlock` 成功后会立即写 profile。
+
+反验（本次真实 bug）：`combat.kill-awards-gold` 第一次失败 `gold 0`——`aliveBefore` 是在玩家攻击**之后**才统计的，击杀时差值为 0；把统计移到玩家阶段之前后通过。

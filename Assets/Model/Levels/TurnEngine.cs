@@ -49,6 +49,7 @@ namespace Rougelike.Model
             if (_run.Status != RunStatus.Playing)
                 return Snapshot(false, false, false, 0, 0, 0);
 
+            var aliveBefore = CountAlive();
             var moved = false;
             var attacked = false;
             var killed = false;
@@ -82,6 +83,8 @@ namespace Rougelike.Model
                 _run.PlayerWeapon?.Tick();
                 foreach (var enemy in _run.Enemies) enemy.Weapon?.Tick();
                 _run.Player.Body?.Regenerate((float)(_run.Combat?.RegenPerTurn ?? 0));
+                var killedCount = aliveBefore - CountAlive();
+                if (killedCount > 0) _run.RunGold += killedCount * (_run.Combat?.EnemyGold ?? 0);
             }
 
             if (!_run.Player.IsAlive) _run.End(RunStatus.Dead);
@@ -131,6 +134,13 @@ namespace Rougelike.Model
             foreach (var enemy in _run.Enemies)
                 if (enemy.IsAlive && enemy.Position == cell) return enemy;
             return null;
+        }
+
+        private int CountAlive()
+        {
+            var count = 0;
+            foreach (var enemy in _run.Enemies) if (enemy.IsAlive) count++;
+            return count;
         }
 
         private bool HasLivingEnemies()

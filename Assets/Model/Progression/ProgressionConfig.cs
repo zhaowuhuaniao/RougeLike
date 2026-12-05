@@ -144,6 +144,13 @@ namespace Rougelike.Model
 
         public void AddGold(int amount) => MetaGold = Math.Max(0, MetaGold + amount);
 
+        public bool SpendGold(int amount)
+        {
+            if (amount <= 0 || MetaGold < amount) return false;
+            MetaGold -= amount;
+            return true;
+        }
+
         public bool CanBuy(UpgradeDef def, out string error)
         {
             error = null;

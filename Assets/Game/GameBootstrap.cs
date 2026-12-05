@@ -160,13 +160,17 @@ namespace Rougelike.Game
             Profile["lastSeed"] = Session.Seed;
             Profile["lastScore"] = settlement.Score;
 
-            var meta = MetaProgression.FromJson(Profile);
-            var metaJson = meta.ToJson();
-            foreach (var pair in metaJson) Profile[pair.Key] = pair.Value;
-            Saves.Save("profile", Profile);
+            SaveProfile();
 
             Debug.Log($"[Save] run ended score={settlement.Score} metaGold={settlement.MetaGold} " +
                       $"totalGold={Profile.GetInt("metaGold")} levels={Session.Stats.LevelsCleared}");
+        }
+
+        public void SaveProfile()
+        {
+            var metaJson = Meta.ToJson();
+            foreach (var pair in metaJson) Profile[pair.Key] = pair.Value;
+            Saves.Save("profile", Profile);
         }
 
         private JsonObject LoadProfile()

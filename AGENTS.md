@@ -133,3 +133,4 @@
 | 16 | RunStats/结算/局内金币/局外成长与存档 v3 数据层（自检 48 条） | 完成 |
 | 17 | 新内核接场景：CombatView/CombatHud/CombatSession，HUD 与调试状态（自检 48 条） | 完成 |
 | 18 | `--simulate/--play` 切到新内核，删除旧吃豆蛇原型（自检 42 条） | 完成 |
+| 19 | 局内商店 + 金币掉落 + 局外加成 + 调试动作 shop/buy/upgrade/unlock（自检 46 条） | 完成 |

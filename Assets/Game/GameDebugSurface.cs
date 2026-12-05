@@ -62,6 +62,52 @@ namespace Rougelike.Game
                     _game.StartRun(session.Seed + 1);
                     return J.Stringify(new JsonObject { ["ok"] = true, ["seed"] = _game.Session.Seed });
 
+                case "shop":
+                {
+                    var shop = session.Shop.ToJson();
+                    shop["gold"] = session.Stats.RunGold;
+                    return J.Stringify(new JsonObject { ["ok"] = true, ["shop"] = shop });
+                }
+
+                case "buy":
+                {
+                    var ok = session.TryBuy(args.GetString("id"), out var error);
+                    return J.Stringify(new JsonObject
+                    {
+                        ["ok"] = ok,
+                        ["error"] = error,
+                        ["gold"] = session.Stats.RunGold,
+                        ["hp"] = session.Run.Player.Hp
+                    });
+                }
+
+                case "upgrade":
+                {
+                    var def = _game.Content.Progression.Find(args.GetString("id"));
+                    if (def == null)
+                        return J.Stringify(new JsonObject { ["ok"] = false, ["error"] = "unknown upgrade" });
+                    var ok = _game.Meta.TryBuy(def, out var error);
+                    if (ok) _game.SaveProfile();
+                    return J.Stringify(new JsonObject
+                    {
+                        ["ok"] = ok,
+                        ["error"] = error,
+                        ["level"] = _game.Meta.LevelOf(def.Id),
+                        ["metaGold"] = _game.Meta.MetaGold
+                    });
+                }
+
+                case "unlock":
+                {
+                    var id = args.GetString("id") ?? string.Empty;
+                    if (!_game.Content.Progression.UnlockPrices.TryGetValue(id, out var price))
+                        return J.Stringify(new JsonObject { ["ok"] = false, ["error"] = $"no unlock price for '{id}'" });
+                    if (!_game.Meta.SpendGold(price))
+                        return J.Stringify(new JsonObject { ["ok"] = false, ["error"] = $"need {price}, have {_game.Meta.MetaGold}" });
+                    _game.Meta.UnlockWeapon(id);
+                    _game.SaveProfile();
+                    return J.Stringify(new JsonObject { ["ok"] = true, ["metaGold"] = _game.Meta.MetaGold });
+                }
                 case "profile":
                     return J.Stringify(new JsonObject { ["ok"] = true, ["profile"] = _game.Profile });
 

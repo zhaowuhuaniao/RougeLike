@@ -74,6 +74,14 @@ namespace Rougelike.Model
         public int DamageAgainst(Actor target)
             => Math.Max(1, Attack - target.Defense);
 
+        /// <summary>Heals the head and returns the amount actually restored.</summary>
+        public int Heal(int amount)
+        {
+            var applied = Math.Min(MaxHp - Hp, Math.Max(0, amount));
+            Hp += applied;
+            return applied;
+        }
+
         /// <summary>Applies damage and returns the amount actually lost.</summary>
         public int TakeDamage(int amount)
         {

@@ -34,6 +34,9 @@ namespace Rougelike.Model
         public RunStatus Status { get; private set; } = RunStatus.Playing;
         public int Seed { get; }
         public CombatConfig Combat { get; }
+
+        /// <summary>Gold earned during this level; CombatSession mirrors it into RunStats.</summary>
+        public int RunGold { get; set; }
         public WeaponState PlayerWeapon { get; }
         public List<EnemyBullet> EnemyBullets { get; } = new List<EnemyBullet>();
 

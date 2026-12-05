@@ -9,12 +9,16 @@ namespace Rougelike.Game
     {
         private readonly List<(string Chapter, string Level)> _order = new List<(string, string)>();
         private int _index;
+        private readonly GameConfig _config;
+
+        public Shop Shop { get; } = Shop.CreateDefault();
 
         public CombatSession(ContentBundle content, MetaProgression meta, int seed)
         {
             Content = content;
             Meta = meta;
             Seed = seed;
+            _config = MetaBoosts.Apply(content.Config, meta, content.Progression);
             BuildOrder();
             LoadIndex(0);
         }
@@ -35,6 +39,7 @@ namespace Rougelike.Game
         {
             var result = Engine.Move(direction);
             if (result.EnemyKilled) Stats.Kills++;
+            Stats.RunGold = Run.RunGold;
             Stats.RemainingSegments = Run.Player.Body?.Count ?? 0;
             return result;
         }
@@ -47,6 +52,8 @@ namespace Rougelike.Game
             LoadIndex(_index + 1);
             return true;
         }
+
+        public bool TryBuy(string offerId, out string error) => Shop.TryBuy(offerId, Run, Stats, out error);
 
         public RunSettlement Settle() => RunSettlement.From(Stats, Run.Status != RunStatus.Dead);
 
@@ -68,7 +75,7 @@ namespace Rougelike.Game
             ChapterId = entry.Chapter;
             LevelId = entry.Level;
             Content.Levels.TryGet(LevelId, out var level);
-            Run = LevelBuilder.Create(level, Content.Config, Content.Weapons, Seed + index);
+            Run = LevelBuilder.Create(level, _config, Content.Weapons, Seed + index);
             Engine = new TurnEngine(Run);
         }
     }
