@@ -20,6 +20,8 @@ namespace Rougelike.Model.Content
         public ProgressionConfig Progression;
         public EquipmentDatabase Equipment;
         public ItemDatabase Items;
+        public Rougelike.Model.Ai.BehaviorLibrary Behaviors;
+        public UnitDatabase Units;
 
         public static ContentBundle Load(string contentRoot, out string error)
         {
@@ -97,6 +99,32 @@ var itemsPath = Path.Combine(contentRoot, "data", "items.json");
                 error = $"missing content file: {itemsPath}";
                 return null;
             }
+var behaviorsPath = Path.Combine(contentRoot, "data", "behaviors.json");
+            if (!File.Exists(behaviorsPath))
+            {
+                error = $"missing content file: {behaviorsPath}";
+                return null;
+            }
+            bundle.Behaviors = Rougelike.Model.Ai.BehaviorLibrary.Load(File.ReadAllText(behaviorsPath), out var behaviorErrors);
+            if (behaviorErrors.Count > 0)
+            {
+                error = string.Join("; ", behaviorErrors);
+                return null;
+            }
+
+            var unitsPath = Path.Combine(contentRoot, "data", "units.json");
+            if (!File.Exists(unitsPath))
+            {
+                error = $"missing content file: {unitsPath}";
+                return null;
+            }
+            bundle.Units = UnitDatabase.Load(File.ReadAllText(unitsPath), bundle.Behaviors, out var unitsError);
+            if (bundle.Units == null)
+            {
+                error = unitsError;
+                return null;
+            }
+
             bundle.Items = ItemDatabase.Load(File.ReadAllText(itemsPath), out var itemsError);
             if (bundle.Items == null)
             {

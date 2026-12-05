@@ -54,6 +54,9 @@ public EquipmentDatabase Equipment { get; set; }
 
 public List<Pickup> Pickups { get; } = new List<Pickup>();
 
+        /// <summary>How many times each behavior skill was chosen during the run.</summary>
+        public Dictionary<string, int> SkillUses { get; } = new Dictionary<string, int>();
+
         /// <summary>Portal cell, opened once the level is cleared.</summary>
         public Cell? Portal { get; private set; }
 

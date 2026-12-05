@@ -1,0 +1,20 @@
+{
+  "trees": [
+    {
+      "id": "tree.boss_basic",
+      "root": {
+        "type": "selector",
+        "children": [
+          {
+            "type": "sequence",
+            "children": [
+              { "type": "condition", "predicate": "can-charge" },
+              { "type": "action", "skill": "skill.charge" }
+            ]
+          },
+          { "type": "action", "skill": "skill.move" }
+        ]
+      }
+    }
+  ]
+}

@@ -68,7 +68,17 @@ public bool IsAlive => Hp > 0;
         /// <summary>Footprint side length; 1 = normal enemy, 2+ = boss occupying size x size cells.</summary>
         public int Size { get; set; } = 1;
 
-        public bool IsBoss => Size > 1;
+public bool IsBoss => Size > 1;
+
+        /// <summary>Optional behavior tree; null means the legacy enemy logic.</summary>
+        public Rougelike.Model.Ai.BtNode Behavior;
+
+        /// <summary>Skill cooldowns and consecutive-use counters, owned by the engine, read by the tree.</summary>
+        public readonly System.Collections.Generic.Dictionary<string, int> SkillCooldowns =
+            new System.Collections.Generic.Dictionary<string, int>();
+
+        public readonly System.Collections.Generic.Dictionary<string, int> SkillConsecutive =
+            new System.Collections.Generic.Dictionary<string, int>();
 
         public System.Collections.Generic.IEnumerable<Cell> Cells
         {

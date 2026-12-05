@@ -211,7 +211,8 @@
                                            "y":  4,
                                            "weapon":  "wp_sword",
                                            "boss":  true,
-                                           "size":  2
+                                           "size":  2,
+                                           "unit":  "unit_boss_a5"
                                        },
                                        {
                                            "x":  7,
@@ -468,7 +469,8 @@
                                            "y":  4,
                                            "weapon":  "wp_sword",
                                            "boss":  true,
-                                           "size":  2
+                                           "size":  2,
+                                           "unit":  "unit_boss_b5"
                                        },
                                        {
                                            "x":  7,

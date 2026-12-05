@@ -6,7 +6,7 @@ namespace Rougelike.Model
     /// <summary>Turns an authored level into a runnable RunState.</summary>
     public static class LevelBuilder
     {
-        public static RunState Create(LevelDef level, GameConfig config, WeaponDatabase weapons, int seed, int startHp = -1, EquipmentDatabase equipment = null, ItemDatabase items = null)
+        public static RunState Create(LevelDef level, GameConfig config, WeaponDatabase weapons, int seed, int startHp = -1, EquipmentDatabase equipment = null, ItemDatabase items = null, UnitDatabase units = null)
         {
             if (level == null) throw new ArgumentNullException(nameof(level));
             if (config == null) throw new ArgumentNullException(nameof(config));
@@ -33,12 +33,15 @@ namespace Rougelike.Model
             var index = 0;
             foreach (var spawn in level.Enemies)
             {
-                var enemyHp = spawn.Boss ? combat.BossHp : combat.EnemyHp;
-                var enemyAttack = spawn.Boss ? combat.BossAttack : combat.EnemyAttack;
+                UnitDef unit = null;
+                if (units != null && !string.IsNullOrEmpty(spawn.UnitId)) units.TryGet(spawn.UnitId, out unit);
+                var enemyHp = unit?.Hp ?? (spawn.Boss ? combat.BossHp : combat.EnemyHp);
+                var enemyAttack = unit?.Attack ?? (spawn.Boss ? combat.BossAttack : combat.EnemyAttack);
                 var enemy = new Actor($"enemy_{index++}", ActorKind.Enemy, new Cell(spawn.X, spawn.Y),
                     enemyHp, enemyAttack, combat.EnemyDefense)
                 {
-                    Size = Math.Max(1, spawn.Size)
+                    Size = Math.Max(1, spawn.Size),
+                    Behavior = unit?.Behavior
                 };
                 if (weapons != null && weapons.TryGet(spawn.WeaponId, out var weaponDef))
                     enemy.Weapon = new WeaponState(weaponDef);

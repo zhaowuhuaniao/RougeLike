@@ -45,6 +45,7 @@ namespace Rougelike.ModelHarness
                     case "simulate": return Simulate();
                     case "play": return Play();
                     case "selftest": return SelfTest.Run(_contentRoot, _sourceRoot);
+                case "validate": return ValidateContent();
                     default:
                         PrintUsage();
                         return 2;
@@ -69,6 +70,7 @@ namespace Rougelike.ModelHarness
                     case "--simulate": mode = "simulate"; break;
                     case "--play": mode = "play"; break;
                     case "--selftest": mode = "selftest"; break;
+                case "--validate": mode = "validate"; break;
                     case "--json": _json = true; break;
                     case "--content": _contentRoot = Next(args, ref i, a); break;
                     case "--source": _sourceRoot = Next(args, ref i, a); break;
@@ -89,6 +91,19 @@ namespace Rougelike.ModelHarness
             return args[++i];
         }
 
+/// <summary>Standalone AI content validation; used by --check and by tools/test-checks.cmd.</summary>
+        private static int ValidateContent()
+        {
+            var errors = Rougelike.Model.Content.ContentValidator.Validate(_contentRoot);
+            if (errors.Count == 0)
+            {
+                Console.WriteLine("VALIDATE OK");
+                return 0;
+            }
+            foreach (var error in errors) Console.WriteLine($"VALIDATE FAIL: {error}");
+            return 1;
+        }
+
         private static int Check()
         {
             var errors = new List<string>();
@@ -96,6 +111,8 @@ namespace Rougelike.ModelHarness
 
             var content = ContentBundle.Load(_contentRoot, out var contentError);
             if (content == null) errors.Add(contentError);
+
+            errors.AddRange(Rougelike.Model.Content.ContentValidator.Validate(_contentRoot));
 
             var csvPath = Path.Combine(_contentRoot, "i18n", "ui.csv");
             var localization = new Localization("zh");
@@ -234,6 +251,9 @@ namespace Rougelike.ModelHarness
             {
                 Console.WriteLine($"simulate: {report.Runs} runs, seed {report.SeedBase}..{report.SeedBase + report.Runs - 1}");
                 Console.WriteLine($"  avg levels: {report.AvgLevels:F2} / {CombatSimulator.BuildOrder(content.Chapters).Count}   max level: {report.MaxLevel}");
+                foreach (var pair in report.SkillUses)
+                    Console.WriteLine($"  skill {pair.Key}: {pair.Value}");
+                Console.WriteLine($"  bt substream base seed: {report.BtSeedBase}");
                 Console.WriteLine($"  avg kills: {report.AvgKills:F2}   avg turns: {report.AvgTurns:F2}");
                 Console.WriteLine($"  deaths: {report.Deaths}   total kills: {report.Kills}");
             }
@@ -283,6 +303,7 @@ namespace Rougelike.ModelHarness
         {
             Console.WriteLine("usage: Rougelike.ModelHarness [--check | --selftest | --simulate | --play] [options]");
             Console.WriteLine("  --check              validate content, i18n and key references (exit 1 on failure)");
+            Console.WriteLine("  --validate           AI content only: units / behaviors / level unit refs");
             Console.WriteLine("  --simulate           play headless runs and print numbers");
             Console.WriteLine("  --play               scripted single run with a turn log");
             Console.WriteLine("  --selftest           headless rule/save/i18n/json tests");

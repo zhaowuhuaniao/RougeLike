@@ -14,7 +14,11 @@ namespace Rougelike.Model
         public int Kills;
         public int Deaths;
         public int Turns;
-        public int MaxLevel;
+public int MaxLevel;
+        public int BtSeedBase;
+
+        /// <summary>How many times each behavior skill was chosen across all runs.</summary>
+        public readonly Dictionary<string, int> SkillUses = new Dictionary<string, int>();
 
         public double AvgLevels => Runs == 0 ? 0 : LevelsCleared / (double)Runs;
         public double AvgKills => Runs == 0 ? 0 : Kills / (double)Runs;
@@ -30,7 +34,8 @@ namespace Rougelike.Model
                 ["kills"] = Kills,
                 ["deaths"] = Deaths,
                 ["turns"] = Turns,
-                ["maxLevel"] = MaxLevel,
+["maxLevel"] = MaxLevel,
+                ["btSeedBase"] = BtSeedBase,
                 ["avgLevels"] = Math.Round(AvgLevels, 2),
                 ["avgKills"] = Math.Round(AvgKills, 2),
                 ["avgTurns"] = Math.Round(AvgTurns, 2)
@@ -47,7 +52,7 @@ namespace Rougelike.Model
         public static CombatSimReport Run(ContentBundle content, int seedBase, int runs, int maxTurnsPerLevel = 800)
         {
             if (content == null) throw new ArgumentNullException(nameof(content));
-            var report = new CombatSimReport { Runs = runs, SeedBase = seedBase };
+            var report = new CombatSimReport { Runs = runs, SeedBase = seedBase, BtSeedBase = seedBase };
             var order = BuildOrder(content.Chapters);
             if (order.Count == 0) return report;
 
@@ -64,7 +69,7 @@ namespace Rougelike.Model
                 for (var index = 0; index < order.Count; index++)
                 {
                     if (!content.Levels.TryGet(order[index].Level, out var level)) break;
-                    var run = LevelBuilder.Create(level, content.Config, content.Weapons, seed + index, hp, content.Equipment, content.Items);
+                    var run = LevelBuilder.Create(level, content.Config, content.Weapons, seed + index, hp, content.Equipment, content.Items, content.Units);
                     var engine = new TurnEngine(run);
                     var guard = 0;
 
@@ -74,6 +79,12 @@ namespace Rougelike.Model
                         turns++;
                         if (result.EnemyKilled) kills++;
                         if (run.Status != RunStatus.Playing) break;
+                    }
+
+                    foreach (var pair in run.SkillUses)
+                    {
+                        report.SkillUses.TryGetValue(pair.Key, out var used);
+                        report.SkillUses[pair.Key] = used + pair.Value;
                     }
 
                     if (run.Status == RunStatus.Cleared)

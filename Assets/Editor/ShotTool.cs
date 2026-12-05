@@ -77,7 +77,7 @@ else if (screen == "boss")
                 {
                     if (content.Levels.TryGet("A5", out var bossLevel))
                     {
-                        var bossRun = LevelBuilder.Create(bossLevel, content.Config, content.Weapons, 1, -1, content.Equipment, content.Items);
+                        var bossRun = LevelBuilder.Create(bossLevel, content.Config, content.Weapons, 1, -1, content.Equipment, content.Items, content.Units);
                         view.Render(bossRun, animate: false);
                         hud.Render(bossRun, "A", "A5");
                     }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Rougelike.Model.Ai;
 
 namespace Rougelike.Model
 {
@@ -220,6 +221,8 @@ else if (!HasLivingEnemies())
             foreach (var enemy in _run.Enemies)
             {
                 if (!enemy.IsAlive) continue;
+                foreach (var key in new List<string>(enemy.SkillCooldowns.Keys))
+                    if (enemy.SkillCooldowns[key] > 0) enemy.SkillCooldowns[key]--;
 
                 if (enemy.IsCharging)
                 {
@@ -229,17 +232,10 @@ else if (!HasLivingEnemies())
                     continue;
                 }
 
-                if (CanStartCharge(enemy))
-                {
-                    enemy.ChargeRemaining = 2;
-                    enemy.Intent = EnemyIntent.Charge;
-                    continue;
-                }
-
-                enemy.Intent = EnemyIntent.Move;
-                var step = Pathfinder.NextStep(_run.Board, enemy.Position, _run.Player.Position,
-                    cell => _run.IsOccupied(cell) && !enemy.Occupies(cell));
-                if (step.HasValue && CanPlaceEnemy(enemy, step.Value)) enemy.Position = step.Value;
+                var intent = enemy.Behavior != null
+                    ? BtRunner.Tick(enemy.Behavior, new BtContext(_run, enemy, _run.Turn))
+                    : LegacyIntent(enemy);
+                damageToPlayer += ApplyIntent(enemy, intent);
             }
 
             damageToPlayer += AdvanceEnemyBullets();
@@ -261,6 +257,63 @@ else if (!HasLivingEnemies())
                 }
             }
             return true;
+        }
+        /// <summary>The pre-AI rule: arm a two-turn charge when possible, otherwise walk one step.</summary>
+        private Intent LegacyIntent(Actor enemy)
+            => CanStartCharge(enemy) ? Intent.Charge() : Intent.Move();
+
+        /// <summary>The only place where a decision becomes a game-state change.</summary>
+        private int ApplyIntent(Actor enemy, Intent intent)
+        {
+            switch (intent.Kind)
+            {
+                case EnemyIntent.Charge:
+                    if (!CanStartCharge(enemy)) { enemy.Intent = EnemyIntent.Idle; return 0; }
+                    enemy.ChargeRemaining = 2;
+                    enemy.Intent = EnemyIntent.Charge;
+                    RecordSkill(enemy, intent);
+                    return 0;
+
+                case EnemyIntent.Attack:
+                    if (enemy.Weapon == null || !enemy.Weapon.Ready) { enemy.Intent = EnemyIntent.Idle; return 0; }
+                    enemy.Intent = EnemyIntent.Attack;
+                    RecordSkill(enemy, intent);
+                    return FireEnemyWeapon(enemy);
+
+                case EnemyIntent.Move:
+                    enemy.Intent = EnemyIntent.Move;
+                    MoveEnemy(enemy);
+                    RecordSkill(enemy, intent);
+                    return 0;
+
+                default:
+                    enemy.Intent = EnemyIntent.Idle;
+                    RecordSkill(enemy, intent);
+                    return 0;
+            }
+        }
+
+        private void MoveEnemy(Actor enemy)
+        {
+            var step = Pathfinder.NextStep(_run.Board, enemy.Position, _run.Player.Position,
+                cell => _run.IsOccupied(cell) && !enemy.Occupies(cell));
+            if (step.HasValue && CanPlaceEnemy(enemy, step.Value)) enemy.Position = step.Value;
+        }
+
+        private void RecordSkill(Actor enemy, Intent intent)
+        {
+            var id = intent.SkillId;
+            if (string.IsNullOrEmpty(id)) return;
+
+            foreach (var key in new List<string>(enemy.SkillConsecutive.Keys))
+                if (key != id) enemy.SkillConsecutive[key] = 0;
+            enemy.SkillConsecutive[id] = enemy.SkillConsecutive.TryGetValue(id, out var used) ? used + 1 : 1;
+
+            if (SkillRegistry.TryGet(id, out var def) && def.Cooldown > 0)
+                enemy.SkillCooldowns[id] = def.Cooldown;
+
+            _run.SkillUses.TryGetValue(id, out var count);
+            _run.SkillUses[id] = count + 1;
         }
         private bool CanStartCharge(Actor enemy)
         {

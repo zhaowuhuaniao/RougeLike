@@ -53,6 +53,9 @@
 # 跑一遍最小可玩流程（Model 层，无渲染）
 .\tools\run-game.ps1 --play --turns 60
 
+# 反向用例：复制内容到系统临时目录，逐条改坏并断言 --validate 报错（跑完必清理）
+.\\tools\\test-checks.cmd
+
 # 把 Content/data/palette.json 同步成美术能用的调色板（生成 Documents/engineering/palette.gpl）
 .\tools\sync-palette.ps1
 
@@ -148,3 +151,4 @@
 | 31 | 开场黑幕 + 「点击开始」，点击后光圈展开看见场景 | 完成 |
 | 32 | 移动动画期间缓存方向输入，动画结束立刻执行；商店键改 Tab（避免 S 冲突） | 完成 |
 | 33 | 每 5 关一个 Boss：2x2 足迹、占格阻挡/受击，size 与 hp/attack 全在数据层（自检 68 条） | 完成 |
+| 34 | 每回合 Tick 的简易行为树（7 节点、units.json、数据驱动、反向用例脚本，自检 79 条） | 完成 |

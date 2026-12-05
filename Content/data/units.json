@@ -1,0 +1,18 @@
+{
+  "units": [
+    {
+      "id": "unit_boss_a5",
+      "nameKey": "unit.boss_a5",
+      "hp": 24,
+      "attack": 4,
+      "behavior": "tree.boss_basic"
+    },
+    {
+      "id": "unit_boss_b5",
+      "nameKey": "unit.boss_b5",
+      "hp": 24,
+      "attack": 4,
+      "behavior": "tree.boss_basic"
+    }
+  ]
+}

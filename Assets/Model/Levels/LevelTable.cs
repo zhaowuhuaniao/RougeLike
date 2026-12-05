@@ -12,6 +12,7 @@ namespace Rougelike.Model
         public string WeaponId;
         public bool Boss;
         public int Size = 1;
+        public string UnitId;
     }
 
     /// <summary>One authored map from Content/data/levels.json.</summary>
@@ -89,7 +90,8 @@ var items = root.GetArray("items");
                         Y = spawn.GetInt("y", -1),
                         WeaponId = spawn.GetString("weapon"),
                         Boss = spawn.GetBool("boss"),
-                        Size = spawn.GetInt("size", 1)
+                        Size = spawn.GetInt("size", 1),
+                        UnitId = spawn.GetString("unit")
                     });
                 }
             }

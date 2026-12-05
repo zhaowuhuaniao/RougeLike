@@ -500,3 +500,59 @@ SELFTEST PASSED 68
 ```
 
 `--shot boss` 直接渲染 A5：能看见 2x2 的 Boss 色块。`--simulate` 20 局平均 6/10 关，卡在 A5/B5 的 Boss 上（占位数值）。
+## 33. 每回合 Tick 的简易行为树（2026-12-05）
+
+规范：每回合在环境阶段对每个敌人 Tick 一次；节点只返回 Success/Failure，没有 Running/黑板；评估是纯函数，随机只发生在 `WeightedRandom`，且使用从 `runSeed + enemyId + turn` 派生的独立子流，不污染主随机序列。
+
+文件：
+
+- `Assets/Model/AI/Intent.cs`：`Intent { EnemyIntent Kind, SkillId }`、`SkillRegistry`（skill.charge / skill.attack / skill.move / skill.idle）、`BtPredicateRegistry`（can-charge / weapon-ready / adjacent / line-of-sight / low-hp / near / far / charging）；
+- `Assets/Model/AI/BtContext.cs`：只读快照（距离、血量比、武器就绪、蓄力状态、上次意图、技能冷却/连续次数、子流 RNG）；
+- `Assets/Model/AI/BtNode.cs`：Selector / Sequence / Condition / Action / WeightedRandom / CooldownGate / MaxConsecutive，**只有这七种**；
+- `Assets/Model/AI/BtLoader.cs`：JSON→树，含 `ref` 解析与环检测；
+- `Assets/Model/AI` 之外：`UnitDatabase`（units.json）、`ContentValidator`（AI 校验收口点，可独立调用）；
+- `TurnEngine.ApplyIntent`：唯一的写状态入口；未配树的敌人仍走旧逻辑。
+
+数据：`Content/data/behaviors.json`、`Content/data/units.json`；A5/B5 的 Boss 改为 `"unit": "unit_boss_a5/b5"`，普通敌人保持内联写法。
+
+`--selftest` 新增 11 条（含节点行为、随机可复现、蓄力期间不 Tick、Boss 树与旧行为一致），总数 79：
+
+```
+  PASS bt.selector-takes-first-success
+  PASS bt.sequence-stops-on-failure
+  PASS bt.weighted-random-reproducible
+  PASS bt.cooldown-gate-blocks
+  PASS bt.max-consecutive-blocks
+  PASS bt.loader-rejects-unknown-node-type
+  PASS bt.loader-detects-reference-cycle
+  PASS ai.charging-enemy-does-not-tick-tree
+  PASS ai.boss-has-behavior-tree
+  PASS ai.boss-tree-matches-legacy
+  PASS ai.legacy-enemy-stays-legacy
+SELFTEST PASSED 79
+```
+
+`--simulate --runs 50 --seed 1`（两次输出完全一致，已做字符串比较）：
+
+```
+simulate: 50 runs, seed 1..50
+  avg levels: 6.00 / 10   max level: 6
+  skill skill.move: 3050
+  skill skill.charge: 1350
+  bt substream base seed: 1
+  avg kills: 9.00   avg turns: 92.00
+  deaths: 50   total kills: 450
+```
+
+`tools/test-checks.cmd`（10 条反向用例，临时目录在系统 TEMP，`finally` 清理）：
+
+```
+[PASS] unknown-node-type              [PASS] unknown-skill
+[PASS] unknown-predicate              [PASS] missing-field
+[PASS] reference-cycle                [PASS] duplicate-unit-id
+[PASS] unknown-behavior-ref           [PASS] level-references-missing-unit
+[PASS] legacy-inline-enemy-is-valid   [PASS] valid-content-passes
+TEST-CHECKS OK (10 cases)
+```
+
+验证：compile 0 / check OK（49 key）/ selftest 79 / simulate 可复现 / shot boss OK / smoke OK。
