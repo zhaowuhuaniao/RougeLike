@@ -218,19 +218,25 @@ namespace Rougelike.Model
 
             if (EnemyTargeting.IsCellAdjacentToEnemy(enemy, target))
             {
-                var damage = enemy.DamageAgainst(_run.Player);
                 if (target == _run.Player.Position)
                 {
+                    // 蛇头：按原规则减玩家防御，最低 1 点；头部的平衡不变。
+                    var damage = enemy.DamageAgainst(_run.Player);
                     var applied = _run.Player.TakeDamage(damage);
                     Emit(CombatEvent.Hit(_run.Player.Id, enemy.Id, applied, target));
                     if (applied > 0 && !_run.Player.IsAlive) Emit(CombatEvent.Death(_run.Player.Id));
                     return applied;
                 }
 
+                // 身体节：每节只有独立 HP，没有防御字段（等价于防御 0），
+                // 所以直接吃敌人的有效攻击，不能借蛇头的防御减伤；
+                // 否则攻击 2 打身体只掉 1，再叠加每回合回血，8 血要挨很多下。
+                // 最低 1 点伤害的保底规则与打蛇头一致。
+                var bodyDamage = Math.Max(1, enemy.EffectiveAttack);
                 var body = _run.Player.Body;
                 if (body == null) return 0;
                 var before = body.Count;
-                var appliedFloat = body.DamageAt(target, damage, area: false);
+                var appliedFloat = body.DamageAt(target, bodyDamage, area: false);
                 if (appliedFloat <= 0) return 0;
                 var appliedToBody = (int)Math.Round(appliedFloat);
                 Emit(CombatEvent.Hit("player.body", enemy.Id, appliedToBody, target));
@@ -273,6 +279,8 @@ namespace Rougelike.Model
                 var body = _run.Player.Body;
                 if (body == null) continue;
                 var before = body.Count;
+                // 敌弹直接用 bullet.Damage：子弹伤害本来就不减防御，
+                // 身体节也没有防御字段，所以这里同样不经过玩家防御。
                 var appliedFloat = body.DamageAt(bullet.Position, bullet.Damage, area: false);
                 if (appliedFloat <= 0) continue;
                 var appliedToBody = (int)Math.Round(appliedFloat);

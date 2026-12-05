@@ -1165,3 +1165,73 @@ Select-String -Path AGENTS.md,Documents\gdd\*.md -Pattern 'E2|500 格/秒|两段
 - GDD 与 `AGENTS.md` 中不再有「500 格/秒」作为现行子弹速度；现行写法统一为「玩家 10 格/回合、敌人 1 格/回合」。
 
 > 注：`Assets/Model/Weapons/BulletResolver.cs` 的注释仍写「约 500 格/秒」，属于本轮不允许改的代码文件；文档侧已按五阶段口径改写，待代码重构时一并清理。
+
+## 45. 身体节按自身防御吃近战伤害（2026-12-05）
+
+问题：近战敌人打身体节时沿用了 `enemy.DamageAgainst(_run.Player)`，把蛇头防御也减掉了。身体节没有防御字段（等价于 0），结果攻击 2 的敌人打身体只掉 1 血；再叠加每回合 0.5 回血，8 血身体要挨 16 下才消失，体感是「打了好久身子都不消失」。
+
+修复（只改 `Assets/Model/Levels/EnvironmentPhase.cs`，不动 Screens / 关卡 / 道具）：
+
+| 命中目标 | 公式 | 说明 |
+|---|---|---|
+| 蛇头 | `enemy.DamageAgainst(_run.Player)` | 原规则不变：减玩家防御、最低 1 点 |
+| 身体节（近战） | `Math.Max(1, enemy.EffectiveAttack)` | 身体节无防御（等价 0），不再减蛇头防御，保留最低 1 点 |
+| 身体节（敌弹） | `bullet.Damage` | 原本就不减防御，本次只补注释确认 |
+
+不改：`combat.segmentHp = 8`、`combat.regenPerTurn = 0.5`、死亡掉落与补位（`RemoveDead`）逻辑。
+
+### 45.1 新增 / 调整的检查
+
+`--selftest` 105 → 108：
+
+```
+  PASS enemy.body-absorbs-bullet           （旧检查加强：玩家防御 1，子弹 3 点仍打满 3 点）
+  PASS enemy.body-takes-full-attack        （新：攻击 2、防御 1，近战打身体掉 2 不是 1）
+  PASS enemy.head-still-uses-defense       （新：同样数值打头仍按防御只掉 1）
+  PASS player.body-dies-after-eight-damage （新：身体节累计 8 伤害后从 Body.Segments 移除）
+SELFTEST PASSED 108
+```
+
+- `enemy.body-takes-full-attack`：蛇头 (2,2)、身体节 (3,2)、敌人 (4,2) 只贴身体；先 `Wait()` 起手、再 `Wait()` 出手，断言 `DamageToPlayer == 2`、身体节 8 → 6、蛇头满血。
+- `enemy.head-still-uses-defense`：敌人贴蛇头，同样的 2 攻 / 1 防，断言伤害 1、蛇头 10 → 9。
+- `player.body-dies-after-eight-damage`：敌人每次 2 点、连续 4 次共 8 点，中途断言身体节 6/4/2 的血量，第 4 次后断言 `Body.Count == 0`；走的是 `FireEnemyWeapon → SnakeBody.DamageAt → RemoveDead` 正式路径。
+- `enemy.body-absorbs-bullet`：玩家防御 1 时子弹 3 点仍打掉身体 3 点，锁住「敌弹不减防御」。
+
+### 45.2 反向验证（故意改坏 → 报错 → 改回）
+
+| 改坏 | 报错 |
+|---|---|
+| 身体伤害改回 `enemy.DamageAgainst(_run.Player)` | `FAIL enemy.body-takes-full-attack: body damage 1, expected 2`（`SELFTEST FAILED 1`） |
+| 蛇头伤害改成不减防御 | `FAIL enemy.head-still-uses-defense: head damage 2, expected 1`（`SELFTEST FAILED 1`） |
+| 近战打身体后不调用 `RemoveDead()` | `FAIL player.body-dies-after-eight-damage: segment still present (hp 0) after 8 damage`；`FAIL enemy.body-death-drops-equipment: body count 1`（`SELFTEST FAILED 2`） |
+| 敌弹伤害改成减玩家防御 | `FAIL enemy.body-absorbs-bullet: segment hp 6, expected 5 (bullet must ignore defense)`（`SELFTEST FAILED 1`） |
+
+### 45.3 验收输出
+
+```
+.\tools\run-game.ps1 --check
+  check: 55 ui keys, languages: zh, en
+  CHECK OK
+
+.\tools\run-game.ps1 --selftest
+  PASS enemy.body-absorbs-bullet
+  PASS enemy.body-takes-full-attack
+  PASS enemy.head-still-uses-defense
+  PASS player.body-dies-after-eight-damage
+  SELFTEST PASSED 108
+
+.\tools\run-game.ps1 --simulate --runs 10（跑两次，输出逐字一致）
+  simulate: 10 runs, seed 12345..12354
+    avg levels: 7.00 / 10   max level: 7
+    skill skill.move: 840
+    skill skill.charge: 370
+    bt substream base seed: 12345
+    avg kills: 13.00   avg turns: 133.00
+    deaths: 10   total kills: 130
+```
+
+模拟数值与改动前逐字一致（avg levels 7.00 / kills 13.00 / turns 133.00 / deaths 10）。原因不是修复没生效，而是贪心模拟玩家始终用蛇头贴身：临时在身体受伤分支加计数后跑 `--simulate --runs 10` 与 `--simulate --runs 100 --seed 1`，身体节近战命中次数都是 **0**；敌弹本来就不减防御，所以模拟路径没有覆盖这处改动。真实玩家侧身把身体节让给敌人时才会触发，该路径由上面三条新检查覆盖。
+
+### 45.4 数值观察（未改数值）
+
+按当前数据（剑士每 4 个环境阶段出手一次、身体每回合回 0.5）：改前每刀 1 点 < 两次出手之间回血 2 点，身体节面对单只剑士永远打不死；改后每刀 2 点 = 回血 2 点，单只剑士仍刚好打平，只有多个敌人叠加命中或更密集的攻击节奏才会让身体节真正掉血。要彻底解决「身子一直不消失」，需要另调 `regenPerTurn`、后摇或 `segmentHp`；本轮按要求未动这三项。

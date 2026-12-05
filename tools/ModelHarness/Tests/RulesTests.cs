@@ -266,10 +266,10 @@ private static void WeaponTests()
             });
         }
 
-private static RunState EnemyRun(Cell playerCell, Cell enemyCell, SnakeBody body = null)
+private static RunState EnemyRun(Cell playerCell, Cell enemyCell, SnakeBody body = null, int playerDefense = 0)
         {
             var board = new Board(8, 6);
-            var player = new Actor("player", ActorKind.Player, playerCell, 10, 2, 0, body, Direction.Right);
+            var player = new Actor("player", ActorKind.Player, playerCell, 10, 2, playerDefense, body, Direction.Right);
             var enemy = new Actor("enemy", ActorKind.Enemy, enemyCell, 6, 2, 0);
             enemy.Weapon = new WeaponState(new WeaponDef
             {
@@ -363,12 +363,15 @@ private static void EnemyTests()
 
             Check("enemy.body-absorbs-bullet", () =>
             {
+                // 玩家防御 1，子弹伤害 3：敌弹不减防御，身体节应吃满 3 点。
                 var body = new SnakeBody(new[] { new Segment(new Cell(3, 2), Direction.Left, 8) });
-                var run = EnemyRun(new Cell(2, 2), new Cell(6, 2), body);
+                var run = EnemyRun(new Cell(2, 2), new Cell(6, 2), body, playerDefense: 1);
                 run.EnemyBullets.Add(new EnemyBullet(new Cell(4, 2), Direction.Left, 3, 5));
                 new TurnEngine(run).AdvanceEnemyBullets();
                 if (run.Player.Hp != 10) return $"head took damage (hp {run.Player.Hp})";
-                return Math.Abs(body.Segments[0].Hp - 5f) < 0.001f ? null : $"segment hp {body.Segments[0].Hp}";
+                return Math.Abs(body.Segments[0].Hp - 5f) < 0.001f
+                    ? null
+                    : $"segment hp {body.Segments[0].Hp}, expected 5 (bullet must ignore defense)";
             });
 
             Check("enemy.head-takes-bullet-without-body", () =>
@@ -378,16 +381,77 @@ private static void EnemyTests()
                 new TurnEngine(run).AdvanceEnemyBullets();
                 return run.Player.Hp == 7 ? null : $"head hp {run.Player.Hp}";
             });
+
+            Check("enemy.body-takes-full-attack", () =>
+            {
+                // 身体节在 (3,2)，敌人 (4,2) 只贴身体、够不到蛇头 (2,2)。
+                // 玩家防御 1、敌人攻击 2：身体节没有防御，这一击应掉 2 血而不是 1。
+                var body = new SnakeBody(new[] { new Segment(new Cell(3, 2), Direction.Left, 8) });
+                var run = SkirmishRun(new Cell(2, 2), new Cell(4, 2), playerHp: 10, enemyHp: 5,
+                    enemyAttack: 2, playerDefense: 1, body: body);
+                var engine = new TurnEngine(run);
+
+                engine.Wait();            // 第一个环境阶段：起手蓄力
+                var hit = engine.Wait();  // 第二个环境阶段：出手打身体节
+
+                if (hit.DamageToPlayer != 2) return $"body damage {hit.DamageToPlayer}, expected 2";
+                if (run.Player.Hp != 10) return $"head took damage (hp {run.Player.Hp})";
+                return Math.Abs(body.Segments[0].Hp - 6f) < 0.001f
+                    ? null
+                    : $"segment hp {body.Segments[0].Hp}, expected 6";
+            });
+
+            Check("enemy.head-still-uses-defense", () =>
+            {
+                // 同样的数值打蛇头：仍按玩家防御减免，2 - 1 = 1。
+                var run = SkirmishRun(new Cell(2, 2), new Cell(3, 2), playerHp: 10, enemyHp: 5,
+                    enemyAttack: 2, playerDefense: 1);
+                var engine = new TurnEngine(run);
+
+                engine.Wait();            // 起手蓄力
+                var hit = engine.Wait();  // 出手打蛇头
+
+                if (hit.DamageToPlayer != 1) return $"head damage {hit.DamageToPlayer}, expected 1";
+                return run.Player.Hp == 9 ? null : $"head hp {run.Player.Hp}, expected 9";
+            });
+
+            Check("player.body-dies-after-eight-damage", () =>
+            {
+                // 身体节 8 血、无回血的测试局：玩家防御 1，敌人每次打身体 2 点，
+                // 累计 4 次（8 点）后该节必须死亡，并走正式的 RemoveDead 路径移除。
+                var body = new SnakeBody(new[] { new Segment(new Cell(3, 2), Direction.Left, 8) });
+                var run = SkirmishRun(new Cell(2, 2), new Cell(4, 2), playerHp: 10, enemyHp: 5,
+                    enemyAttack: 2, playerDefense: 1, body: body);
+                var engine = new TurnEngine(run);
+
+                for (var hit = 1; hit <= 4; hit++)
+                {
+                    engine.Wait(); // 起手
+                    engine.Wait(); // 出手
+                    if (hit < 4)
+                    {
+                        var expected = 8f - 2f * hit;
+                        if (body.Count != 1) return $"segment removed after {hit * 2} damage";
+                        if (Math.Abs(body.Segments[0].Hp - expected) > 0.001f)
+                            return $"segment hp {body.Segments[0].Hp} after {hit * 2} damage, expected {expected}";
+                    }
+                }
+
+                return body.Count == 0
+                    ? null
+                    : $"segment still present (hp {body.Segments[0].Hp}) after 8 damage";
+            });
         }
 
 private static RunState SkirmishRun(Cell playerCell, Cell enemyCell, int playerHp = 10,
-            int enemyHp = 5, int playerAttack = 2, int enemyAttack = 1, IEnumerable<Cell> walls = null)
+            int enemyHp = 5, int playerAttack = 2, int enemyAttack = 1, IEnumerable<Cell> walls = null,
+            int playerDefense = 0, SnakeBody body = null)
         {
             var config = SmallConfig();
             var board = new Board(config.Columns, config.Rows);
             if (walls != null)
                 foreach (var wall in walls) board.SetWall(wall, true);
-            var player = new Actor("player", ActorKind.Player, playerCell, playerHp, playerAttack, 0);
+            var player = new Actor("player", ActorKind.Player, playerCell, playerHp, playerAttack, playerDefense, body);
             var enemy = new Actor("enemy", ActorKind.Enemy, enemyCell, enemyHp, enemyAttack, 0);
             enemy.Weapon = new WeaponState(new WeaponDef
             {
