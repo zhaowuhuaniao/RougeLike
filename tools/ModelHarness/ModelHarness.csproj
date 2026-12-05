@@ -9,6 +9,7 @@
     <RootNamespace>Rougelike.ModelHarness</RootNamespace>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <InvariantGlobalization>true</InvariantGlobalization>
+    <NuGetAudit>false</NuGetAudit>
   </PropertyGroup>
 
   <ItemGroup>

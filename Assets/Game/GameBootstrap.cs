@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using Rougelike.Core.I18n;
+using Rougelike.Core.Json;
 using Rougelike.Core.Save;
 using Rougelike.Core.Unity;
 using Rougelike.Model;
@@ -36,6 +37,9 @@ namespace Rougelike.Game
         public GameSession Session { get; private set; }
         public Camera ViewCamera { get; private set; }
         public string StartupError { get; private set; }
+        public JsonObject Profile { get; private set; }
+
+        private bool _runRecorded;
 
         private void Awake()
         {
@@ -77,6 +81,7 @@ namespace Rougelike.Game
             if (uiCsv != null) Localization.LoadCsv(uiCsv);
 
             Saves = new SaveService(new FileSaveStorage(Platform.SavesRoot), 1);
+            Profile = LoadProfile();
             _audio = new UnityAudioService(_ => null, Platform.IsTestMode, transform);
 
             var camera = Camera.main;
@@ -128,11 +133,55 @@ namespace Rougelike.Game
             else if (keyboard.leftArrowKey.wasPressedThisFrame || keyboard.aKey.wasPressedThisFrame) Step(Direction.Left);
             else if (keyboard.rightArrowKey.wasPressedThisFrame || keyboard.dKey.wasPressedThisFrame) Step(Direction.Right);
 
-            if (keyboard.rKey.wasPressedThisFrame) Session.Restart();
+            if (keyboard.rKey.wasPressedThisFrame) RestartRun();
             if (keyboard.enterKey.wasPressedThisFrame || keyboard.nKey.wasPressedThisFrame) Session.TryNextLevel();
         }
 
-        public TurnResult Step(Direction direction) => Session?.Step(direction) ?? default;
+public TurnResult Step(Direction direction)
+        {
+            var result = Session?.Step(direction) ?? default;
+            if (Session != null && Session.Run.Status == RunStatus.Dead) RecordRunEnd();
+            return result;
+        }
+
+        public void RestartRun()
+        {
+            if (Session == null) return;
+            Session.Restart();
+            _runRecorded = false;
+        }
+
+        /// <summary>Score formula lives in one place; the numbers are still a placeholder.</summary>
+        private int ComputeScore() => Session.Run.FoodEaten * 10 + Math.Max(0, Session.Level - 1) * 100;
+
+        private void RecordRunEnd()
+        {
+            if (_runRecorded || Saves == null) return;
+            _runRecorded = true;
+
+            var score = ComputeScore();
+            Profile["runs"] = Profile.GetInt("runs", 0) + 1;
+            Profile["deaths"] = Profile.GetInt("deaths", 0) + 1;
+            Profile["bestScore"] = Math.Max(Profile.GetInt("bestScore", 0), score);
+            Profile["bestLevel"] = Math.Max(Profile.GetInt("bestLevel", 0), Session.Level);
+            Profile["lastSeed"] = Session.Seed;
+            Saves.Save("profile", Profile);
+            Debug.Log($"[Save] run ended score={score} best={Profile.GetInt("bestScore")} runs={Profile.GetInt("runs")}");
+        }
+
+        private JsonObject LoadProfile()
+        {
+            if (Saves != null && Saves.TryLoad("profile", out var document, out _))
+                return document.Data;
+            return new JsonObject
+            {
+                ["bestScore"] = 0,
+                ["bestLevel"] = 0,
+                ["runs"] = 0,
+                ["deaths"] = 0,
+                ["lastSeed"] = 0
+            };
+        }
 
         private string ReadContentFile(string folder, string file)
         {

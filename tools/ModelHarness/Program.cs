@@ -44,6 +44,7 @@ namespace Rougelike.ModelHarness
                     case "check": return Check();
                     case "simulate": return Simulate();
                     case "play": return Play();
+                    case "selftest": return SelfTest.Run(_contentRoot, _sourceRoot);
                     default:
                         PrintUsage();
                         return 2;
@@ -67,6 +68,7 @@ namespace Rougelike.ModelHarness
                     case "--check": mode = "check"; break;
                     case "--simulate": mode = "simulate"; break;
                     case "--play": mode = "play"; break;
+                    case "--selftest": mode = "selftest"; break;
                     case "--json": _json = true; break;
                     case "--content": _contentRoot = Next(args, ref i, a); break;
                     case "--source": _sourceRoot = Next(args, ref i, a); break;
@@ -192,6 +194,9 @@ namespace Rougelike.ModelHarness
             {
                 if (file.Contains($"{Path.DirectorySeparatorChar}Library{Path.DirectorySeparatorChar}")) continue;
                 if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")) continue;
+                // The harness holds deliberate fake keys for the checker's own tests;
+                // scanning it would report them as missing game content.
+                if (file.Contains($"{Path.DirectorySeparatorChar}tools{Path.DirectorySeparatorChar}")) continue;
                 foreach (Match match in pattern.Matches(File.ReadAllText(file)))
                 {
                     var key = match.Groups["key"].Value;
@@ -265,10 +270,11 @@ namespace Rougelike.ModelHarness
 
         private static void PrintUsage()
         {
-            Console.WriteLine("usage: Rougelike.ModelHarness [--check | --simulate | --play] [options]");
+            Console.WriteLine("usage: Rougelike.ModelHarness [--check | --selftest | --simulate | --play] [options]");
             Console.WriteLine("  --check              validate content, i18n and key references (exit 1 on failure)");
             Console.WriteLine("  --simulate           play headless runs and print numbers");
             Console.WriteLine("  --play               scripted single run with a turn log");
+            Console.WriteLine("  --selftest           headless rule/save/i18n/json tests");
             Console.WriteLine("  --content <dir>      content root (default Content)");
             Console.WriteLine("  --source <dir>       source root scanned for key literals (default .)");
             Console.WriteLine("  --runs N  --seed N  --turns N  --json");

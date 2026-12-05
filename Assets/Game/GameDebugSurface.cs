@@ -53,8 +53,11 @@ namespace Rougelike.Game
                 }
 
                 case "restart":
-                    session.Restart();
+                    _game.RestartRun();
                     return J.Stringify(new JsonObject { ["ok"] = true, ["seed"] = session.Seed, ["level"] = session.Level });
+
+                case "profile":
+                    return J.Stringify(new JsonObject { ["ok"] = true, ["profile"] = _game.Profile });
 
                 case "next_level":
                 {
@@ -124,6 +127,7 @@ namespace Rougelike.Game
                 return state;
             }
 
+            state["profile"] = _game.Profile;
             state["status"] = StatusText(run.Status);
             state["cause"] = run.Cause.ToString().ToLowerInvariant();
             state["turn"] = run.TurnCount;

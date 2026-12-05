@@ -41,6 +41,9 @@
 # 数据/文案/key 校验：引用是否都能解析、csv 中英是否齐全、key 是否有定义
 .\tools\run-game.ps1 --check
 
+# 无窗口自检：规则 / 存档 / i18n / JSON / 纯逻辑约束（失败退出码非 0）
+.\tools\run-game.ps1 --selftest
+
 # 只跑 Model，无窗口、静音，输出数值报告
 .\tools\run-game.ps1 --simulate --runs 200
 
@@ -61,6 +64,8 @@
 ```
 
 验证结果与「改坏→报错→改回」的记录在 `Documents/engineering/verification.md`。
+
+存档：死亡时把 `bestScore / bestLevel / runs / deaths / lastSeed` 写进 `profile` 槽位（`GameBootstrap.RecordRunEnd`）；测试模式落在 `Temp/TestSaves/`，不会碰玩家存档。
 
 `--check` / `--simulate` / `--play` 走 `dotnet` 控制台（秒级，不需要 Unity）；`--shot` 走 Unity batchmode 离屏渲染。
 
@@ -117,3 +122,5 @@
 | 5 | 自带体检 `run-game` | 完成 |
 | 6 | 本地调试接口 + 测试模式默认值 | 完成 |
 | 7 | `tools/` 稳定流程脚本 | 完成 |
+| 8 | 命名对齐文档（Game / ModelHarness / 8787） | 完成 |
+| 9 | 存档接线 + `--selftest`（15 条） | 完成 |

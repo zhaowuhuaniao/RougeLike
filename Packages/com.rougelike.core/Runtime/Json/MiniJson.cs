@@ -19,8 +19,10 @@ namespace Rougelike.Core.Json
             if (!TryGetValue(key, out var v)) return fallback;
             return v switch
             {
+                int i => i,
+                long l => (int)l,
                 double d => (int)d,
-                string s when int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out var i) => i,
+                string s when int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) => parsed,
                 _ => fallback
             };
         }
@@ -30,8 +32,10 @@ namespace Rougelike.Core.Json
             if (!TryGetValue(key, out var v)) return fallback;
             return v switch
             {
+                int i => i,
+                long l => l,
                 double d => d,
-                string s when double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var f) => f,
+                string s when double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed) => parsed,
                 _ => fallback
             };
         }

@@ -1,27 +1,27 @@
 # 验证记录
 
-每条检查都做过「故意改�?�?确认报错 �?改回 �?确认通过」。下面贴的是实际输出，不是概括�?
-## 1. `--check` 的反向验�?
-### A. 代码引用了不存在的界�?key
+每条检查都做过「故意改�?�?确认报错 �?改回 �?确认通过」。下面贴的是实际输出，不是概括�?
+## 1. `--check` 的反向验�?
+### A. 代码引用了不存在的界�?key
 
-改坏：新�?`tools/_probe.cs`，内�?`// probe: static readonly string Bad = "ui.does_not_exist";`�?
+改坏：新�?`tools/_probe.cs`，内�?`// probe: static readonly string Bad = "ui.does_not_exist";`�?
 ```
 check: 13 ui keys, languages: zh, en
 ERROR code references missing ui key 'ui.does_not_exist'
 CHECK FAILED (1 errors)
 ```
 
-改回后：`CHECK OK`�?
+改回后：`CHECK OK`�?
 ### B. ui.csv 某行缺英文列
 
-改坏：`ui.hud.level,�?{0} �?Level {0}` �?`ui.hud.level,�?{0} �?`�?
+改坏：`ui.hud.level,�?{0} �?Level {0}` �?`ui.hud.level,�?{0} �?`�?
 ```
 check: 13 ui keys, languages: zh, en
 ERROR ui.csv: ui.hud.level: missing 'en' translation
 CHECK FAILED (1 errors)
 ```
 
-### C. 代码引用了不存在的资�?key
+### C. 代码引用了不存在的资�?key
 
 改坏：`// probe: static readonly string Bad = "sfx.does_not_exist";`
 
@@ -31,8 +31,8 @@ ERROR code references missing asset key 'sfx.does_not_exist'
 CHECK FAILED (1 errors)
 ```
 
-### D. 数值超出规则允许范�?
-改坏：`Content/data/game.json` �?`board.columns` �?16 改成 2�?
+### D. 数值超出规则允许范�?
+改坏：`Content/data/game.json` �?`board.columns` �?16 改成 2�?
 ```
 check: 13 ui keys, languages: zh, en
 ERROR Content\data\game.json: board.columns must be 8..64 (got 2)
@@ -58,7 +58,7 @@ simulate: 200 runs, seed 12345..12544
   deaths/starved: 3
 ```
 
-`max turns: 450` ����Ϊģ�����ѡ����� 400 �غ�û�Ե���������Ϊ��ס��ֹͣ�������Ǽ�װһ������һ��غϡ�
+`max turns: 450` ����Ϊģ�����ѡ����� 400 �غ�û�Ե���������Ϊ��ס��ֹͣ�������Ǽ�װһ������һ��غϡ�
 
 ## 3. `--play`（最小可玩流程，Model 层）
 
@@ -75,22 +75,22 @@ play: seed=12345 level=1 turns=8
 play: final status=Playing cause=None turns=8 food=0
 ```
 
-## 4. 场景真的能跑（PlaySmoke，Unity batchmode�?
+## 4. 场景真的能跑（PlaySmoke，Unity batchmode�?
 ```
 [Bootstrap] pid=18048 seed=12345 test=True saves=E:\Unity\Project01\Roge\Rougelike\Temp\TestSaves debug=http://127.0.0.1:7300/
 SMOKE OK status=Playing turn=0 length=3 seed=12345 test=True
 ```
 
-`test=True` 说明 batchmode 启动自动进入测试模式：存档落�?`Temp/TestSaves`，不碰玩家存档�?
-## 5. 离屏截图（`--shot`�?
+`test=True` 说明 batchmode 启动自动进入测试模式：存档落�?`Temp/TestSaves`，不碰玩家存档�?
+## 5. 离屏截图（`--shot`�?
 ```
 SHOT OK E:\Unity\Project01\Roge\Rougelike\out\shot-board.png 960x720 seed=12345 level=1
 ```
 
-截图里能看到 HUD（`�?1 �? 回合 0  食物 0/5  进行中`）、蛇（三格，头更亮）、红色食物、紫色陷阱、灰色墙�?
+截图里能看到 HUD（`�?1 �? 回合 0  食物 0/5  进行中`）、蛇（三格，头更亮）、红色食物、紫色陷阱、灰色墙�?
 ## 6. 调试接口（真实进程，外部 HTTP 客户端）
 
-进入播放模式后，`http://127.0.0.1:7300`�?
+进入播放模式后，`http://127.0.0.1:7300`�?
 ```
 GET /pid   -> {"pid":20100,"endpoint":"http://127.0.0.1:7300/"}
 GET /state -> {"pid":20100,"seed":12345,"level":1,"status":"playing","turn":0,...,
@@ -98,7 +98,33 @@ GET /state -> {"pid":20100,"seed":12345,"level":1,"status":"playing","turn":0,..
 POST /action {"action":"move","args":{"dir":"down"}}
            -> {"ok":true,"moved":true,"ate":false,"died":false,"turn":1,"status":"playing"}
 GET /state -> turn=1 head=8,5 length=3
-GET /shot?width=480&height=360 -> 7609 字节 PNG，画面与新状态一�?POST /quit -> {"ok":true,"quitting":true}，随�?Unity 进程退�?```
+GET /shot?width=480&height=360 -> 7609 字节 PNG，画面与新状态一�?POST /quit -> {"ok":true,"quitting":true}，随�?Unity 进程退�?```
 
-## 7. 待补的检查（已知缺口�?
-- 还没有「死亡后�?R 重开」的自动检查；现在只验证了 `restart` 动作返回 seed+1�?- `--shot` 只覆盖非交互的棋盘；按钮类画面还没有，等出现按钮时补「模拟输入点一次」的检查�?- 声音只验证了「测试模式静音」，没有验证实际播放�?
+## 7. 待补的检查（已知缺口�?
+- 还没有「死亡后�?R 重开」的自动检查；现在只验证了 `restart` 动作返回 seed+1�?- `--shot` 只覆盖非交互的棋盘；按钮类画面还没有，等出现按钮时补「模拟输入点一次」的检查�?- 声音只验证了「测试模式静音」，没有验证实际播放�?
+## 8. 存档接线 + 无窗口自检（2026-12-05）
+
+`.\tools\run-game.ps1 --selftest`：
+
+```
+selftest: rules, save, i18n, json, content
+  PASS rng.same-seed-same-sequence
+  ...
+  PASS model.no-engine-references
+SELFTEST PASSED 15
+```
+
+播放模式冒烟（batchmode）现在会主动把这一局撞死，用来验证存档真的接线：
+
+```
+[Save] run ended score=0 best=0 runs=1
+SMOKE OK status=Dead cause=Hazard turn=9 bestScore=0 saves=E:\Unity\Project01\Roge\Rougelike\Temp\TestSaves
+```
+
+存档落在 `Temp/TestSaves/profile.json`（测试模式），没有碰玩家目录。
+
+### 反验（这次抓到的是真 bug）
+
+- 现象：第一次改完冒烟输出 `SMOKE FAIL: runs=0, expected 1`。
+- 原因：`JsonObject.GetInt` 只处理 `double`，而代码里写入的是 `int`，读回来落到 fallback 0。
+- 修复：`GetInt` / `GetDouble` 补上 `int` / `long` 分支；新增检查 `json.typed-getters`，修复前失败、修复后通过。

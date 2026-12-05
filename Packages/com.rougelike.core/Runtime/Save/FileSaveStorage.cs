@@ -3,7 +3,7 @@ using System.IO;
 using System.Text;
 using Rougelike.Core.Save;
 
-namespace Rougelike.Core.Unity
+namespace Rougelike.Core.Save
 {
     /// <summary>Slot-per-file storage with atomic writes (temp file + replace), so a crash cannot truncate a save.</summary>
     public sealed class FileSaveStorage : ISaveStorage

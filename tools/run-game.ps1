@@ -1,5 +1,5 @@
 <#
-  run-game.ps1 �?one entry point for every automated check.
+  run-game.ps1 - one entry point for every automated check.
 
   --check                 validate content data, i18n columns and key references
   --simulate [--runs N]    headless Model runs + numeric report
@@ -16,6 +16,7 @@ $cliDll = Join-Path $root 'tools\ModelHarness\bin\Debug\net8.0\Rougelike.ModelHa
 $cliProj = Join-Path $root 'tools\ModelHarness\ModelHarness.csproj'
 
 $check = $false
+$selftest = $false
 $simulate = $false
 $play = $false
 $shotScreen = $null
@@ -33,6 +34,7 @@ for ($i = 0; $i -lt $args.Count; $i++) {
         '--check'    { $check = $true }
         '--simulate' { $simulate = $true }
         '--play'     { $play = $true }
+        '--selftest' { $selftest = $true }
         '--json'     { $json = $true }
         '--no-build' { $noBuild = $true }
         '--runs'     { $i++; $runs = [int]$args[$i] }
@@ -41,13 +43,13 @@ for ($i = 0; $i -lt $args.Count; $i++) {
         '--width'    { $i++; $width = [int]$args[$i] }
         '--height'   { $i++; $height = [int]$args[$i] }
         '--shot'     { $i++; $shotScreen = [string]$args[$i]; if ($i + 1 -lt $args.Count) { $i++; $shotPath = [string]$args[$i] } }
-        '-h' { Write-Host 'usage: run-game.ps1 [--check] [--simulate --runs N] [--play --turns N] [--shot board out\board.png]'; exit 0 }
+        '-h' { Write-Host 'usage: run-game.ps1 [--check] [--selftest] [--simulate --runs N] [--play --turns N] [--shot board out\board.png]'; exit 0 }
         default { Write-Error "unknown argument '$($args[$i])'"; exit 2 }
     }
 }
 
-if (-not ($check -or $simulate -or $play -or $shotScreen)) {
-    Write-Host 'nothing to do: pass --check, --simulate, --play or --shot (see --help)'
+if (-not ($check -or $selftest -or $simulate -or $play -or $shotScreen)) {
+    Write-Host 'nothing to do: pass --check, --selftest, --simulate, --play or --shot (see --help)'
     exit 2
 }
 
@@ -73,6 +75,11 @@ if ($simulate) {
     $cliArgs = @('--simulate', '--content', (Join-Path $root 'Content'), '--runs', $runs, '--seed', $seed)
     if ($json) { $cliArgs += '--json' }
     & dotnet $cliDll @cliArgs
+    if ($LASTEXITCODE -ne 0) { $exit = 1 }
+}
+
+if ($selftest) {
+    & dotnet $cliDll --selftest --content (Join-Path $root 'Content') --source $root
     if ($LASTEXITCODE -ne 0) { $exit = 1 }
 }
 

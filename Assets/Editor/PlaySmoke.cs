@@ -1,5 +1,7 @@
 using System;
 using Rougelike.Game;
+using System.IO;
+using Rougelike.Model;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -48,9 +50,25 @@ namespace Rougelike.EditorTools
             if (bootstrap.Session == null) return; // Awake has not finished
 
             var session = bootstrap.Session;
-            var state = $"status={session.Run.Status} turn={session.Run.TurnCount} " +
-                        $"length={session.Run.Body.Count} seed={session.Seed} test={bootstrap.Platform.IsTestMode}";
-            Finish($"SMOKE OK {state}");
+
+            // Drive the run into a wall so the save path is exercised, not just the boot path.
+            bootstrap.Step(Direction.Down);
+            var guard = 0;
+            while (session.Run.Status == RunStatus.Playing && guard++ < 64)
+                bootstrap.Step(Direction.Left);
+
+            if (session.Run.Status != RunStatus.Dead)
+                Finish($"SMOKE FAIL: run did not end (status={session.Run.Status}, moves={guard})");
+            else if (!bootstrap.Platform.IsTestMode)
+                Finish("SMOKE FAIL: automated run is not in test mode");
+            else if (bootstrap.Profile.GetInt("runs", 0) != 1)
+                Finish($"SMOKE FAIL: runs={bootstrap.Profile.GetInt("runs", 0)}, expected 1");
+            else if (!File.Exists(Path.Combine(bootstrap.Platform.SavesRoot, "profile.json")))
+                Finish($"SMOKE FAIL: no profile.json in {bootstrap.Platform.SavesRoot}");
+            else
+                Finish($"SMOKE OK status={session.Run.Status} cause={session.Run.Cause} " +
+                       $"turn={session.Run.TurnCount} bestScore={bootstrap.Profile.GetInt("bestScore")} " +
+                       $"saves={bootstrap.Platform.SavesRoot}");
         }
 
         private static void Finish(string message)
