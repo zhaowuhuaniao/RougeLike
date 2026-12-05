@@ -25,6 +25,8 @@ namespace Rougelike.Game
 
         private CombatView _view;
         private CombatHud _hud;
+        private CombatOverlay _overlay;
+        private string _overlayMode = string.Empty;
         private UnityAudioService _audio;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         private DebugHttpServer _debug;
@@ -110,6 +112,7 @@ namespace Rougelike.Game
             _view = CombatView.Create(transform, Session.Run, Palette);
             _view.ConfigureCamera(ViewCamera);
             _hud = CombatHud.Create(transform, Localization, Session.Run.Board.Rows, Palette);
+            _overlay = CombatOverlay.Create(transform, Session.Run.Board.Rows, Palette);
             _hud.Render(Session.Run, Session.ChapterId, Session.LevelId);
         }
 
@@ -131,6 +134,32 @@ namespace Rougelike.Game
             return true;
         }
 
+public void ShowShop()
+        {
+            _overlayMode = "shop";
+            _overlay?.Show(OverlayText.Shop(Session.Shop, Session.Stats, Localization));
+        }
+
+        public void ShowMeta()
+        {
+            _overlayMode = "meta";
+            _overlay?.Show(OverlayText.Meta(Meta, Content.Progression, Localization));
+        }
+
+        public void HideOverlay()
+        {
+            _overlayMode = string.Empty;
+            _overlay?.Show(null);
+        }
+
+        public bool BuyOffer(int index)
+        {
+            if (Session == null || index < 0 || index >= Session.Shop.Offers.Count) return false;
+            var ok = Session.TryBuy(Session.Shop.Offers[index].Id, out _);
+            if (ok && _overlayMode == "shop") ShowShop();
+            return ok;
+        }
+
         private void ReadInput()
         {
             if (Session == null) return;
@@ -143,7 +172,15 @@ namespace Rougelike.Game
             else if (keyboard.rightArrowKey.wasPressedThisFrame || keyboard.dKey.wasPressedThisFrame) Step(Direction.Right);
 
             if (keyboard.enterKey.wasPressedThisFrame || keyboard.nKey.wasPressedThisFrame) AdvanceLevel();
-            if (keyboard.rKey.wasPressedThisFrame) StartRun(seed++);
+if (keyboard.rKey.wasPressedThisFrame) StartRun(seed++);
+            if (keyboard.sKey.wasPressedThisFrame) { if (_overlayMode == "shop") HideOverlay(); else ShowShop(); }
+            if (keyboard.mKey.wasPressedThisFrame) { if (_overlayMode == "meta") HideOverlay(); else ShowMeta(); }
+            if (keyboard.escapeKey.wasPressedThisFrame) HideOverlay();
+            if (_overlayMode == "shop")
+            {
+                if (keyboard.digit1Key.wasPressedThisFrame) BuyOffer(0);
+                if (keyboard.digit2Key.wasPressedThisFrame) BuyOffer(1);
+            }
         }
 
         private void RecordRunEnd()

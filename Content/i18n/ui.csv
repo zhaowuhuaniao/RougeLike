@@ -28,3 +28,11 @@ ui.intent.attack,出手,attacking
 chapter.a,第一章,Chapter A
 chapter.b,第二章,Chapter B
 ending.b,结局 B,Ending B
+ui.shop.title,商店（1/2 购买，S 关闭）,Shop (1/2 buy, S close)
+ui.shop.line,{0}  {1} 金  治疗 {2},{0}  {1}g  heal {2}
+ui.shop.hint,局内金币 {0},Run gold {0}
+ui.meta.title,局外成长（M 关闭）,Meta (M close)
+ui.meta.line,{0}  Lv{1}/{2}  下一级 {3} 金,{0}  Lv{1}/{2}  next {3}g
+ui.meta.gold,局外金币 {0},Meta gold {0}
+shop.heal_small,小回血,Small heal
+shop.heal_large,大回血,Large heal

@@ -90,8 +90,8 @@ if ($play) {
 }
 
 if ($shotScreen) {
-    if ($shotScreen -ne 'board') {
-        Write-Error "unknown screen '$shotScreen' (available: board)"
+    if ($shotScreen -notin @('board','shop','meta')) {
+        Write-Error "unknown screen '$shotScreen' (available: board, shop, meta)"
         exit 2
     }
     if (-not $shotPath) { $shotPath = Join-Path $root 'out\board.png' }
@@ -112,7 +112,7 @@ if ($shotScreen) {
     $unityArgs = @(
         '-batchmode', '-projectPath', $root,
         '-executeMethod', 'Rougelike.EditorTools.ShotTool.CaptureBoard',
-        '-shotPath', $shotPath, '-shotWidth', $width, '-shotHeight', $height, '-shotSeed', $seed,
+        '-shotPath', $shotPath, '-shotWidth', $width, '-shotHeight', $height, '-shotSeed', $seed, '-shotScreen', $shotScreen,
         '-logFile', $log
     )
     Remove-Item $shotPath -ErrorAction SilentlyContinue

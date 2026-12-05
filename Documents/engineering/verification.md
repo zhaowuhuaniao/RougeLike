@@ -306,3 +306,14 @@ SELFTEST PASSED 46
 - 调试动作新增 `shop` / `buy` / `upgrade` / `unlock`，`upgrade`/`unlock` 成功后会立即写 profile。
 
 反验（本次真实 bug）：`combat.kill-awards-gold` 第一次失败 `gold 0`——`aliveBefore` 是在玩家攻击**之后**才统计的，击杀时差值为 0；把统计移到玩家阶段之前后通过。
+## 19. 商店 / 局外覆盖层与截图（2026-12-05）
+
+```
+SHOT OK ... screen=shop
+SHOT OK ... screen=meta
+CHECK OK（37 个 ui key）
+```
+
+- `CombatOverlay` + `OverlayText`：商店列出「小回血 10 金 / 大回血 18 金」，显示局内金币；局外列出 5 项成长的等级/上限/下一级价格与局外金币。
+- 游戏内：`S` 开/关商店、`1`/`2` 购买、`M` 开/关局外、`Esc` 关闭。
+- `--shot shop` / `--shot meta` 与 `--shot board` 共用同一套渲染路径，`run-game.ps1` 会拒绝未知画面名。

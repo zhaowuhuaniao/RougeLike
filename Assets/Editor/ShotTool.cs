@@ -27,6 +27,7 @@ namespace Rougelike.EditorTools
                 var width = IntArg(args, "-shotWidth", 960);
                 var height = IntArg(args, "-shotHeight", 720);
                 var seed = IntArg(args, "-shotSeed", 12345);
+                var screen = Arg(args, "-shotScreen") ?? "board";
 
                 var content = ContentBundle.Load(Rougelike.Core.Unity.ContentPaths.Root, out var error);
                 if (content == null) throw new InvalidOperationException(error);
@@ -54,14 +55,17 @@ namespace Rougelike.EditorTools
                 var view = CombatView.Create(null, session.Run, palette);
                 view.ConfigureCamera(camera);
                 var hud = CombatHud.Create(null, localization, session.Run.Board.Rows, palette);
-                hud.Render(session.Run, session.ChapterId, session.LevelId);
+hud.Render(session.Run, session.ChapterId, session.LevelId);
+                var overlay = CombatOverlay.Create(null, session.Run.Board.Rows, palette);
+                if (screen == "shop") overlay.Show(OverlayText.Shop(session.Shop, session.Stats, localization));
+                else if (screen == "meta") overlay.Show(OverlayText.Meta(meta, content.Progression, localization));
 
                 var png = Render(camera, width, height);
                 var full = Path.GetFullPath(path);
                 var dir = Path.GetDirectoryName(full);
                 if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
                 File.WriteAllBytes(full, png);
-                Debug.Log($"SHOT OK {full} {width}x{height} seed={seed} level={session.ChapterId}-{session.LevelId}");
+                Debug.Log($"SHOT OK {full} {width}x{height} seed={seed} level={session.ChapterId}-{session.LevelId} screen={screen}");
                 EditorApplication.Exit(0);
             }
             catch (Exception ex)

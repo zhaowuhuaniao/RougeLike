@@ -134,3 +134,4 @@
 | 17 | 新内核接场景：CombatView/CombatHud/CombatSession，HUD 与调试状态（自检 48 条） | 完成 |
 | 18 | `--simulate/--play` 切到新内核，删除旧吃豆蛇原型（自检 42 条） | 完成 |
 | 19 | 局内商店 + 金币掉落 + 局外加成 + 调试动作 shop/buy/upgrade/unlock（自检 46 条） | 完成 |
+| 20 | 商店/局外覆盖层 + `--shot shop|meta`（37 个文案 key） | 完成 |
