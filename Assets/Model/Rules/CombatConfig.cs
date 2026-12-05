@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using Rougelike.Core.Json;
 
 namespace Rougelike.Model
@@ -6,10 +7,11 @@ namespace Rougelike.Model
     /// <summary>
     /// 属于新的基于 Actor 的规则层的数值。它们位于 Content/data/game.json 的
     /// "combat" 下，因此调数值永远不用改代码。
+    /// PlayerHp 允许小数（百分比结算可能产生 52.5），JSON 仍兼容原来的整数写法。
     /// </summary>
     public sealed class CombatConfig
     {
-        public int PlayerHp = 26;
+        public float PlayerHp = 26f;
         public int PlayerAttack = 2;
         public int PlayerDefense = 1;
         public int PlayerMove = 1;
@@ -36,7 +38,8 @@ namespace Rougelike.Model
             if (root == null) return new CombatConfig();
             return new CombatConfig
             {
-                PlayerHp = root.GetInt("playerHp", 26),
+                // 用 double/float 读取，int JSON（26）与小数 JSON（52.5）都能解析。
+                PlayerHp = ReadPlayerHp(root),
                 PlayerAttack = root.GetInt("playerAttack", 2),
                 PlayerDefense = root.GetInt("playerDefense", 1),
                 PlayerMove = root.GetInt("playerMove", 1),
@@ -55,11 +58,22 @@ namespace Rougelike.Model
             };
         }
 
+        /// <summary>
+        /// 读取玩家最大生命：常规 JSON 走 GetDouble，同时补上 float 值（GetDouble 目前不识别 float），
+        /// 保证 ToJson → FromJson 的浮点往返不丢失。
+        /// </summary>
+        private static float ReadPlayerHp(JsonObject root)
+        {
+            if (root.TryGetValue("playerHp", out var value) && value is float single) return single;
+            return (float)root.GetDouble("playerHp", 26);
+        }
+
         public JsonObject ToJson()
         {
             return new JsonObject
             {
-                ["playerHp"] = PlayerHp,
+                // 写成 double：JsonObject.GetDouble 识别 int/long/double/string，float 值会走 fallback。
+                ["playerHp"] = (double)PlayerHp,
                 ["playerAttack"] = PlayerAttack,
                 ["playerDefense"] = PlayerDefense,
                 ["playerMove"] = PlayerMove,
@@ -78,7 +92,8 @@ namespace Rougelike.Model
 
         public string Validate()
         {
-            if (PlayerHp < 1 || PlayerHp > 999) return $"combat.playerHp must be 1..999 (got {PlayerHp})";
+            if (PlayerHp < 1f || PlayerHp > 999f)
+                return $"combat.playerHp must be 1..999 (got {PlayerHp.ToString(CultureInfo.InvariantCulture)})";
             if (EnemyHp < 1 || EnemyHp > 999) return $"combat.enemyHp must be 1..999 (got {EnemyHp})";
             if (PlayerAttack < 0 || PlayerAttack > 99) return $"combat.playerAttack must be 0..99 (got {PlayerAttack})";
             if (EnemyAttack < 0 || EnemyAttack > 99) return $"combat.enemyAttack must be 0..99 (got {EnemyAttack})";

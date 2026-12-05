@@ -1,6 +1,5 @@
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using Rougelike.Core.I18n;
 using Rougelike.Core.Unity;
@@ -263,8 +262,7 @@ namespace Rougelike.Screens
 
         private string L(string key, params object[] args) => _localization.T(key, args);
 
-        private static string FormatHp(float value)
-            => value.ToString("0.#", CultureInfo.InvariantCulture);
+        private static string FormatHp(float value) => HpText.Format(value);
     }
 }
 #endif

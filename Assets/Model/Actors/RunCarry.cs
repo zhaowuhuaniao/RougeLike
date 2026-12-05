@@ -22,9 +22,9 @@ namespace Rougelike.Model
         private readonly string[] _equipment;
 
         /// <summary>按归一化规则构造快照；所有边界修正都发生在这里。</summary>
-        public RunCarry(int hp, int bodyLength, IReadOnlyList<string> segmentEquipment)
+        public RunCarry(float hp, int bodyLength, IReadOnlyList<string> segmentEquipment)
         {
-            Hp = Math.Max(0, hp);
+            Hp = Math.Max(0f, hp);
             BodyLength = Math.Max(1, bodyLength);
 
             var segmentCount = BodyLength - 1;
@@ -36,8 +36,8 @@ namespace Rougelike.Model
                 _equipment[i] = segmentEquipment[i];
         }
 
-        /// <summary>蛇头 HP；小于 0 的输入按 0 处理。</summary>
-        public int Hp { get; }
+        /// <summary>蛇头 HP，可能带小数；小于 0 的输入按 0 处理。</summary>
+        public float Hp { get; }
 
         /// <summary>总长度：1（蛇头）+ 身体节数。</summary>
         public int BodyLength { get; }
@@ -52,7 +52,7 @@ namespace Rougelike.Model
         /// </summary>
         public static RunCarry Capture(Actor player)
         {
-            if (player == null) return new RunCarry(0, 1, null);
+            if (player == null) return new RunCarry(0f, 1, null);
 
             var body = player.Body;
             if (body == null) return new RunCarry(player.Hp, 1, null);

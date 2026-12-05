@@ -1577,3 +1577,106 @@ deaths: 10   total kills: 130
 两次模拟输出 SHA256 均为 `F7F8776C43BAC368AA5E34783D9218F12F36BD3772802EFC151F872B8B42EBB8`，与改动前基线一致。自检条数是 114 而不是任务书写明的 108：工作树里已有另一块“角色属性 / modifier”检查（`character.*` 6 条），本次未改 Model，全部通过。
 
 与改动前的 JSON 基线逐字段比较，只新增了 12 个 `descKey` 字段（4 unit + 2 weapon + 3 item + 2 equipment + 1 character）和 `game.json` 的 `character` 元数据块；所有运行时数值字段零变化。
+
+## 50. MaxHp 改为 float 结算（2026-12-06）
+
+把玩家最大生命/当前生命从 int 改成 float，保留道具回血行为不变。公式严格为：
+
+```
+最终值 = (base + 局外成长 + 道具固定值 + 装备固定值) × (1 + 百分比1 + 百分比2 + …)
+```
+
+局外成长仍是 Flat 修饰符（`Priority = 1000`），语义上属于 base 层；百分比加法叠加、不逐条复利。`MaxHp` 结果不四舍五入；`heal` 仍只恢复当前 HP，不参与最大生命公式。未改 `Content/data` 数值表、`Assets/Screens` 布局、关卡，未 git commit。
+
+### 50.1 文件
+
+| 文件 | 改动 |
+|---|---|
+| `Assets/Model/Characters/CharacterStats.cs` | `MaxHp` / 构造 / `Get` / `WithMaxHp` 改 float；`MaxHp` 的相等性与哈希同步；`With(CharacterStat, float)` 只允许 MaxHp 带小数 |
+| `Assets/Model/Characters/CharacterSheet.cs` | `Resolve()` 拆成 MaxHp 的 float 公式与其余属性的 int 公式；MaxHp 下限 1f、不取整 |
+| `Assets/Model/Rules/CombatConfig.cs` | `PlayerHp` 改 float；`FromJson` 用 double/float（兼容 int JSON）；`ToJson` / `Validate` / clone 同步 |
+| `Assets/Model/Actors/Actor.cs` | 构造、`Hp` / `MaxHp`、`Heal` / `TakeDamage` 的实际损失量改 float；新增 `HpPercent` |
+| `Assets/Model/Actors/RunCarry.cs` | `Hp` 与构造改 float，跨关快照保留小数 |
+| `Assets/Model/Levels/LevelBuilder.cs` | `startHp` 参数改 float |
+| `Assets/Model/Levels/EnvironmentPhase.cs` | 蛇头/敌弹伤害用 float 实际损失，战斗事件仍取整 |
+| `Assets/Model/Levels/PlayerPhase.cs`、`WeaponPhase.cs`、`Weapons/BulletResolver.cs` | `TakeDamage` 返回值改 float 后，事件与回调仍按整数伤害取整 |
+| `Assets/Model/Runs/CombatSimulator.cs`、`Assets/Game/CombatSession.cs` | 跨关携带与商店回血的 float 比较/构造 |
+| `Assets/Model/AI/BtContext.cs` | 改用 `Actor.HpPercent`，不再自己重算 |
+| `Assets/Screens/HpText.cs` | 新增 HP 文本格式：整数不带 `.0`，小数 1 位（`0.#`） |
+| `Assets/Screens/ActorHealthBar.cs`、`CombatHud.cs`、`DebugHoverTooltip.cs` | HUD/悬停文本统一走 `HpText` |
+| `Assets/Game/GameDebugSurface.cs` | `/state` 与购买回包的 hp/maxHp 保留 1 位小数，JSON 整数仍写成 `26` |
+| `tools/ModelHarness/Program.cs` | `--play` 的 hp 输出用 `0.#` |
+| `tools/ModelHarness/Tests/CharacterTests.cs` | 新增 2 条 MaxHp 检查 + 1 条 HP JSON 往返检查 |
+| `Documents/engineering/verification.md` | 本节与反向验证记录 |
+
+### 50.2 公式与语义
+
+- MaxHp：`value = (base + Σflat) * (1f + Σpercent)`；`Σflat` 包含局外成长（Priority 1000 仍只是结算顺序，不改变它在 base 层求和的身份）；`Σpercent` 是加法求和，因此两个 10% 是 `×1.2`，不是 `×1.1×1.1`。
+- 不取整：`(10 + 5 + 10) × (1 + 0.1 + 1.0) = 25 × 2.1 = 52.5f`，保留 `52.5`；下限仍为 `1f`。
+- 其余五项属性（Attack / Defense / Move / BodyLength / SegmentHp）保持原 int 结算与四舍五入规则。
+- 伤害：`TakeDamage(int amount)` 仍按整数伤害扣；当前 HP 可以是小数（例如 `52.5 - 3 = 49.5`）。`Heal(int amount)` 只加当前 HP，封顶 MaxHp，不参与最大生命公式；苹果 `item.apple` 仍回 5 点。
+- 事件层：`CombatEvent.Hit.Amount` 仍是 int，仅在构造事件时把实际损失量四舍五入；伤害数字表现不变。
+
+### 50.3 新增检查与输出
+
+```
+  PASS character.max-hp-fractional
+  PASS character.max-hp-percent-additive
+  PASS combat.player-hp-json-roundtrip
+  PASS pickup.apple-heals-five
+SELFTEST PASSED 117
+```
+
+`character.max-hp-fractional`：base 10、meta `+5`（Priority 1000）、flat `+10`、percent `+0.1` 与 `+1.0`，断言 `Math.Abs(resolved.MaxHp - 52.5f) < 0.0001f`。
+
+`character.max-hp-percent-additive`：base 10、两个 `+10%`，断言结果为 12（base×1.2），并明确断言结果不是复利得到的 12.1。
+
+`combat.player-hp-json-roundtrip`：`PlayerHp = 52.5f` 经 `ToJson` → `FromJson` 仍是 `52.5`；同时 `{"playerHp":26}` 仍读成 26。`ToJson` 用 double 写出，`ReadPlayerHp` 额外识别 float，避免 `JsonObject.GetDouble` 的 float 分支缺失导致往返静默回到 26。
+
+`pickup.apple-heals-five` 仍通过：26 血吃苹果前先扣 6 到 20，再回 5 到 25，验证回血只作用于当前 HP。
+
+### 50.4 反向验证（故意改坏 → 报错 → 改回 → 通过）
+
+| 改坏 | 报错 |
+|---|---|
+| MaxHp 结算结果改成 `(float)Math.Round(...)` | `FAIL character.max-hp-fractional: maxHp 52, expected 52.5` |
+| 百分比改成逐条复利（`value *= (1 + percent)`） | `FAIL character.max-hp-fractional: maxHp 55, expected 52.5`；`FAIL character.max-hp-percent-additive: maxHp 12.1, expected 12 (additive)` |
+| `ToJson` 写回 float 且 `ReadPlayerHp` 不识别 float | `FAIL combat.player-hp-json-roundtrip: roundtrip playerHp 26, expected 52.5` |
+
+每例改完立即恢复；恢复后重跑 `SELFTEST PASSED 117`，两条 MaxHp 检查、JSON 往返检查与苹果回血检查均 PASS。
+
+### 50.5 全量验收
+
+```
+dotnet build tools\ModelHarness\ModelHarness.csproj -v q --nologo
+    0 个警告
+    0 个错误
+
+--check
+check: 88 ui keys, languages: zh, en
+CHECK OK
+
+--selftest
+SELFTEST PASSED 117
+
+--simulate --runs 10（跑两次，逐字一致）
+simulate: 10 runs, seed 12345..12354
+  avg levels: 7.00 / 10   max level: 7
+  skill skill.move: 840
+  skill skill.charge: 370
+  bt substream base seed: 12345
+  avg kills: 13.00   avg turns: 133.00
+  deaths: 10   total kills: 130
+
+cmd /c tools\test-checks.cmd
+TEST-CHECKS OK (19 cases)
+
+Unity batchmode（--shot board）
+SHOT OK E:\Unity\Project01\Roge\Rougelike\out\board-float-hp.png 960x720 seed=12345 level=A-A1 screen=board
+```
+
+两次模拟输出 SHA256 均为 `F7F8776C43BAC368AA5E34783D9218F12F36BD3772802EFC151F872B8B42EBB8`，与基线 `avg 7.00 / max 7 / kills 13.00 / turns 133.00 / deaths 10` 一致；float 没有改变整数结算路径。Unity 日志中没有 `error CS` / 编译失败，截图 HUD 显示 `HP 26/26`、身体节 `HP 8/8`。
+
+### 50.6 存档与调试接口
+
+`CombatConfig.PlayerHp` 与 `Actor.Hp` 没有被存档结构直接序列化：`GameBootstrap.RecordRunEnd` 只写 `profile` 的 `metaGold / bestScore / bestLevel / runs / deaths / lastSeed / lastScore`，不写 HP。`GameConfig.ToJson` 会输出 `playerHp`，但 JSON 写入器对整数值仍写成 `26`，`FromJson` 用 `GetDouble` 读取，因此现有 int JSON 与 CSV 数值表都不需要迁移。调试接口 `/state` 的 `hp/maxHp` 取 1 位小数，整数值仍序列化为整数（`26`），小数序列化为 `52.5`。

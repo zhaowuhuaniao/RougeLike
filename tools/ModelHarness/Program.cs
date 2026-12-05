@@ -292,11 +292,11 @@ namespace Rougelike.ModelHarness
             {
                 var direction = CombatSimulator.ChooseDirection(run);
                 var result = engine.Move(direction);
-                Console.WriteLine($"  t{result.Turn,3} {direction,-5} head=({run.Player.Position.X},{run.Player.Position.Y}) hp={run.Player.Hp}/{run.Player.MaxHp} " +
+                Console.WriteLine($"  t{result.Turn,3} {direction,-5} head=({run.Player.Position.X},{run.Player.Position.Y}) hp={run.Player.Hp:0.#}/{run.Player.MaxHp:0.#} " +
                                   $"enemies={run.Enemies.Count} status={run.Status}" + (result.EnemyKilled ? " kill" : string.Empty));
             }
 
-            Console.WriteLine($"play: final status={run.Status} turns={run.Turn} hp={run.Player.Hp}/{run.Player.MaxHp}");
+            Console.WriteLine($"play: final status={run.Status} turns={run.Turn} hp={run.Player.Hp:0.#}/{run.Player.MaxHp:0.#}");
             return 0;
         }
         private static void PrintUsage()

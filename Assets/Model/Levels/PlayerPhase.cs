@@ -53,7 +53,8 @@ namespace Rougelike.Model
                 var damage = _run.Player.DamageAgainst(enemy);
                 Emit(CombatEvent.Attack(_run.Player.Id, enemy.Id, target));
                 var applied = enemy.TakeDamage(damage);
-                Emit(CombatEvent.Hit(enemy.Id, _run.Player.Id, applied, target));
+                // 事件里的伤害仍是整数（当前 HP 可以是小数，这里只对显示值取整）。
+                Emit(CombatEvent.Hit(enemy.Id, _run.Player.Id, (int)Math.Round(applied, MidpointRounding.AwayFromZero), target));
                 if (!enemy.IsAlive) Emit(CombatEvent.Death(enemy.Id));
                 return (false, true, !enemy.IsAlive, damage);
             }

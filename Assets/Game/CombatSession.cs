@@ -101,7 +101,7 @@ namespace Rougelike.Game
             LevelId = entry.Level;
             Content.Levels.TryGet(LevelId, out var level);
             // 跨关携带 HP、总长度与各节装备；首关 _carry 为 null，沿用关卡配置。
-            Run = LevelBuilder.Create(level, _config, Content.Weapons, Seed + index, _carry?.Hp ?? -1,
+            Run = LevelBuilder.Create(level, _config, Content.Weapons, Seed + index, _carry?.Hp ?? -1f,
                 Content.Equipment, Content.Items, Content.Units,
                 _carry?.BodyLength ?? -1, _carry?.Equipment);
             Engine = new TurnEngine(Run);

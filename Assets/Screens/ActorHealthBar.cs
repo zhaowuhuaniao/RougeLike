@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using Rougelike.Core.I18n;
 using Rougelike.Model;
 using UnityEngine;
@@ -217,8 +216,7 @@ namespace Rougelike.Screens
             bar.LabelRoot.SetActive(false);
         }
 
-        private static string FormatHp(float value)
-            => value.ToString("0.#", CultureInfo.InvariantCulture);
+        private static string FormatHp(float value) => HpText.Format(value);
 
         private Bar Ensure(string key, string visualId, int layer)
         {

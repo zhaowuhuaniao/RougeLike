@@ -98,7 +98,8 @@ public static PlayerBullet Spawn(Cell start, double angleDegrees, WeaponDef weap
                 if (enemy == null || !hitOnce.Add(enemy)) continue;
 
                 var applied = enemy.TakeDamage(weapon.Damage);
-                onHit?.Invoke(enemy, applied);
+                // 回调与战斗事件仍使用整数伤害；当前 HP 的小数部分只保留在 Actor 里。
+                onHit?.Invoke(enemy, (int)Math.Round(applied, MidpointRounding.AwayFromZero));
                 hits++;
                 if (remainingPierce <= 0) return hits;
                 remainingPierce--;
@@ -123,7 +124,7 @@ public static PlayerBullet Spawn(Cell start, double angleDegrees, WeaponDef weap
             while (current != null && hits < jumps && hit.Add(current))
             {
                 var applied = current.TakeDamage(weapon.Damage);
-                onHit?.Invoke(current, applied);
+                onHit?.Invoke(current, (int)Math.Round(applied, MidpointRounding.AwayFromZero));
                 hits++;
                 current = NearestEnemy(run, current.Position, weapon.ChainRadius, hit);
             }

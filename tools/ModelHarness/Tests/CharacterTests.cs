@@ -48,6 +48,56 @@ namespace Rougelike.ModelHarness
                 return resolved.Attack == 17 ? null : $"attack {resolved.Attack}, expected 17";
             });
 
+            Check("character.max-hp-fractional", () =>
+            {
+                // 公式：(base + 局外成长 + 道具固定值 + 装备固定值) × (1 + Σ百分比)。
+                // 局外成长仍是 Flat、Priority 1000；这里用真实管线结算，不另写一份公式。
+                var sheet = new CharacterSheet(new CharacterStats(maxHp: 10f));
+                sheet.Add(new StatModifier(CharacterStat.MaxHp, flat: 5,
+                    priority: MetaBoosts.MetaBoostPriority, source: "meta.hp"));
+                sheet.Add(new StatModifier(CharacterStat.MaxHp, flat: 10, priority: 0, source: "item.flat"));
+                sheet.Add(new StatModifier(CharacterStat.MaxHp, percent: 0.1f, priority: 0, source: "item.pct-a"));
+                sheet.Add(new StatModifier(CharacterStat.MaxHp, percent: 1.0f, priority: 0, source: "item.pct-b"));
+
+                var resolved = sheet.Resolve();
+                // (10 + 5 + 10) × (1 + 0.1 + 1.0) = 25 × 2.1 = 52.5（不取整）。
+                return Math.Abs(resolved.MaxHp - 52.5f) < 0.0001f
+                    ? null
+                    : $"maxHp {resolved.MaxHp}, expected 52.5";
+            });
+
+            Check("character.max-hp-percent-additive", () =>
+            {
+                var sheet = new CharacterSheet(new CharacterStats(maxHp: 10f));
+                sheet.Add(new StatModifier(CharacterStat.MaxHp, percent: 0.1f, source: "item.pct-a"));
+                sheet.Add(new StatModifier(CharacterStat.MaxHp, percent: 0.1f, source: "item.pct-b"));
+
+                var resolved = sheet.Resolve();
+                // 百分比加法叠加：10 × (1 + 0.1 + 0.1) = 12，而不是 10 × 1.1 × 1.1 = 12.1。
+                if (Math.Abs(resolved.MaxHp - 12f) >= 0.0001f)
+                    return $"maxHp {resolved.MaxHp}, expected 12 (additive)";
+                return Math.Abs(resolved.MaxHp - 12.1f) < 0.0001f
+                    ? "percent modifiers compounded to 12.1"
+                    : null;
+            });
+
+            Check("combat.player-hp-json-roundtrip", () =>
+            {
+                var config = new CombatConfig { PlayerHp = 52.5f };
+                var error = config.Validate();
+                if (error != null) return error;
+
+                var parsed = CombatConfig.FromJson(config.ToJson());
+                if (Math.Abs(parsed.PlayerHp - 52.5f) >= 0.0001f)
+                    return $"roundtrip playerHp {parsed.PlayerHp}, expected 52.5";
+
+                // 现有 Content 里的 int JSON 写法（26）仍要能读。
+                var legacy = CombatConfig.FromJson(new JsonObject { ["playerHp"] = 26 });
+                return Math.Abs(legacy.PlayerHp - 26f) < 0.0001f
+                    ? null
+                    : $"legacy playerHp {legacy.PlayerHp}, expected 26";
+            });
+
             Check("character.priority-order-is-stable", () =>
             {
                 var sheet = new CharacterSheet(new CharacterStats(attack: 10));

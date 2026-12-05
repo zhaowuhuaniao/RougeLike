@@ -70,7 +70,7 @@ public int MaxLevel;
                 {
                     if (!content.Levels.TryGet(order[index].Level, out var level)) break;
                     // 与 CombatSession 一致：清层后把蛇头 HP、总长度与各节装备带到下一关。
-                    var run = LevelBuilder.Create(level, content.Config, content.Weapons, seed + index, carry?.Hp ?? -1,
+                    var run = LevelBuilder.Create(level, content.Config, content.Weapons, seed + index, carry?.Hp ?? -1f,
                         content.Equipment, content.Items, content.Units,
                         carry?.BodyLength ?? -1, carry?.Equipment);
                     var engine = new TurnEngine(run);
@@ -100,7 +100,7 @@ public int MaxLevel;
                         while (gold >= Shop.HealSmallPrice && carry.Hp < run.Player.MaxHp)
                         {
                             gold -= Shop.HealSmallPrice;
-                            carry = new RunCarry(System.Math.Min(run.Player.MaxHp, carry.Hp + Shop.HealSmallAmount),
+                            carry = new RunCarry(Math.Min(run.Player.MaxHp, carry.Hp + Shop.HealSmallAmount),
                                 carry.BodyLength, carry.Equipment);
                         }
                         continue;

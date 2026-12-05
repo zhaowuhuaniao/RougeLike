@@ -223,9 +223,10 @@ namespace Rougelike.Model
                     // 蛇头：按原规则减玩家防御，最低 1 点；头部的平衡不变。
                     var damage = enemy.DamageAgainst(_run.Player);
                     var applied = _run.Player.TakeDamage(damage);
-                    Emit(CombatEvent.Hit(_run.Player.Id, enemy.Id, applied, target));
-                    if (applied > 0 && !_run.Player.IsAlive) Emit(CombatEvent.Death(_run.Player.Id));
-                    return applied;
+                    var appliedToHead = (int)Math.Round(applied, MidpointRounding.AwayFromZero);
+                    Emit(CombatEvent.Hit(_run.Player.Id, enemy.Id, appliedToHead, target));
+                    if (applied > 0f && !_run.Player.IsAlive) Emit(CombatEvent.Death(_run.Player.Id));
+                    return appliedToHead;
                 }
 
                 // 身体节：每节只有独立 HP，没有防御字段（等价于防御 0），
@@ -269,9 +270,10 @@ namespace Rougelike.Model
                 if (bullet.Position == _run.Player.Position)
                 {
                     var applied = _run.Player.TakeDamage(bullet.Damage);
-                    Emit(CombatEvent.Hit(_run.Player.Id, bullet.OwnerId, applied, bullet.Position));
-                    if (applied > 0 && !_run.Player.IsAlive) Emit(CombatEvent.Death(_run.Player.Id));
-                    damageToPlayer += applied;
+                    var appliedToHead = (int)Math.Round(applied, MidpointRounding.AwayFromZero);
+                    Emit(CombatEvent.Hit(_run.Player.Id, bullet.OwnerId, appliedToHead, bullet.Position));
+                    if (applied > 0f && !_run.Player.IsAlive) Emit(CombatEvent.Death(_run.Player.Id));
+                    damageToPlayer += appliedToHead;
                     _run.EnemyBullets.RemoveAt(i);
                     continue;
                 }

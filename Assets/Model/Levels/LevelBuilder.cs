@@ -11,7 +11,7 @@ namespace Rougelike.Model
         /// 不传（或 bodyLength &lt;= 0）时沿用本关配置的 BodyLength，装备为空，
         /// 与本关每次重建身体的旧行为一致。
         /// </summary>
-        public static RunState Create(LevelDef level, GameConfig config, WeaponDatabase weapons, int seed, int startHp = -1, EquipmentDatabase equipment = null, ItemDatabase items = null, UnitDatabase units = null, int bodyLength = -1, IReadOnlyList<string> segmentEquipment = null)
+        public static RunState Create(LevelDef level, GameConfig config, WeaponDatabase weapons, int seed, float startHp = -1f, EquipmentDatabase equipment = null, ItemDatabase items = null, UnitDatabase units = null, int bodyLength = -1, IReadOnlyList<string> segmentEquipment = null)
         {
             if (level == null) throw new ArgumentNullException(nameof(level));
             if (config == null) throw new ArgumentNullException(nameof(config));
@@ -27,7 +27,7 @@ namespace Rougelike.Model
             var body = RunCarry.Rebuild(board, new Cell(level.PlayerX, level.PlayerY), combat.SegmentHp, totalLength, segmentEquipment);
 
             var player = new Actor("player", ActorKind.Player,
-                new Cell(level.PlayerX, level.PlayerY), startHp > 0 ? startHp : combat.PlayerHp, combat.PlayerAttack, combat.PlayerDefense,
+                new Cell(level.PlayerX, level.PlayerY), startHp > 0f ? startHp : combat.PlayerHp, combat.PlayerAttack, combat.PlayerDefense,
                 body);
             // 装备 id 已随身体节带过来，这里重建被动加成，保证跨关后攻防立即生效。
             player.RecomputeEquipment(equipment);

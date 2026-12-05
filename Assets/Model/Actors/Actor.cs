@@ -15,10 +15,10 @@ namespace Rougelike.Model
     /// </summary>
     public sealed class Actor
     {
-        public Actor(string id, ActorKind kind, Cell position, int hp, int attack, int defense, SnakeBody body = null, Direction facing = Direction.Right)
+        public Actor(string id, ActorKind kind, Cell position, float hp, int attack, int defense, SnakeBody body = null, Direction facing = Direction.Right)
         {
             if (string.IsNullOrEmpty(id)) throw new ArgumentException("id must be set", nameof(id));
-            if (hp < 1) throw new ArgumentOutOfRangeException(nameof(hp), "hp must be at least 1");
+            if (hp < 1f) throw new ArgumentOutOfRangeException(nameof(hp), "hp must be at least 1");
             Id = id;
             Kind = kind;
             Position = position;
@@ -33,8 +33,8 @@ namespace Rougelike.Model
         public string Id { get; }
         public ActorKind Kind { get; }
         public Cell Position { get; set; }
-        public int Hp { get; private set; }
-        public int MaxHp { get; }
+        public float Hp { get; private set; }
+        public float MaxHp { get; }
         public int Attack { get; }
         public int Defense { get; }
 
@@ -79,6 +79,9 @@ public int BonusAttack { get; private set; }
         public int EffectiveDefense => Defense + BonusDefense;
 
 public bool IsAlive => Hp > 0;
+
+        /// <summary>当前生命占总生命的比例；MaxHp 为 0 时按 0 处理。行为树据此判断低血量。</summary>
+        public double HpPercent => MaxHp <= 0f ? 0 : Hp / (double)MaxHp;
 
         /// <summary>足迹边长；1 = 普通敌人，2+ = Boss，占据 size x size 个格子。</summary>
         public int Size { get; set; } = 1;
@@ -144,18 +147,20 @@ public bool IsAdjacentTo(Cell cell)
         public int DamageAgainst(Actor target)
             => Math.Max(1, EffectiveAttack - target.EffectiveDefense);
 
-        /// <summary>治疗蛇头并返回实际恢复量。</summary>
-        public int Heal(int amount)
+        /// <summary>治疗蛇头并返回实际恢复量；MaxHp 带小数时恢复量也可能带小数。</summary>
+        public float Heal(int amount)
         {
             var applied = Math.Min(MaxHp - Hp, Math.Max(0, amount));
+            if (applied <= 0f) return 0f;
             Hp += applied;
             return applied;
         }
 
-        /// <summary>施加伤害并返回实际损失量。</summary>
-        public int TakeDamage(int amount)
+        /// <summary>施加整数伤害并返回实际损失量；当前 HP 可以是小数。</summary>
+        public float TakeDamage(int amount)
         {
             var applied = Math.Min(Hp, Math.Max(0, amount));
+            if (applied <= 0f) return 0f;
             Hp -= applied;
             return applied;
         }

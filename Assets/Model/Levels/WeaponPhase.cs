@@ -48,6 +48,7 @@ namespace Rougelike.Model
         /// <summary>玩家即时子弹（laser / chain）命中时补 Hit / Death 事件。</summary>
         private void OnPlayerBulletHit(Actor enemy, int applied)
         {
+            // BulletResolver 的回调仍传整数伤害；TakeDamage 的实际损失可能是小数，这里取整给事件。
             Emit(CombatEvent.Hit(enemy.Id, _run.Player.Id, applied, enemy.Position));
             if (!enemy.IsAlive) Emit(CombatEvent.Death(enemy.Id));
         }
@@ -122,7 +123,8 @@ namespace Rougelike.Model
                     var enemy = EnemyAt(bullet.Position);
                     if (enemy == null) continue;
                     var applied = enemy.TakeDamage(bullet.Damage);
-                    Emit(CombatEvent.Hit(enemy.Id, _run.Player.Id, applied, bullet.Position));
+                    Emit(CombatEvent.Hit(enemy.Id, _run.Player.Id,
+                        (int)Math.Round(applied, MidpointRounding.AwayFromZero), bullet.Position));
                     if (!enemy.IsAlive) Emit(CombatEvent.Death(enemy.Id));
                     hits++;
                     if (bullet.Pierce <= 0) consumed = true;

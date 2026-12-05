@@ -22,7 +22,7 @@ namespace Rougelike.Model.Ai
             TargetCell = hasTarget ? target : run.Player.Position;
             Distance = hasTarget ? distance : 0;
             Adjacent = EnemyTargeting.IsAdjacentToPlayer(run, enemy);
-            HpPercent = enemy.MaxHp <= 0 ? 0 : enemy.Hp / (double)enemy.MaxHp;
+            HpPercent = enemy.HpPercent;
             WeaponReady = enemy.Weapon != null && enemy.Weapon.Ready;
             IsCharging = enemy.IsCharging;
             IsRecovering = enemy.IsRecovering;
