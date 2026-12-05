@@ -1,0 +1,5 @@
+﻿id,nameKey,descKey,icon,hp,attack,weapon,size,moveSpeed,recovery,behavior
+unit_sword,unit.sword,unit.sword.desc,,,,wp_sword,,0.5,2,tree.enemy_basic
+unit_bow,unit.bow,unit.bow.desc,,,,wp_bow,,0.5,1,tree.enemy_basic
+unit_boss_a5,unit.boss_a5,unit.boss_a5.desc,,24,4,wp_sword,2,1.0,3,tree.boss_basic
+unit_boss_b5,unit.boss_b5,unit.boss_b5.desc,,24,4,wp_sword,2,1.0,3,tree.boss_basic

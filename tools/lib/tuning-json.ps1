@@ -27,6 +27,10 @@ function Add-JsonIndent($Builder, [int]$Level) {
     [void]$Builder.Append(' ' * (2 * $Level))
 }
 
+function Test-IsJsonScalar($Value) {
+    return ($null -eq $Value -or $Value -is [string] -or $Value -is [bool] -or (Test-IsNumber $Value))
+}
+
 function Write-JsonObject($Object, [int]$Level, $Builder) {
     $properties = @($Object.PSObject.Properties)
     if ($properties.Count -eq 0) { [void]$Builder.Append('{}'); return }
@@ -43,17 +47,13 @@ function Write-JsonObject($Object, [int]$Level, $Builder) {
     [void]$Builder.Append('}')
 }
 
-function Test-IsScalar($Value) {
-    return ($null -eq $Value -or $Value -is [string] -or $Value -is [bool] -or (Test-IsNumber $Value))
-}
-
 function Write-JsonArray($Array, [int]$Level, $Builder) {
     $items = @($Array)
     if ($items.Count -eq 0) { [void]$Builder.Append('[]'); return }
     # 纯标量数组（例如 prices）保持单行，既好读也避免无意义的换行 diff。
     $allScalars = $true
     foreach ($item in $items) {
-        if (-not (Test-IsScalar $item)) { $allScalars = $false; break }
+        if (-not (Test-IsJsonScalar $item)) { $allScalars = $false; break }
     }
     if ($allScalars) {
         [void]$Builder.Append('[')
@@ -142,6 +142,7 @@ function Load-Content {
     $script:ItemsRoot = Read-JsonFile 'items.json'
     $script:EquipmentRoot = Read-JsonFile 'equipment.json'
     $script:ProgressionRoot = Read-JsonFile 'progression.json'
+    $script:BehaviorsRoot = Read-JsonFile 'behaviors.json'
 
     if (-not $script:Game.PSObject.Properties['combat']) { Fail 'game.json 缺少 combat 块' }
     if (-not $script:UnitsRoot.PSObject.Properties['units']) { Fail 'units.json 缺少 units 数组' }
@@ -150,31 +151,25 @@ function Load-Content {
     if (-not $script:EquipmentRoot.PSObject.Properties['equipment']) { Fail 'equipment.json 缺少 equipment 数组' }
     if (-not $script:ProgressionRoot.PSObject.Properties['upgrades']) { Fail 'progression.json 缺少 upgrades 数组' }
     if (-not $script:ProgressionRoot.PSObject.Properties['unlockPrices']) { Fail 'progression.json 缺少 unlockPrices 对象' }
+    if (-not $script:BehaviorsRoot.PSObject.Properties['trees']) { Fail 'behaviors.json 缺少 trees 数组' }
+
+    $script:UiTranslations = Get-UiTranslations
 }
 
-function Get-Entities([string]$Category) {
-    switch ($Category) {
-        'unit' { return @($script:UnitsRoot.units) }
-        'weapon' { return @($script:WeaponsRoot.weapons) }
-        'item' { return @($script:ItemsRoot.items) }
-        'equipment' { return @($script:EquipmentRoot.equipment) }
-        'progression' { return @($script:ProgressionRoot.upgrades) }
-        default { return @() }
-    }
+function Get-WeaponIds {
+    return @($script:WeaponsRoot.weapons | ForEach-Object { [string]$_.id })
 }
 
-function Get-KnownIds([string]$Category) {
-    $ids = @()
-    if ($Category -eq 'unlock') {
-        foreach ($property in @($script:ProgressionRoot.unlockPrices.PSObject.Properties)) {
-            $ids += [string]$property.Name
-        }
-    } else {
-        foreach ($entity in @(Get-Entities $Category)) {
-            if ($entity.PSObject.Properties['id']) { $ids += [string]$entity.id }
-        }
+function Get-BehaviorIds {
+    return @($script:BehaviorsRoot.trees | ForEach-Object { [string]$_.id })
+}
+
+# 按 id 在 JSON 数组里找实体；找不到返回 $null。
+function Find-Entity($Collection, [string]$Id) {
+    foreach ($entity in @($Collection)) {
+        if ([string]$entity.id -eq $Id) { return $entity }
     }
-    return $ids
+    return $null
 }
 
 function Set-JsonProperty($Object, [string]$Name, $Value) {
@@ -186,3 +181,13 @@ function Set-JsonProperty($Object, [string]$Name, $Value) {
     }
 }
 
+function Remove-JsonProperty($Object, [string]$Name) {
+    if ($Object.PSObject.Properties[$Name]) {
+        $Object.PSObject.Properties.Remove($Name)
+    }
+}
+
+# 只写非空值：空单元格表示“保持 JSON 原值”。
+function Set-JsonPropertyIfPresent($Object, [string]$Name, $Value) {
+    if ($null -ne $Value) { Set-JsonProperty $Object $Name $Value }
+}

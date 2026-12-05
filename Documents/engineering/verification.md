@@ -1246,7 +1246,9 @@ SELFTEST PASSED 108
 
 验证：compile 0 / check OK（75 key）/ selftest 108 / test-checks 19 / simulate 两次一致 / `--shot hover` OK / smoke OK。截图：`out\hover.png`。
 
-## 47. 统一数值表 + 同步脚本（2026-12-05）
+## 47. 统一数值表 + 同步脚本（2026-12-05，已被 §49 取代）
+
+> 本节记录单张 	uning.csv 的旧版本；现行结构是 Content/data/tuning/ 下 7 张宽表，见 §49。
 
 新增 `Content/data/tuning.csv`（UTF-8 BOM 长表）与 `tools/tuning.ps1`；JSON 仍是运行时数据，`--check` 先校验 CSV 与 JSON 一致。未改 Model / 关卡 / 行为树。
 
@@ -1362,3 +1364,216 @@ simulate: 10 runs, seed 12345..12354
 ```
 
 两次模拟输出文件 SHA256 均为 `F7F8776C43BAC368AA5E34783D9218F12F36BD3772802EFC151F872B8B42EBB8`，逐字一致；数值与改动前基线一致。
+
+## 48. 角色基础属性 + 优先级 StatModifier（2026-12-05）
+
+为角色概念预留纯 Model 的六项基础属性与可扩展 modifier 管线，并把局外成长接到管线最末端（Priority = 1000）。未改 Content 数值、Screens、UI；未 git commit。
+
+### 48.1 文件
+
+| 文件 | 说明 |
+|---|---|
+| `Assets/Model/Characters/CharacterStat.cs` | `MaxHp / Attack / Defense / Move / BodyLength / SegmentHp` 枚举 |
+| `Assets/Model/Characters/CharacterStats.cs` | 不可变值对象：6 个 int（默认 0）、`Get` / `With` / 相等性 |
+| `Assets/Model/Characters/StatModifier.cs` | `Stat / Flat / Percent / Priority / Source`，不可变 + `Clone` |
+| `Assets/Model/Characters/CharacterSheet.cs` | `Add` / `Resolve` / 只读 `Modifiers`；稳定插入、按优先级结算 |
+| `Assets/Model/Progression/MetaBoosts.cs` | 删除 `switch`，改走 `CreateSheet` + `Resolve`；`MetaBoostPriority = 1000` |
+| `Assets/Model/Characters.meta`、4 个 `*.cs.meta` | Unity 资源登记（新 GUID） |
+| `tools/ModelHarness/Tests/CharacterTests.cs` | 6 条新检查，含冻结旧 switch 的等价性对照 |
+| `tools/ModelHarness/SelfTest.cs` | 注册 `CharacterTests()` |
+
+### 48.2 公式与接入
+
+- 对每个属性：`value = round((base + ΣFlat) * (1 + ΣPercent))`。
+- `round` 为四舍五入（`MidpointRounding.AwayFromZero`）：`16.5 → 17`，避免 C# 默认银行家舍入。
+- 下限：`MaxHp / Move / BodyLength / SegmentHp ≥ 1`；`Attack / Defense ≥ 0`（防御的合理下限是 0，负向修正不会把 0 变成负数）。
+- 顺序：Priority 升序（数值大者最后），同优先级严格按 `Add` 顺序稳定；只读 `Modifiers` 按该顺序暴露，供以后 UI 显示来源。
+- 当前公式分别对 Flat 与 Percent 求和，顺序不改变数值；顺序保留给将来的分层规则。
+- `MetaBoosts`：`Flat = perLevel * (level / levelsPerStep)`（`levelsPerStep <= 0` 时取 `level`），`Priority = 1000`，`Source = upgrade.Id`；`attackRange` 仍跳过，不生成 modifier；其余 `GameConfig` 字段复制逻辑不变。
+
+### 48.3 新增检查与输出
+
+```
+  PASS character.base-stats-resolve
+  PASS character.flat-modifier-adds
+  PASS character.percent-modifier
+  PASS character.priority-order-is-stable
+  PASS character.negative-modifiers-clamp
+  PASS character.meta-boost-is-highest-priority
+SELFTEST PASSED 114
+```
+
+`character.meta-boost-is-highest-priority` 用真实 `progression.json` 条目（hp 3 级、atk 4 级、def 2 级、bodyLength 2 级、attackRange 2 级）跑一遍：生成 4 条 modifier（hp +6、atk +2、def +0（2/3 不足一步）、bodyLength +2），优先级全部 1000，`attackRange` 不生成；结算结果 `32/4/1/1/4/8` 与冻结的旧 switch 实现逐字段一致（`GameConfig` 全部字段 + `CombatConfig` 16 个字段）。自检总数 108 → 114。
+
+### 48.4 反向验证（故意改坏 → 报错 → 改回 → 通过）
+
+| 改坏 | 报错 |
+|---|---|
+| `Resolve` 的 MaxHp 额外 `+ 1` | `FAIL character.base-stats-resolve: resolved 27/2/1/1/2/8` |
+| `flat += modifier.Flat;` → `flat += 0;` | `FAIL character.flat-modifier-adds: attack 2, expected 7` |
+| `percent += modifier.Percent;` → `percent += 0f;` | `FAIL character.percent-modifier: attack 15, expected 17` |
+| 稳定插入条件改成永假 | `FAIL character.priority-order-is-stable: order late,early-a,early-b` |
+| `priority: MetaBoostPriority` → `priority: 0` | `FAIL character.meta-boost-is-highest-priority: hp priority 0, expected 1000` |
+| 去掉下限截断（`return rounded;`） | `FAIL character.negative-modifiers-clamp: hp -95, expected floor 1` |
+
+每例改完立即恢复；恢复后重跑 `SELFTEST PASSED 114`。
+
+### 48.5 全量验收
+
+```
+dotnet build tools\ModelHarness\ModelHarness.csproj -v q --nologo
+    0 个警告
+    0 个错误
+
+--check
+check: 88 ui keys, languages: zh, en
+CHECK OK
+
+--selftest
+SELFTEST PASSED 114
+
+--simulate --runs 10（跑两次）
+simulate: 10 runs, seed 12345..12354
+  avg levels: 7.00 / 10   max level: 7
+  skill skill.move: 840
+  skill skill.charge: 370
+  bt substream base seed: 12345
+  avg kills: 13.00   avg turns: 133.00
+  deaths: 10   total kills: 130
+
+cmd /c tools\test-checks.cmd
+TEST-CHECKS OK (19 cases)
+```
+
+两次模拟输出文件 SHA256 均为 `F7F8776C43BAC368AA5E34783D9218F12F36BD3772802EFC151F872B8B42EBB8`，与改动前记录逐字一致。
+
+## 49. 七张数值宽表（2026-12-05）
+
+把 `Content/data/tuning.csv` 长表拆成 `Content/data/tuning/` 下的 7 张宽表，重写 `tools/tuning.ps1`；JSON 仍是运行时数据，未改 Model / Screens / 关卡 / 行为树。旧 `Content/data/tuning.csv` 已删除。
+
+### 48.1 文件与表结构
+
+| 文件 | 列 | 数据行 |
+|---|---|---|
+| `characters.csv` | `id,nameKey,descKey,icon,hp,attack,defense,move,bodyLength,segmentHp,startingWeapon` | 1 |
+| `units.csv` | `id,nameKey,descKey,icon,hp,attack,weapon,size,moveSpeed,recovery,behavior` | 4 |
+| `weapons.csv` | `id,nameKey,descKey,icon,kind,damage,cooldown,range,firePattern,bulletCount,bulletType,pierce,playerCellsPerTurn` | 2 |
+| `items.csv` | `id,nameKey,descKey,icon,kind,amount,durationTurns` | 3 |
+| `equipment.csv` | `id,nameKey,descKey,icon,attack,defense` | 2 |
+| `global.csv` | `id,enemyHp,enemyAttack,enemyDefense,enemyMove,enemyGold,enemyChargeTurns,bossHp,bossAttack,regenPerTurn` | 1 |
+| `progression.csv` | `id,type,nameKey,descKey,icon,cost,currency` | 1 |
+
+合计 7 张表、14 行数据。`characters.csv` 只有 `default` 一行；`global.csv` 只有 `default` 一行；`progression.csv` 当前只有 `wp_bow,weapon,weapon.bow,weapon.bow.desc,,50,metaGold`。7 个文件前 3 字节均为 `EF BB BF`（UTF-8 BOM）。
+
+### 48.2 `-Export`
+
+```
+.\tools\tuning.ps1 -Export
+tuning: exported characters.csv (1 rows x 11 columns)
+tuning: exported units.csv (4 rows x 11 columns)
+tuning: exported weapons.csv (2 rows x 13 columns)
+tuning: exported items.csv (3 rows x 7 columns)
+tuning: exported equipment.csv (2 rows x 6 columns)
+tuning: exported global.csv (1 rows x 10 columns)
+tuning: exported progression.csv (1 rows x 7 columns)
+tuning: exported 7 tables, 14 data rows to Content\data\tuning
+tuning: export self-check OK
+```
+
+`progression.csv` 的 `type/nameKey/descKey` 从 `unlockPrices` + `weapons.json` 推导；描述缺失时回落到 `weapon.bow.desc`。连续两次 `-Export` 的 7 个 CSV SHA256 完全相同。
+
+### 48.3 `-Apply` 与逐字段一致
+
+```
+.\tools\tuning.ps1 -Apply
+progression: skipped (catalog not wired yet)
+tuning: applied 13 rows; running --check...
+progression: format OK (catalog not wired yet)
+TUNING OK (7 tables, 14 rows)
+check: 88 ui keys, languages: zh, en
+CHECK OK
+tuning: APPLY OK (13 rows)
+```
+
+写回前后对 `game.json / units.json / weapons.json / items.json / equipment.json / progression.json` 做递归逐字段比较：6 个 JSON **文本逐字节相同**（不只是数值相同）。`progression.json` 未被写入。
+
+改 `characters.csv` 的 `default.hp` 26→27 后 `-Apply`，`game.json` 为 `"playerHp": 27`；改回 26 后恢复，`TUNING OK` / `CHECK OK`。
+
+### 48.4 `-Verify` 抓手改 JSON
+
+把 `game.json` 的 `playerHp` 手改成 28：
+
+```
+.\tools\tuning.ps1 -Verify
+progression: format OK (catalog not wired yet)
+MISMATCH characters.csv/default/hp: csv=26 json=28
+TUNING FAILED (1 mismatches)
+exit=1
+
+.\tools\run-game.ps1 --check
+MISMATCH characters.csv/default/hp: csv=26 json=28
+TUNING FAILED (1 mismatches)
+FAIL: Content\data\tuning 与 JSON 不一致；先改 CSV 再运行 .\tools\tuning.ps1 -Apply
+exit=1
+```
+
+`--check` 在编译/跑 dotnet 之前就退出。改回 26 后 `TUNING OK (7 tables, 14 rows)`。
+
+### 48.5 空值与 icon 行为
+
+- 空 `icon` / `descKey`：`-Apply` 不写 JSON，`-Verify` 不比较。
+- `units.csv` 的 `hp` / `attack` 为空：`-Apply` 删除该单位的覆盖字段（继承 `global.csv`），`-Verify` 要求 JSON 里没有覆盖字段。
+- 其余数值为空：不修改，不会写 0。
+- `icon` 不存在：`items.csv` 填 `Content/art/nope.png`，`-Apply` 与 `-Verify` 均输出 `ERROR: items.csv/item.apple/icon 的 icon 路径不存在...` 并退出 1。
+- `icon` 存在：填 `Content/art/apple.png` 后 `-Apply`，`items.json` 写入该路径并通过 `--check`；再把 CSV 该格改回空后 `-Apply`，JSON 保留 `Content/art/apple.png`（`-Verify` 仍 `TUNING OK`）。
+- 演示完成后把该测试 icon 从 `items.json` 移除，最终 7 张表 `icon` 全空、JSON 无 icon 字段；工具“空单元格不清 JSON”的语义不变。
+
+### 48.6 progression 跳过
+
+`-Apply` 固定输出 `progression: skipped (catalog not wired yet)`，不写 `progression.json`；`-Verify` 只校验格式（表头、id、非空 type/nameKey/currency、cost>=1、icon 路径），不比较价格。把 `cost` 改成 999 后 `-Verify` 仍通过；把 `cost` 清空则退出 1。
+
+### 48.7 反向用例
+
+每例只改一张 CSV 一行，跑 `.\tools\tuning.ps1 -Verify`，断言退出 1，然后恢复。
+
+| 改坏 | 输出 | 退出码 |
+|---|---|---|
+| 表头 `hp` → `hpX` | `ERROR: characters.csv 表头必须是 ...` | 1 |
+| `default` → `nope` | `ERROR: 未知 id characters/nope（JSON 里没有这个 id）` | 1 |
+| `hp` 26 → `abc` | `ERROR: characters.csv/default/hp 需要整数，CSV 里是 'abc'` | 1 |
+| `hp` 26 → `26.5` | `ERROR: characters.csv/default/hp 需要整数，CSV 里是 '26.5'` | 1 |
+| `kind` melee → magic | `ERROR: weapons.csv/wp_sword/kind 只能是 melee / ranged...` | 1 |
+| `nameKey` 清空 | `ERROR: units.csv/unit_sword/nameKey 不能为空` | 1 |
+| 删掉 `unit_bow` 行 | `ERROR: units.csv 缺少 id 'unit_bow' 的行` | 1 |
+| 复制一行 `default` | `ERROR: 重复 id characters.csv/default` | 1 |
+| 给 `unit_sword.hp` 填 10 | `MISMATCH units.csv/unit_sword/hp: csv=10 json=<missing>` | 1 |
+| `progression.cost` 清空 | `ERROR: progression.csv/wp_bow/cost 不能为空` | 1 |
+| icon 写绝对路径 | `ERROR: ... icon 必须是相对仓库根的路径` | 1 |
+| descKey 改成不存在的 key | `ERROR: ... 引用的文案 key 'equip.spikes.desc.missing' 不在 Content\i18n\ui.csv` | 1 |
+| 删掉 `weapons.csv` | `ERROR: 找不到 Content\data\tuning\weapons.csv；先运行 .\tools\tuning.ps1 -Export` | 1 |
+| 同时传 `-Export -Verify` | `usage: tuning.ps1 [-Export | -Apply | -Verify]` | 2 |
+
+### 48.8 文案
+
+`Content/i18n/ui.csv` 新增 13 条中英描述（1 个角色、4 个单位、2 把武器、3 个道具、2 件装备），`--check` 的 key 数从 75 变为 88。`nameKey` 沿用现有 key，`descKey` 全部有中英。
+
+### 48.9 全量回归
+
+```
+.\tools\run-game.ps1 --check
+TUNING OK (7 tables, 14 rows)
+check: 88 ui keys, languages: zh, en
+CHECK OK
+
+.\tools\run-game.ps1 --selftest
+SELFTEST PASSED 114
+
+.\tools\run-game.ps1 --simulate --runs 10（跑两次）
+avg levels: 7.00 / 10   max level: 7
+avg kills: 13.00   avg turns: 133.00
+deaths: 10   total kills: 130
+```
+
+两次模拟输出 SHA256 均为 `F7F8776C43BAC368AA5E34783D9218F12F36BD3772802EFC151F872B8B42EBB8`，与改动前基线一致。自检条数是 114 而不是任务书写明的 108：工作树里已有另一块“角色属性 / modifier”检查（`character.*` 6 条），本次未改 Model，全部通过。
+
+与改动前的 JSON 基线逐字段比较，只新增了 12 个 `descKey` 字段（4 unit + 2 weapon + 3 item + 2 equipment + 1 character）和 `game.json` 的 `character` 元数据块；所有运行时数值字段零变化。

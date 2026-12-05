@@ -1,0 +1,3 @@
+﻿id,nameKey,descKey,icon,kind,damage,cooldown,range,firePattern,bulletCount,bulletType,pierce,playerCellsPerTurn
+wp_sword,weapon.sword,weapon.sword.desc,,melee,2,0,1,,,,,
+wp_bow,weapon.bow,weapon.bow.desc,,ranged,2,1,6,burst,1,projectile,0,10

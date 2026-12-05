@@ -3,6 +3,7 @@
     {
       "id": "wp_sword",
       "nameKey": "weapon.sword",
+      "descKey": "weapon.sword.desc",
       "kind": "melee",
       "damage": 2,
       "cooldown": 0,
@@ -11,6 +12,7 @@
     {
       "id": "wp_bow",
       "nameKey": "weapon.bow",
+      "descKey": "weapon.bow.desc",
       "kind": "ranged",
       "damage": 2,
       "cooldown": 1,

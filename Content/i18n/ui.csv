@@ -74,3 +74,16 @@ ui.debug.dir.up,上,up
 ui.debug.dir.down,下,down
 ui.debug.dir.left,左,left
 ui.debug.dir.right,右,right
+character.player,蛇,Snake
+character.player.desc,每回合走一格，撞墙或咬到自己就死。,Moves one cell per turn; walls and your own body kill you.
+unit.sword.desc,近身挥剑的守卫，蓄力一回合后出手。,A guard that strikes with a sword after one turn of charging.
+unit.bow.desc,远程放箭的弓手，出手后后摇较短。,An archer that shoots from range and recovers quickly.
+unit.boss_a5.desc,A5 关底的看守，占 2x2 格且伤害更高。,The A5 warden: a 2x2 footprint and heavier hits.
+unit.boss_b5.desc,B5 关底的看守，占 2x2 格且伤害更高。,The B5 warden: a 2x2 footprint and heavier hits.
+weapon.sword.desc,贴脸挥砍，没有冷却。,A point-blank slash with no cooldown.
+weapon.bow.desc,朝面朝方向射箭，冷却一回合。,Fires an arrow forward with a one-turn cooldown.
+item.apple.desc,回复 5 点生命。,Restores 5 HP.
+item.banana.desc,5 回合内每回合多一次行动。,Grants an extra action each turn for 5 turns.
+item.strawberry.desc,蛇身增长一节。,Grows the snake by one segment.
+equip.spikes.desc,攻击 +1 的尖刺。,Spiked plating: +1 attack.
+equip.plate.desc,防御 +2 的铁板。,Iron plate: +2 defense.

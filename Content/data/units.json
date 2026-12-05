@@ -3,6 +3,7 @@
     {
       "id": "unit_sword",
       "nameKey": "unit.sword",
+      "descKey": "unit.sword.desc",
       "weapon": "wp_sword",
       "behavior": "tree.enemy_basic",
       "moveSpeed": 0.5,
@@ -11,6 +12,7 @@
     {
       "id": "unit_bow",
       "nameKey": "unit.bow",
+      "descKey": "unit.bow.desc",
       "weapon": "wp_bow",
       "behavior": "tree.enemy_basic",
       "moveSpeed": 0.5,
@@ -19,6 +21,7 @@
     {
       "id": "unit_boss_a5",
       "nameKey": "unit.boss_a5",
+      "descKey": "unit.boss_a5.desc",
       "hp": 24,
       "attack": 4,
       "weapon": "wp_sword",
@@ -30,6 +33,7 @@
     {
       "id": "unit_boss_b5",
       "nameKey": "unit.boss_b5",
+      "descKey": "unit.boss_b5.desc",
       "hp": 24,
       "attack": 4,
       "weapon": "wp_sword",

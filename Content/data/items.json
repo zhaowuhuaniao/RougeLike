@@ -3,18 +3,21 @@
     {
       "id": "item.apple",
       "nameKey": "item.apple.name",
+      "descKey": "item.apple.desc",
       "kind": "heal",
       "amount": 5
     },
     {
       "id": "item.banana",
       "nameKey": "item.banana.name",
+      "descKey": "item.banana.desc",
       "kind": "extraAction",
       "durationTurns": 5
     },
     {
       "id": "item.strawberry",
       "nameKey": "item.strawberry.name",
+      "descKey": "item.strawberry.desc",
       "kind": "grow",
       "amount": 1
     }

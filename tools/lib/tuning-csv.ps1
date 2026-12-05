@@ -1,6 +1,12 @@
 ﻿<#
-  tuning-csv.ps1 — 数值总表 CSV 的导出行构建、读取与逐行校验。
+  tuning-csv.ps1 — 七张宽表 CSV 的导出、读取与格式校验。
   由 tools/tuning.ps1 点源加载。
+
+  CSV 约定：UTF-8 带 BOM、CRLF、首列 id、一行一个实体、列顺序固定（见 tuning-common.ps1）。
+  空单元格的语义：
+    icon / descKey        空 = 保持 JSON 原值（Verify 不比较）
+    units 的 hp / attack  空 = 不写覆盖字段（继承 global）
+    其余数值              空 = 不修改，绝不写 0
 #>
 
 function ConvertTo-CsvField([string]$Text) {
@@ -11,191 +17,286 @@ function ConvertTo-CsvField([string]$Text) {
     return $Text
 }
 
-function Get-ExpectedRows {
-    $rows = New-Object System.Collections.ArrayList
+function Get-CellText($Value) {
+    if ($null -eq $Value) { return '' }
+    if ($Value -is [string]) { return $Value }
+    return Get-NumberText $Value
+}
 
-    foreach ($field in $script:CombatFields) {
-        $property = $script:Game.combat.PSObject.Properties[$field]
-        if ($property -and $null -ne $property.Value) {
-            [void]$rows.Add((New-Row 'combat' '' $field $property.Value))
+function Get-JsonOptionalString($Object, [string]$Name) {
+    $property = $Object.PSObject.Properties[$Name]
+    if (-not $property -or $null -eq $property.Value) { return '' }
+    return [string]$property.Value
+}
+
+function Get-JsonRequiredValue($Object, [string]$Name, [string]$Where) {
+    $property = $Object.PSObject.Properties[$Name]
+    if (-not $property -or $null -eq $property.Value) { Fail "$Where 缺少字段 '$Name'" }
+    return $property.Value
+}
+
+function Get-JsonOptionalValue($Object, [string]$Name) {
+    $property = $Object.PSObject.Properties[$Name]
+    if (-not $property) { return $null }
+    return $property.Value
+}
+
+# 从 6 个运行时 JSON 构造一张表的导出数据；progression 从 unlockPrices + weapons.json 推导。
+function Get-ExportRows($Table) {
+    switch ($Table.Name) {
+        'characters' {
+            $character = Get-CharacterBlock
+            $combat = $script:Game.combat
+            $where = 'game.json character'
+            return @([ordered]@{
+                id             = [string]$character.id
+                nameKey        = [string](Get-JsonRequiredValue $character 'nameKey' $where)
+                descKey        = Get-JsonOptionalString $character 'descKey'
+                icon           = Get-JsonOptionalString $character 'icon'
+                hp             = Get-JsonRequiredValue $combat 'playerHp' 'game.json combat'
+                attack         = Get-JsonRequiredValue $combat 'playerAttack' 'game.json combat'
+                defense        = Get-JsonRequiredValue $combat 'playerDefense' 'game.json combat'
+                move           = Get-JsonRequiredValue $combat 'playerMove' 'game.json combat'
+                bodyLength     = Get-JsonRequiredValue $combat 'bodyLength' 'game.json combat'
+                segmentHp      = Get-JsonRequiredValue $combat 'segmentHp' 'game.json combat'
+                startingWeapon = [string](Get-JsonRequiredValue $combat 'playerWeapon' 'game.json combat')
+            })
         }
+        'global' {
+            $combat = $script:Game.combat
+            $where = 'game.json combat'
+            return @([ordered]@{
+                id                = 'default'
+                enemyHp           = Get-JsonRequiredValue $combat 'enemyHp' $where
+                enemyAttack       = Get-JsonRequiredValue $combat 'enemyAttack' $where
+                enemyDefense      = Get-JsonRequiredValue $combat 'enemyDefense' $where
+                enemyMove         = Get-JsonRequiredValue $combat 'enemyMove' $where
+                enemyGold         = Get-JsonRequiredValue $combat 'enemyGold' $where
+                enemyChargeTurns  = Get-JsonRequiredValue $combat 'enemyChargeTurns' $where
+                bossHp            = Get-JsonRequiredValue $combat 'bossHp' $where
+                bossAttack        = Get-JsonRequiredValue $combat 'bossAttack' $where
+                regenPerTurn      = Get-JsonRequiredValue $combat 'regenPerTurn' $where
+            })
+        }
+        'units' {
+            $rows = New-Object System.Collections.ArrayList
+            foreach ($unit in @($script:UnitsRoot.units)) {
+                $id = [string]$unit.id
+                $where = "units.json/$id"
+                [void]$rows.Add([ordered]@{
+                    id        = $id
+                    nameKey   = [string](Get-JsonRequiredValue $unit 'nameKey' $where)
+                    descKey   = Get-JsonOptionalString $unit 'descKey'
+                    icon      = Get-JsonOptionalString $unit 'icon'
+                    hp        = Get-JsonOptionalValue $unit 'hp'
+                    attack    = Get-JsonOptionalValue $unit 'attack'
+                    weapon    = [string](Get-JsonRequiredValue $unit 'weapon' $where)
+                    size      = Get-JsonOptionalValue $unit 'size'
+                    moveSpeed = Get-JsonRequiredValue $unit 'moveSpeed' $where
+                    recovery  = Get-JsonRequiredValue $unit 'recovery' $where
+                    behavior  = [string](Get-JsonRequiredValue $unit 'behavior' $where)
+                })
+            }
+            return @($rows)
+        }
+        'weapons' {
+            $rows = New-Object System.Collections.ArrayList
+            foreach ($weapon in @($script:WeaponsRoot.weapons)) {
+                $id = [string]$weapon.id
+                $where = "weapons.json/$id"
+                [void]$rows.Add([ordered]@{
+                    id                 = $id
+                    nameKey            = [string](Get-JsonRequiredValue $weapon 'nameKey' $where)
+                    descKey            = Get-JsonOptionalString $weapon 'descKey'
+                    icon               = Get-JsonOptionalString $weapon 'icon'
+                    kind               = [string](Get-JsonRequiredValue $weapon 'kind' $where)
+                    damage             = Get-JsonRequiredValue $weapon 'damage' $where
+                    cooldown           = Get-JsonRequiredValue $weapon 'cooldown' $where
+                    range              = Get-JsonRequiredValue $weapon 'range' $where
+                    firePattern        = Get-JsonOptionalValue $weapon 'firePattern'
+                    bulletCount        = Get-JsonOptionalValue $weapon 'bulletCount'
+                    bulletType         = Get-JsonOptionalValue $weapon 'bulletType'
+                    pierce             = Get-JsonOptionalValue $weapon 'pierce'
+                    playerCellsPerTurn = Get-JsonOptionalValue $weapon 'playerCellsPerTurn'
+                })
+            }
+            return @($rows)
+        }
+        'items' {
+            $rows = New-Object System.Collections.ArrayList
+            foreach ($item in @($script:ItemsRoot.items)) {
+                $id = [string]$item.id
+                $where = "items.json/$id"
+                [void]$rows.Add([ordered]@{
+                    id            = $id
+                    nameKey       = [string](Get-JsonRequiredValue $item 'nameKey' $where)
+                    descKey       = Get-JsonOptionalString $item 'descKey'
+                    icon          = Get-JsonOptionalString $item 'icon'
+                    kind          = [string](Get-JsonRequiredValue $item 'kind' $where)
+                    amount        = Get-JsonOptionalValue $item 'amount'
+                    durationTurns = Get-JsonOptionalValue $item 'durationTurns'
+                })
+            }
+            return @($rows)
+        }
+        'equipment' {
+            $rows = New-Object System.Collections.ArrayList
+            foreach ($equipment in @($script:EquipmentRoot.equipment)) {
+                $id = [string]$equipment.id
+                $where = "equipment.json/$id"
+                [void]$rows.Add([ordered]@{
+                    id      = $id
+                    nameKey = [string](Get-JsonRequiredValue $equipment 'nameKey' $where)
+                    descKey = Get-JsonOptionalString $equipment 'descKey'
+                    icon    = Get-JsonOptionalString $equipment 'icon'
+                    attack  = Get-JsonRequiredValue $equipment 'attack' $where
+                    defense = Get-JsonRequiredValue $equipment 'defense' $where
+                })
+            }
+            return @($rows)
+        }
+        'progression' {
+            # 图鉴占位：一行一个解锁项，type/nameKey/descKey 从 unlockPrices 与 weapons.json 推导。
+            $rows = New-Object System.Collections.ArrayList
+            foreach ($property in @($script:ProgressionRoot.unlockPrices.PSObject.Properties)) {
+                $weaponId = [string]$property.Name
+                $weapon = Find-Entity $script:WeaponsRoot.weapons $weaponId
+                if ($null -eq $weapon) {
+                    Fail "progression.json 的 unlockPrices 引用了未知武器 '$weaponId'"
+                }
+                $descKey = Get-JsonOptionalString $weapon 'descKey'
+                if ([string]::IsNullOrWhiteSpace($descKey)) {
+                    # 图鉴还没有自己的描述时，先用弓的描述占位。
+                    $descKey = 'weapon.bow.desc'
+                }
+                if ($null -eq $property.Value) { Fail "progression.json 的 unlockPrices.$weaponId 没有价格" }
+                [void]$rows.Add([ordered]@{
+                    id      = $weaponId
+                    type    = 'weapon'
+                    nameKey = [string](Get-JsonRequiredValue $weapon 'nameKey' "weapons.json/$weaponId")
+                    descKey = $descKey
+                    icon    = Get-JsonOptionalString $weapon 'icon'
+                    cost    = $property.Value
+                    currency = 'metaGold'
+                })
+            }
+            return @($rows)
+        }
+        default { Fail "内部错误：未知表 $($Table.Name)" }
+    }
+}
+
+function Write-TuningTable($Table, $Rows) {
+    $lines = New-Object System.Collections.Generic.List[string]
+    $lines.Add((Get-TableHeader $Table))
+    foreach ($row in @($Rows)) {
+        $cells = foreach ($column in $Table.Columns) {
+            ConvertTo-CsvField (Get-CellText $row[$column.Name])
+        }
+        $lines.Add(($cells -join ','))
+    }
+    $text = ($lines -join "`r`n") + "`r`n"
+    $path = Join-Path $script:TuningDir $Table.File
+    [System.IO.File]::WriteAllText($path, $text, (New-Object System.Text.UTF8Encoding($true)))
+}
+
+function Read-TuningTable($Table) {
+    $path = Join-Path $script:TuningDir $Table.File
+    if (-not (Test-Path -LiteralPath $path)) {
+        Fail "找不到 Content\data\tuning\$($Table.File)；先运行 .\tools\tuning.ps1 -Export"
     }
 
-    foreach ($category in @('unit', 'weapon', 'item', 'equipment')) {
-        foreach ($entity in @(Get-Entities $category)) {
-            $id = [string]$entity.id
-            foreach ($field in $script:Fields[$category]) {
-                $property = $entity.PSObject.Properties[$field]
-                if ($property -and $null -ne $property.Value) {
-                    [void]$rows.Add((New-Row $category $id $field $property.Value))
+    $fileLines = [System.IO.File]::ReadAllLines($path, [System.Text.Encoding]::UTF8)
+    if ($fileLines.Count -eq 0) { Fail "$($Table.File) 是空文件" }
+    $headerLine = ([string]$fileLines[0]).TrimStart([char]0xFEFF).Trim()
+    $expectedHeader = Get-TableHeader $Table
+    if ($headerLine -ne $expectedHeader) {
+        Fail "$($Table.File) 表头必须是 $expectedHeader（实际 '$headerLine'）"
+    }
+
+    $rawRows = @(Import-Csv -LiteralPath $path -Encoding UTF8)
+    $rows = New-Object System.Collections.ArrayList
+    $seen = @{}
+
+    foreach ($raw in $rawRows) {
+        $blank = $true
+        foreach ($column in $Table.Columns) {
+            if (([string]$raw.($column.Name)).Trim() -ne '') { $blank = $false; break }
+        }
+        if ($blank) { continue }
+
+        $rawId = ([string]$raw.id).Trim()
+        $idLabel = if ($rawId -eq '') { '<空 id>' } else { $rawId }
+        $cells = [ordered]@{}
+        foreach ($column in $Table.Columns) {
+            $where = "$($Table.File)/$idLabel/$($column.Name)"
+            $cells[$column.Name] = Convert-TuningCell $column ([string]$raw.($column.Name)) $where
+        }
+
+        $id = [string]$cells['id']
+        if ($seen.ContainsKey($id)) { Fail "重复 id $($Table.File)/$id" }
+        $seen[$id] = $true
+
+        Assert-UiKey $cells['nameKey'] "$($Table.File)/$id"
+        if ($Table.Columns | Where-Object { $_.Name -eq 'descKey' }) {
+            Assert-UiKey $cells['descKey'] "$($Table.File)/$id"
+        }
+
+        # 实体表必须逐行对上 JSON 里已有的 id；progression 是图鉴占位，只校验格式。
+        if ($Table.Name -ne 'progression') {
+            $known = @(Get-KnownIds $Table.Name)
+            if ($known -notcontains $id) {
+                Fail "未知 id $($Table.Name)/$id（JSON 里没有这个 id）"
+            }
+        }
+
+        switch ($Table.Name) {
+            'characters' {
+                $weapons = @(Get-WeaponIds)
+                if ($weapons -notcontains $cells['startingWeapon']) {
+                    Fail "$($Table.File)/$id/startingWeapon 引用了未知武器 '$($cells['startingWeapon'])'"
+                }
+            }
+            'units' {
+                $weapons = @(Get-WeaponIds)
+                if ($weapons -notcontains $cells['weapon']) {
+                    Fail "$($Table.File)/$id/weapon 引用了未知武器 '$($cells['weapon'])'"
+                }
+                $behaviors = @(Get-BehaviorIds)
+                if ($behaviors -notcontains $cells['behavior']) {
+                    Fail "$($Table.File)/$id/behavior 引用了未知行为树 '$($cells['behavior'])'"
+                }
+            }
+            'progression' {
+                if ([int]$cells['cost'] -lt 1) {
+                    Fail "$($Table.File)/$id/cost 必须 >= 1（实际 $($cells['cost'])）"
                 }
             }
         }
+
+        [void]$rows.Add([pscustomobject]$cells)
     }
 
-    foreach ($upgrade in @(Get-Entities 'progression')) {
-        $id = [string]$upgrade.id
-        foreach ($field in $script:ProgressionFields) {
-            $property = $upgrade.PSObject.Properties[$field]
-            if ($property -and $null -ne $property.Value) {
-                [void]$rows.Add((New-Row 'progression' $id $field $property.Value))
-            }
-        }
-        $priceProperty = $upgrade.PSObject.Properties['prices']
-        if ($priceProperty) {
-            $prices = @($priceProperty.Value)
-            for ($i = 0; $i -lt $prices.Count; $i++) {
-                [void]$rows.Add((New-Row 'progression' $id ("price" + ($i + 1)) $prices[$i]))
+    if ($rows.Count -eq 0) { Fail "$($Table.File) 没有数据行" }
+
+    if ($Table.Name -ne 'progression') {
+        foreach ($knownId in @(Get-KnownIds $Table.Name)) {
+            if (-not $seen.ContainsKey($knownId)) {
+                Fail "$($Table.File) 缺少 id '$knownId' 的行"
             }
         }
     }
-
-    foreach ($property in @($script:ProgressionRoot.unlockPrices.PSObject.Properties)) {
-        [void]$rows.Add((New-Row 'unlock' ([string]$property.Name) 'price' $property.Value))
+    if (($Table.Name -eq 'characters' -or $Table.Name -eq 'global') -and $rows.Count -ne 1) {
+        Fail "$($Table.File) 必须只有一行（实际 $($rows.Count) 行）"
     }
 
     return @($rows)
 }
 
-function Get-ExistingNotes {
-    $notes = @{}
-    if (-not (Test-Path -LiteralPath $script:CsvPath)) { return $notes }
-    try {
-        $rawRows = @(Import-Csv -LiteralPath $script:CsvPath -Encoding UTF8)
-        foreach ($row in $rawRows) {
-            $key = Get-RowKey ([string]$row.category).Trim() ([string]$row.id).Trim() ([string]$row.field).Trim()
-            $note = [string]$row.note
-            if (-not [string]::IsNullOrWhiteSpace($note)) { $notes[$key] = $note }
-        }
-    } catch {
-        # 旧 CSV 坏了不该阻止重新导出；note 只是便利信息，丢了会回落到默认中文说明。
-        return @{}
+function Read-AllTables {
+    $result = @{}
+    foreach ($table in $script:Tables) {
+        $result[$table.Name] = @(Read-TuningTable $table)
     }
-    return $notes
+    return $result
 }
-
-function Convert-TuningValue([string]$Category, [string]$Id, [string]$Field, [string]$Raw) {
-    $key = "$Category/$Field"
-    if ($script:StringFields -contains $key) {
-        if ([string]::IsNullOrWhiteSpace($Raw)) {
-            Fail "字段 $Category/$Id/$Field 不能为空"
-        }
-        return $Raw
-    }
-
-    $number = [decimal]0
-    if (-not [decimal]::TryParse($Raw, [System.Globalization.NumberStyles]::Float, $script:Invariant, [ref]$number)) {
-        Fail "字段 $Category/$Id/$Field 需要数字，CSV 里是 '$Raw'"
-    }
-    if ($script:FractionalFields -notcontains $key -and $number -ne [decimal]::Truncate($number)) {
-        Fail "字段 $Category/$Id/$Field 必须是整数，CSV 里是 '$Raw'"
-    }
-    if ($script:FractionalFields -contains $key) { return $number }
-    if ($number -lt [int]::MinValue -or $number -gt [int]::MaxValue) {
-        Fail "字段 $Category/$Id/$Field 超出整数范围：'$Raw'"
-    }
-    return [int]$number
-}
-
-function Read-TuningCsv {
-    if (-not (Test-Path -LiteralPath $script:CsvPath)) {
-        Fail "找不到 $($script:CsvPath)；先运行 .\tools\tuning.ps1 -Export"
-    }
-
-    $headerLine = Get-Content -LiteralPath $script:CsvPath -TotalCount 1 -Encoding UTF8
-    if ($null -eq $headerLine) { Fail 'tuning.csv 是空文件' }
-    $headerLine = ([string]$headerLine).TrimStart([char]0xFEFF).Trim()
-    if ($headerLine -ne 'category,id,field,value,note') {
-        Fail "tuning.csv 表头必须是 category,id,field,value,note（实际 '$headerLine'）"
-    }
-
-    $rawRows = @(Import-Csv -LiteralPath $script:CsvPath -Encoding UTF8)
-    if ($rawRows.Count -eq 0) { Fail 'tuning.csv 没有数据行' }
-
-    $rows = New-Object System.Collections.ArrayList
-    $seen = @{}
-    $priceRowsById = @{}
-    $maxLevelById = @{}
-
-    foreach ($raw in $rawRows) {
-        $category = ([string]$raw.category).Trim()
-        $id = ([string]$raw.id).Trim()
-        $field = ([string]$raw.field).Trim()
-        $rawValue = ([string]$raw.value).Trim()
-
-        if (-not $script:Fields.ContainsKey($category)) {
-            Fail "未知 category '$category'（合法值：$($script:CategoryOrder -join ', ')）"
-        }
-        if ($category -eq 'combat') {
-            if ($id -ne '') { Fail "combat 的 id 必须留空（实际 '$id'）" }
-        } elseif ($id -eq '') {
-            Fail "$category 的行必须填写 id"
-        }
-
-        $isPrice = ($category -eq 'progression' -and $field -match '^price([1-9]\d*)$')
-        if (-not $isPrice -and ($script:Fields[$category] -notcontains $field)) {
-            Fail "未知字段 $category/$id/$field"
-        }
-        if ($id -ne '' -and @(Get-KnownIds $category) -notcontains $id) {
-            Fail "未知 id $category/$id"
-        }
-        if ($rawValue -eq '') { Fail "字段 $category/$id/$field 的 value 为空" }
-
-        $value = Convert-TuningValue $category $id $field $rawValue
-        $key = Get-RowKey $category $id $field
-        if ($seen.ContainsKey($key)) { Fail "重复行 $category/$id/$field" }
-        $seen[$key] = $true
-
-        $row = New-Row $category $id $field $value
-        $row.RawValue = $rawValue
-        [void]$rows.Add($row)
-
-        if ($isPrice) {
-            if (-not $priceRowsById.ContainsKey($id)) {
-                $priceRowsById[$id] = New-Object System.Collections.ArrayList
-            }
-            [void]$priceRowsById[$id].Add($row)
-        }
-        if ($category -eq 'progression' -and $field -eq 'maxLevel') {
-            $maxLevelById[$id] = [int]$value
-        }
-    }
-
-    # 价格数组必须从 price1 开始、连续、条数与 maxLevel 相同，否则写回的 JSON 过不了模型校验。
-    $progressIds = @($rows | Where-Object { $_.Category -eq 'progression' } | ForEach-Object { $_.Id } | Select-Object -Unique)
-    foreach ($upgradeId in $progressIds) {
-        $upgrade = @(Get-Entities 'progression') | Where-Object { [string]$_.id -eq $upgradeId } | Select-Object -First 1
-        if (-not $upgrade) { Fail "未知 id progression/$upgradeId" }
-
-        if ($maxLevelById.ContainsKey($upgradeId)) {
-            $maxLevel = [int]$maxLevelById[$upgradeId]
-        } elseif ($upgrade.PSObject.Properties['maxLevel']) {
-            $maxLevel = [int]$upgrade.maxLevel
-        } else {
-            Fail "progression/$upgradeId 缺少 maxLevel"
-        }
-        if ($maxLevel -lt 1) { Fail "progression/${upgradeId}: maxLevel 必须 >= 1" }
-
-        if (-not $priceRowsById.ContainsKey($upgradeId)) {
-            Fail "progression/${upgradeId}: 缺少价格行 price1..price$maxLevel"
-        }
-        $priceRows = @($priceRowsById[$upgradeId])
-        $indices = @($priceRows | ForEach-Object { [int]($_.Field -replace '^price', '') } | Sort-Object)
-        if ($indices.Count -ne $maxLevel) {
-            Fail "progression/${upgradeId}: 价格行数 $($indices.Count) 与 maxLevel $maxLevel 不一致（price1..price$maxLevel 必须连续且齐全）"
-        }
-        for ($i = 1; $i -le $maxLevel; $i++) {
-            if ($indices[$i - 1] -ne $i) {
-                Fail "progression/${upgradeId}: 价格编号不连续（第 $i 个是 price$($indices[$i - 1])）"
-            }
-        }
-        foreach ($priceRow in $priceRows) {
-            if ([int]$priceRow.Value -lt 1) {
-                Fail "progression/${upgradeId}/$($priceRow.Field): 价格必须 >= 1"
-            }
-        }
-    }
-
-    return @($rows)
-}
-

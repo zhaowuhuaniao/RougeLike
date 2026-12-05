@@ -12,7 +12,7 @@
 | `Assets/Scenes/` | 场景资源（`Game.unity` 为主场景，`SampleScene.unity` 为模板残留）。 |
 | `Assets/Settings/` | URP、Input System 等工程级资源。 |
 | `Packages/com.rougelike.core/` | 自研共享层（UPM 本地包）：存档、多语言、音频、对话、成就/云存档、调试接口、平台接口。游戏代码只调用它，不在游戏里复制一份。 |
-| `Content/data/` | 所有数值 JSON 与统一数值表 `tuning.csv`。改数值只改这里（见「数值总表」）。 |
+| `Content/data/` | 所有数值 JSON 与 `Content/data/tuning/` 下的 7 张数值 CSV。改数值只改这里（见「数值总表」）。 |
 | `Content/i18n/ui.csv` | 所有界面文案，中英两列；代码里不写死文案。 |
 | `Content/keys.json` | 音效/特效/贴图等资源 key 的集中登记。 |
 | `Documents/gdd/` | 设计真相与专题文档（GDD）；`concept.md` 是设计真相，说明书只放链接。 |
@@ -38,28 +38,38 @@
 
 ## 数值总表
 
-`Content/data/tuning.csv` 是可调数值的唯一编辑入口，JSON 仍是运行时数据。CSV 为 UTF-8 带 BOM、Excel 可直接打开的长表，表头固定：
+`Content/data/tuning/` 下的 7 张 CSV 是可调数值的唯一编辑入口，JSON 仍是运行时数据。每张表都是 UTF-8 带 BOM、Excel 可直接打开的宽表，首列 `id`，一行一个数据项：
 
-```csv
-category,id,field,value,note
-```
+| 文件 | 列 |
+|---|---|
+| `characters.csv` | `id,nameKey,descKey,icon,hp,attack,defense,move,bodyLength,segmentHp,startingWeapon` |
+| `units.csv` | `id,nameKey,descKey,icon,hp,attack,weapon,size,moveSpeed,recovery,behavior` |
+| `weapons.csv` | `id,nameKey,descKey,icon,kind,damage,cooldown,range,firePattern,bulletCount,bulletType,pierce,playerCellsPerTurn` |
+| `items.csv` | `id,nameKey,descKey,icon,kind,amount,durationTurns` |
+| `equipment.csv` | `id,nameKey,descKey,icon,attack,defense` |
+| `global.csv` | `id,enemyHp,enemyAttack,enemyDefense,enemyMove,enemyGold,enemyChargeTurns,bossHp,bossAttack,regenPerTurn`（单行 `default`） |
+| `progression.csv` | `id,type,nameKey,descKey,icon,cost,currency`（图鉴占位） |
 
-- `category`：`combat` / `unit` / `weapon` / `item` / `equipment` / `progression` / `unlock`。
-- `id`：`combat` 留空；其余填对应 JSON 里的 id；`progression` 填升级 id；`unlock` 填 `unlockPrices` 里的武器 id。
-- `field`：JSON 字段名；`progression` 的价格写成 `price1`、`price2`……，必须从 1 开始连续，条数等于 `maxLevel`。
-- `value`：数字或字符串（如 `wp_sword`）；字符串字段只有 `combat.playerWeapon` 与 `unit.weapon`。
-- `note`：中文说明，可空；`-Export` 会保留已存在的 note。
+`characters.csv` 当前只有一行 `default`，写 `game.json` 的 `combat.player*` / `bodyLength` / `segmentHp` 与 `character` 元数据；`global.csv` 写 `combat` 的 `enemy*` / `boss*` / `regenPerTurn`。`progression.csv` 由 `progression.json` 的 `unlockPrices` + `weapons.json` 推导，**暂不写回运行时**：`-Apply` 明确跳过，`progression.json` 保持原样。
+
+### 空值语义
+
+- `nameKey` 必须有值；`descKey` 可为空。
+- `icon` / `descKey` 为空：保持 JSON 原值，`-Verify` 不比较；`icon` 有值时必须是相对仓库根的图片路径（如 `Content/art/apple.png`），文件不存在直接退出 1。
+- `units.csv` 的 `hp` / `attack` 为空：不写覆盖字段，继承 `global.csv` 的小怪数值。
+- 其余数值字段为空：视为“不修改”，不会写 0。
 
 ### 用法
 
 ```powershell
-# 从当前 JSON 生成/覆盖 CSV（已有 note 尽量保留）
+# 从 6 个运行时 JSON + progression 现有数据生成/覆盖 7 张 CSV
 .\tools\tuning.ps1 -Export
 
 # 改完 CSV 后写回 JSON，并自动跑 .\tools\run-game.ps1 --check
 .\tools\tuning.ps1 -Apply
 
-# 只比较 CSV 与 JSON；不一致时逐行打印 MISMATCH 并退出 1
+# 逐表逐行比较 CSV 与 JSON；不一致时打印
+# MISMATCH 文件名/id/列: csv=... json=... 并退出 1
 .\tools\tuning.ps1 -Verify
 ```
 
@@ -67,20 +77,20 @@ category,id,field,value,note
 
 ### 编辑流程
 
-1. 改 `Content/data/tuning.csv`（Excel 或文本编辑器均可）。
-2. `.\tools\tuning.ps1 -Apply`，它会写回 `game.json / units.json / weapons.json / items.json / equipment.json / progression.json` 并跑 `--check`。
+1. 改 `Content/data/tuning/*.csv`（Excel 或文本编辑器均可）。
+2. `.\tools\tuning.ps1 -Apply`，它会写回 `game.json / units.json / weapons.json / items.json / equipment.json` 并跑 `--check`；`progression.csv` 跳过。
 3. 数值跑 `.\tools\run-game.ps1 --check`；看行为跑 `--simulate`（或 `--play`）。
 
-**禁止直接手改 JSON 表内数值字段**：只改 CSV，再 `-Apply`。新增/删除实体，或改 `nameKey / behavior / kind / firePattern / bulletType / stat` 等非数值结构字段时，仍直接改 JSON，然后运行 `-Export` 把新行补进 CSV。
+**禁止直接手改 JSON 表内数值字段**：只改 CSV，再 `-Apply`。新增/删除实体，或改 `nameKey / descKey / icon / behavior / kind / firePattern / bulletType / stat` 等非数值结构字段时，仍直接改 JSON，然后运行 `-Export` 把新行补进 CSV。
 
 ### 不在表里的字段
 
 - `game.json`：`locale`、`board.*`（棋盘与生成参数）。
-- `units.json`：`nameKey`、`behavior`。
-- `weapons.json`：`nameKey`、`kind`、`firePattern`、`bulletType`、`speed`（子弹表现速度）。
-- `items.json`：`nameKey`、`kind`。
-- `equipment.json`：`nameKey`。
-- `progression.json`：`stat`。
+- `units.json`：无（`weapon`、`behavior`、`nameKey` 等都已进表）。
+- `weapons.json`：`speed`（子弹表现速度）、`spreadAngle`、`radialStartAngle`、`radialArc`、`chainCount`、`chainRadius`。
+- `items.json`：无（`kind` 已进表）。
+- `equipment.json`：无。
+- `progression.json`：`upgrades`（局外升级）与 `stat`；图鉴迁移前由 `progression.csv` 占位，不参与读写。
 - `levels.json`、`chapters.json`、`behaviors.json`、`palette.json` 整份都不是数值总表，保持原样。
 
 ## 回合五阶段（2026-12-05 统一）
@@ -230,4 +240,6 @@ category,id,field,value,note
 | 40 | 文档统一：回合五阶段口径（concept / combat-bullets / requirements-summary / AGENTS / verification） | 完成 |
 | 41 | 代码按五阶段拆分：RunStart/Player/Monster/Environment/Settlement（行为与模拟结果不变） | 完成 |
 | 42 | 玩家初始武器改为近战 wp_sword（game.json 一行数据） | 完成 |
-| 43 | 统一数值表 `tuning.csv` + `tuning.ps1` 双向同步/漂移检查（90 行；`--check` 先验表） | 完成 |
+| 43 | 统一数值表 `tuning.csv` + `tuning.ps1` 双向同步/漂移检查（90 行；`--check` 先验表，已被 45 取代） | 完成 |
+| 44 | 角色基础属性 + 优先级 `StatModifier` 管线（MetaBoosts 走最高优先级，自检 114 条） | 完成 |
+| 45 | 七张宽表 `Content/data/tuning/*.csv`（角色/单位/武器/道具/装备/全局/图鉴）+ 双向同步 | 完成 |

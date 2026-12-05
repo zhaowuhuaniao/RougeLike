@@ -1,0 +1,3 @@
+﻿id,nameKey,descKey,icon,attack,defense
+eq_spikes,equip.spikes,equip.spikes.desc,,1,0
+eq_plate,equip.plate,equip.plate.desc,,0,2

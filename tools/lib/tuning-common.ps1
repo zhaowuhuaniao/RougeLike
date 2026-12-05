@@ -1,84 +1,146 @@
 ﻿<#
-  tuning-common.ps1 — 数值总表的 schema、默认中文 note 与通用小工具。
+  tuning-common.ps1 — 七张数值宽表的 schema、列类型与通用小工具。
   由 tools/tuning.ps1 点源加载，不单独执行。
+
+  列顺序与列类型只在这里定义一次，Export / Apply / Verify 共用同一份定义；
+  改表结构时只改这里，避免三处各写一份列名。
 #>
 
-# 表的固定顺序：导出按这个顺序写，Verify 也按这个顺序报告。
-$script:CategoryOrder = @('combat', 'unit', 'weapon', 'item', 'equipment', 'progression', 'unlock')
-$script:CombatFields = @(
-    'playerHp', 'playerAttack', 'playerDefense', 'playerMove', 'playerWeapon',
-    'enemyHp', 'enemyAttack', 'enemyDefense', 'enemyMove', 'enemyGold', 'enemyChargeTurns',
-    'bossHp', 'bossAttack', 'bodyLength', 'segmentHp', 'regenPerTurn'
+$script:Invariant = [System.Globalization.CultureInfo]::InvariantCulture
+$script:TuningDir = Join-Path $script:DataDir 'tuning'
+
+function New-TuningColumn([string]$Name, [string]$Type, [bool]$Required, [string[]]$Allowed = @()) {
+    return [pscustomobject]@{
+        Name     = $Name
+        Type     = $Type
+        Required = $Required
+        Allowed  = $Allowed
+    }
+}
+
+function New-TuningTable([string]$Name, $Columns) {
+    return [pscustomobject]@{
+        Name    = $Name
+        File    = "$Name.csv"
+        Columns = @($Columns)
+    }
+}
+
+# 表顺序就是导出、校验与报告的顺序。
+$script:Tables = @(
+    (New-TuningTable 'characters' @(
+        (New-TuningColumn 'id' 'string' $true),
+        (New-TuningColumn 'nameKey' 'string' $true),
+        (New-TuningColumn 'descKey' 'string' $false),
+        (New-TuningColumn 'icon' 'path' $false),
+        (New-TuningColumn 'hp' 'int' $false),
+        (New-TuningColumn 'attack' 'int' $false),
+        (New-TuningColumn 'defense' 'int' $false),
+        (New-TuningColumn 'move' 'int' $false),
+        (New-TuningColumn 'bodyLength' 'int' $false),
+        (New-TuningColumn 'segmentHp' 'int' $false),
+        (New-TuningColumn 'startingWeapon' 'string' $true)
+    )),
+    (New-TuningTable 'units' @(
+        (New-TuningColumn 'id' 'string' $true),
+        (New-TuningColumn 'nameKey' 'string' $true),
+        (New-TuningColumn 'descKey' 'string' $false),
+        (New-TuningColumn 'icon' 'path' $false),
+        (New-TuningColumn 'hp' 'int' $false),
+        (New-TuningColumn 'attack' 'int' $false),
+        (New-TuningColumn 'weapon' 'string' $true),
+        (New-TuningColumn 'size' 'int' $false),
+        (New-TuningColumn 'moveSpeed' 'number' $false),
+        (New-TuningColumn 'recovery' 'int' $false),
+        (New-TuningColumn 'behavior' 'string' $true)
+    )),
+    (New-TuningTable 'weapons' @(
+        (New-TuningColumn 'id' 'string' $true),
+        (New-TuningColumn 'nameKey' 'string' $true),
+        (New-TuningColumn 'descKey' 'string' $false),
+        (New-TuningColumn 'icon' 'path' $false),
+        (New-TuningColumn 'kind' 'enum' $true @('melee', 'ranged')),
+        (New-TuningColumn 'damage' 'int' $false),
+        (New-TuningColumn 'cooldown' 'int' $false),
+        (New-TuningColumn 'range' 'int' $false),
+        (New-TuningColumn 'firePattern' 'enum' $false @('burst', 'spread', 'radial')),
+        (New-TuningColumn 'bulletCount' 'int' $false),
+        (New-TuningColumn 'bulletType' 'enum' $false @('projectile', 'laser', 'chain')),
+        (New-TuningColumn 'pierce' 'int' $false),
+        (New-TuningColumn 'playerCellsPerTurn' 'int' $false)
+    )),
+    (New-TuningTable 'items' @(
+        (New-TuningColumn 'id' 'string' $true),
+        (New-TuningColumn 'nameKey' 'string' $true),
+        (New-TuningColumn 'descKey' 'string' $false),
+        (New-TuningColumn 'icon' 'path' $false),
+        (New-TuningColumn 'kind' 'enum' $true @('heal', 'extraAction', 'grow')),
+        (New-TuningColumn 'amount' 'int' $false),
+        (New-TuningColumn 'durationTurns' 'int' $false)
+    )),
+    (New-TuningTable 'equipment' @(
+        (New-TuningColumn 'id' 'string' $true),
+        (New-TuningColumn 'nameKey' 'string' $true),
+        (New-TuningColumn 'descKey' 'string' $false),
+        (New-TuningColumn 'icon' 'path' $false),
+        (New-TuningColumn 'attack' 'int' $false),
+        (New-TuningColumn 'defense' 'int' $false)
+    )),
+    (New-TuningTable 'global' @(
+        (New-TuningColumn 'id' 'string' $true),
+        (New-TuningColumn 'enemyHp' 'int' $false),
+        (New-TuningColumn 'enemyAttack' 'int' $false),
+        (New-TuningColumn 'enemyDefense' 'int' $false),
+        (New-TuningColumn 'enemyMove' 'int' $false),
+        (New-TuningColumn 'enemyGold' 'int' $false),
+        (New-TuningColumn 'enemyChargeTurns' 'int' $false),
+        (New-TuningColumn 'bossHp' 'int' $false),
+        (New-TuningColumn 'bossAttack' 'int' $false),
+        (New-TuningColumn 'regenPerTurn' 'number' $false)
+    )),
+    (New-TuningTable 'progression' @(
+        (New-TuningColumn 'id' 'string' $true),
+        (New-TuningColumn 'type' 'string' $true),
+        (New-TuningColumn 'nameKey' 'string' $true),
+        (New-TuningColumn 'descKey' 'string' $false),
+        (New-TuningColumn 'icon' 'path' $false),
+        (New-TuningColumn 'cost' 'int' $true),
+        (New-TuningColumn 'currency' 'string' $true)
+    ))
 )
-$script:UnitFields = @('hp', 'attack', 'weapon', 'size', 'moveSpeed', 'recovery')
-$script:WeaponFields = @('damage', 'cooldown', 'range', 'bulletCount', 'pierce', 'playerCellsPerTurn')
-$script:ItemFields = @('amount', 'durationTurns')
-$script:EquipmentFields = @('attack', 'defense')
-$script:ProgressionFields = @('perLevel', 'levelsPerStep', 'maxLevel')
-$script:Fields = @{
-    combat      = $script:CombatFields
-    unit        = $script:UnitFields
-    weapon      = $script:WeaponFields
-    item        = $script:ItemFields
-    equipment   = $script:EquipmentFields
-    progression = $script:ProgressionFields
-    unlock      = @('price')
-}
 
-# 字符串字段；其余可调字段一律按数字校验。
-$script:StringFields = @('combat/playerWeapon', 'unit/weapon')
-# 允许小数的字段；其余数字字段必须是整数，避免被模型里的 int 静默截断。
-$script:FractionalFields = @('combat/regenPerTurn', 'unit/moveSpeed')
+$script:TableByName = @{}
+foreach ($table in $script:Tables) { $script:TableByName[$table.Name] = $table }
 
-$script:DefaultNotes = @{
-    'combat/playerHp'          = '玩家初始生命'
-    'combat/playerAttack'      = '玩家基础攻击'
-    'combat/playerDefense'     = '玩家基础防御'
-    'combat/playerMove'        = '玩家每回合行动点（每点走一格）'
-    'combat/playerWeapon'      = '玩家初始武器 id'
-    'combat/enemyHp'           = '小怪生命'
-    'combat/enemyAttack'       = '小怪攻击'
-    'combat/enemyDefense'      = '小怪防御'
-    'combat/enemyMove'         = '小怪移速（格/回合）'
-    'combat/enemyGold'         = '小怪掉落金币'
-    'combat/enemyChargeTurns'  = '敌人蓄力经过的环境阶段数'
-    'combat/bossHp'            = 'Boss 生命（单位未覆写时使用）'
-    'combat/bossAttack'        = 'Boss 攻击（单位未覆写时使用）'
-    'combat/bodyLength'        = '初始蛇身长度（含蛇头）'
-    'combat/segmentHp'         = '每节身体的独立生命'
-    'combat/regenPerTurn'      = '每回合身体回血量'
-    'unit/hp'                  = '生命覆写值（仅特殊单位）'
-    'unit/attack'              = '攻击覆写值（仅特殊单位）'
-    'unit/weapon'              = '使用的武器 id'
-    'unit/size'                = '占格尺寸（2 表示 2x2）'
-    'unit/moveSpeed'           = '移速（格/回合）'
-    'unit/recovery'            = '出手后后摇的环境阶段数'
-    'weapon/damage'            = '单次伤害'
-    'weapon/cooldown'          = '冷却回合数'
-    'weapon/range'             = '射程（格）'
-    'weapon/bulletCount'       = '每次发射的子弹数'
-    'weapon/pierce'            = '穿透次数'
-    'weapon/playerCellsPerTurn'= '玩家子弹每回合推进格数'
-    'item/amount'              = '数值（治疗量或增长节数）'
-    'item/durationTurns'       = '持续回合数'
-    'equipment/attack'         = '攻击加成'
-    'equipment/defense'        = '防御加成'
-    'progression/perLevel'     = '每级提升量'
-    'progression/levelsPerStep'= '每多少级算一步'
-    'progression/maxLevel'     = '最高等级'
-    'unlock/price'             = '解锁价格（金币）'
-}
 function Fail([string]$Message) {
     Write-Host "ERROR: $Message" -ForegroundColor Red
     exit 1
 }
 
-function Show-Key($Row) {
-    return "$($Row.Category)/$($Row.Id)/$($Row.Field)"
+
+function Get-TableHeader($Table) {
+    return (($Table.Columns | ForEach-Object { $_.Name }) -join ',')
 }
 
-function Get-RowKey([string]$Category, [string]$Id, [string]$Field) {
-    return "$Category|$Id|$Field"
+function Get-CharacterBlock {
+    if (-not $script:Game.PSObject.Properties['character']) {
+        Fail 'game.json 缺少 character 块（id / nameKey / descKey）'
+    }
+    $character = $script:Game.character
+    if ([string]::IsNullOrWhiteSpace([string]$character.id)) { Fail 'game.json character.id 不能为空' }
+    return $character
+}
+
+function Get-KnownIds([string]$TableName) {
+    switch ($TableName) {
+        'characters' { return @([string]((Get-CharacterBlock).id)) }
+        'units' { return @($script:UnitsRoot.units | ForEach-Object { [string]$_.id }) }
+        'weapons' { return @($script:WeaponsRoot.weapons | ForEach-Object { [string]$_.id }) }
+        'items' { return @($script:ItemsRoot.items | ForEach-Object { [string]$_.id }) }
+        'equipment' { return @($script:EquipmentRoot.equipment | ForEach-Object { [string]$_.id }) }
+        'global' { return @('default') }
+        default { return @() }
+    }
 }
 
 function Test-IsNumber($Value) {
@@ -114,26 +176,81 @@ function Test-SameValue($Left, $Right) {
     return ([double]$Left -eq [double]$Right)
 }
 
-function Test-IsScalar($Value) {
-    return ($null -eq $Value -or $Value -is [string] -or $Value -is [bool] -or (Test-IsNumber $Value))
-}
-
-function Get-DefaultNote([string]$Category, [string]$Field) {
-    $key = "$Category/$Field"
-    if ($script:DefaultNotes.ContainsKey($key)) { return $script:DefaultNotes[$key] }
-    if ($Category -eq 'progression' -and $Field -match '^price([1-9]\d*)$') {
-        return "第 $($Matches[1]) 级价格（金币）"
+# icon 必须写成相对仓库根的路径（例如 Content/art/apple.png），且文件真实存在；
+# 相对路径的基准是仓库根，不是当前工作目录。
+function Assert-IconExists([string]$Icon, [string]$Where) {
+    if ([string]::IsNullOrWhiteSpace($Icon)) { return }
+    if ([System.IO.Path]::IsPathRooted($Icon)) {
+        Fail "$Where 的 icon 必须是相对仓库根的路径（实际 '$Icon'）"
     }
-    return ''
-}
-
-function New-Row([string]$Category, [string]$Id, [string]$Field, $Value) {
-    return [pscustomobject]@{
-        Category = $Category
-        Id       = $Id
-        Field    = $Field
-        Value    = $Value
-        RawValue = $null
+    $rootFull = [System.IO.Path]::GetFullPath($script:Root).TrimEnd([char]'\') + '\'
+    $full = [System.IO.Path]::GetFullPath((Join-Path $script:Root $Icon))
+    if (-not $full.StartsWith($rootFull, [System.StringComparison]::OrdinalIgnoreCase)) {
+        Fail "$Where 的 icon 跑出了仓库根：'$Icon'"
+    }
+    if (-not (Test-Path -LiteralPath $full -PathType Leaf)) {
+        Fail "$Where 的 icon 路径不存在：'$Icon'（相对仓库根）"
     }
 }
 
+# 空单元格返回 $null（表示“不修改/不比较”）；必填列的空单元格在这里就报错。
+function Convert-TuningCell($Column, [string]$Raw, [string]$Where) {
+    $text = ([string]$Raw).Trim()
+    if ($text -eq '') {
+        if ($Column.Required) { Fail "$Where 不能为空" }
+        return $null
+    }
+    switch ($Column.Type) {
+        'string' { return $text }
+        'path' {
+            Assert-IconExists $text $Where
+            return $text
+        }
+        'int' {
+            $value = 0
+            if (-not [int]::TryParse($text, [System.Globalization.NumberStyles]::Integer, $script:Invariant, [ref]$value)) {
+                Fail "$Where 需要整数，CSV 里是 '$text'"
+            }
+            return $value
+        }
+        'number' {
+            $value = [decimal]0
+            if (-not [decimal]::TryParse($text, [System.Globalization.NumberStyles]::Float, $script:Invariant, [ref]$value)) {
+                Fail "$Where 需要数字，CSV 里是 '$text'"
+            }
+            return $value
+        }
+        'enum' {
+            if ($Column.Allowed -notcontains $text) {
+                Fail "$Where 只能是 $($Column.Allowed -join ' / ')，CSV 里是 '$text'"
+            }
+            return $text
+        }
+        default { Fail "内部错误：未知列类型 $($Column.Type)" }
+    }
+}
+
+function Get-UiTranslations {
+    $path = Join-Path $script:Root 'Content\i18n\ui.csv'
+    if (-not (Test-Path -LiteralPath $path)) { Fail "缺少 $path" }
+    $map = @{}
+    foreach ($row in @(Import-Csv -LiteralPath $path -Encoding UTF8)) {
+        $key = ([string]$row.key).Trim()
+        if ($key -eq '') { continue }
+        $map[$key] = $row
+    }
+    return $map
+}
+
+function Assert-UiKey([string]$Key, [string]$Where) {
+    if ([string]::IsNullOrWhiteSpace($Key)) { return }
+    if (-not $script:UiTranslations.ContainsKey($Key)) {
+        Fail "$Where 引用的文案 key '$Key' 不在 Content\i18n\ui.csv"
+    }
+    $row = $script:UiTranslations[$Key]
+    foreach ($language in @('zh', 'en')) {
+        if ([string]::IsNullOrWhiteSpace([string]$row.$language)) {
+            Fail "Content\i18n\ui.csv 的 '$Key' 缺少 '$language' 文案"
+        }
+    }
+}

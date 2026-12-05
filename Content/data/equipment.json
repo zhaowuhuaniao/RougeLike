@@ -3,12 +3,14 @@
     {
       "id": "eq_spikes",
       "nameKey": "equip.spikes",
+      "descKey": "equip.spikes.desc",
       "attack": 1,
       "defense": 0
     },
     {
       "id": "eq_plate",
       "nameKey": "equip.plate",
+      "descKey": "equip.plate.desc",
       "attack": 0,
       "defense": 2
     }
