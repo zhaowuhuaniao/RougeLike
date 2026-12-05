@@ -942,3 +942,33 @@ turn=8 head=2,4 hp=25 ... telegraph=left                   ← 下个环境阶�
 - `out/telegraph-four.png`：四个敌人分别按 Right / Left / Down / Up 蓄力，chevron 的视觉重心都贴在各自头顶中心；白色填充 + 背景色描边在粉色地板与白色网格线上仍清晰可辨。
 
 注：`Documents/gdd/concept.md`、`combat-bullets.md`、`requirements-summary.md` 里仍写着「两回合预警（E0/E1/E2）」的旧设计；本次按任务要求改为「一个环境阶段预警」，GDD 需要设计侧同步更新，本次未改设计文档。
+
+## 41. 跨关携带规则下沉到 Model（RunCarry）+ 源码改写用例（2026-12-05）
+
+跨关携带的规则（带哪些字段、如何归一化、冲突怎么处理）从 `Game/CombatSession` 下沉到纯 Model，测试侧不再需要编译任何 `Game/` 代码。
+
+- 新增 `Assets/Model/Actors/RunCarry.cs`，替代原来的 `BodyCarry`（源码与 `.meta` 一并删除；第 39 节里的 `BodyCarry.Capture` / `BodyCarry.Rebuild` 现在分别是 `RunCarry.Capture` / `RunCarry.Rebuild`）：
+  - 字段：蛇头 HP、总长度（头 + 节）、每节装备 id；
+  - `Capture(Actor)` 从当前 `Player` 与 `Body` 整体拍快照；
+  - 构造时归一化：长度 < 1 按 1；装备数组固定为“长度 - 1”，多裁少补 null；HP < 0 钳到 0；装备允许重复、允许 null；
+  - 不做“旧快照 + 当前玩家”的合并：每次过关重新 `Capture`，当前状态整体覆盖旧快照，因此没有“只补空位”的冲突分支；
+  - `Rebuild(...)` 保留原有的“身后一排 + 靠墙回退”重建规则。
+- `Game/CombatSession.cs` 只做接线：`_carry = RunCarry.Capture(Run.Player)`，`LoadIndex` 传 `_carry?.Hp / BodyLength / Equipment`；行为（长度、装备、HP、回满）与改造前一致。
+- `Model/Runs/CombatSimulator.cs` 同步改用 `RunCarry`，模拟器回血也写回快照，`--simulate` 数值不变。
+- `tools/ModelHarness/ModelHarness.csproj` 删除 `Assets/Game/CombatSession.cs` 的 `<Compile>` 条目，顶部加硬约束注释；工程内不再有 `Game/` 或 `Screens/` 路径。
+- `SessionTests.cs` 改为纯 Model：`carry.capture-takes-hp-length-equipment`、`carry.normalize-length-and-equipment`、`carry.normalize-hp-clamped`、`carry.rebuild-keeps-segments-on-floor`；自检 95 → 96 条。
+
+反向验证：`cmd /c tools\test-checks.cmd` 新增源码改写用例 `carry-drops-equipment-detected`。它把 `Assets/Model`、`Packages/com.rougelike.core/Runtime`、`tools/ModelHarness`（排除 bin/obj）、`Content` 复制到系统临时目录，把 `RunCarry.Capture` 里复制装备 id 的那行改成 `equipment[i] = null;`，跑临时副本的 `--selftest`，断言退出码非 0 且输出点名装备检查；`finally` 清理临时目录。
+
+```
+  FAIL carry.capture-takes-hp-length-equipment: segment 0 equipment '', expected eq_spikes
+  PASS carry.normalize-length-and-equipment
+  PASS carry.normalize-hp-clamped
+  PASS carry.rebuild-keeps-segments-on-floor
+SELFTEST FAILED 1 (passed 95)
+
+[PASS] carry-drops-equipment-detected   file=Assets/Model/Actors/RunCarry.cs  expect='carry.capture-takes-hp-length-equipment' exit=1
+TEST-CHECKS OK (13 cases)
+```
+
+验收：`dotnet build` 0 error；`--check` `CHECK OK`；`--selftest` `SELFTEST PASSED 96`；`--simulate --runs 10` 两次逐字一致，avg levels 4.00 / max 4 / kills 5.00 / turns 54.00 / deaths 10，与基线一致。

@@ -24,7 +24,7 @@ namespace Rougelike.Model
 
             // 跨关时沿用上一关的总长度与各节装备；没有携带信息则取本关配置。
             var totalLength = bodyLength > 0 ? bodyLength : combat.BodyLength;
-            var body = BodyCarry.Rebuild(board, new Cell(level.PlayerX, level.PlayerY), combat.SegmentHp, totalLength, segmentEquipment);
+            var body = RunCarry.Rebuild(board, new Cell(level.PlayerX, level.PlayerY), combat.SegmentHp, totalLength, segmentEquipment);
 
             var player = new Actor("player", ActorKind.Player,
                 new Cell(level.PlayerX, level.PlayerY), startHp > 0 ? startHp : combat.PlayerHp, combat.PlayerAttack, combat.PlayerDefense,

@@ -9,10 +9,9 @@ namespace Rougelike.Game
     {
         private readonly List<(string Chapter, string Level)> _order = new List<(string, string)>();
         private int _index;
-        private int _carryHp = -1;
 
-        /// <summary>上一关清层时的蛇身快照；首关为 null，按本关配置重建。</summary>
-        private BodyCarry _carryBody;
+        /// <summary>上一关清层时的跨关快照（HP / 总长度 / 各节装备）；首关为 null，按本关配置重建。</summary>
+        private RunCarry _carry;
         private readonly GameConfig _config;
 
         public Shop Shop { get; } = Shop.CreateDefault();
@@ -74,8 +73,7 @@ namespace Rougelike.Game
         {
             if (Run.Status != RunStatus.Cleared || !HasNextLevel) return false;
             Stats.LevelsCleared++;
-            _carryHp = Run.Player.Hp;
-            _carryBody = BodyCarry.Capture(Run.Player.Body);
+            _carry = RunCarry.Capture(Run.Player);
             LoadIndex(_index + 1);
             return true;
         }
@@ -102,10 +100,10 @@ namespace Rougelike.Game
             ChapterId = entry.Chapter;
             LevelId = entry.Level;
             Content.Levels.TryGet(LevelId, out var level);
-            // 跨关携带总长度与各节装备；首关 _carryBody 为 null，沿用关卡配置。
-            Run = LevelBuilder.Create(level, _config, Content.Weapons, Seed + index, _carryHp,
+            // 跨关携带 HP、总长度与各节装备；首关 _carry 为 null，沿用关卡配置。
+            Run = LevelBuilder.Create(level, _config, Content.Weapons, Seed + index, _carry?.Hp ?? -1,
                 Content.Equipment, Content.Items, Content.Units,
-                _carryBody?.BodyLength ?? -1, _carryBody?.Equipment);
+                _carry?.BodyLength ?? -1, _carry?.Equipment);
             Engine = new TurnEngine(Run);
         }
     }

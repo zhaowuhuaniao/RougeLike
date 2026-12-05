@@ -62,18 +62,17 @@ public int MaxLevel;
                 var levels = 0;
                 var kills = 0;
                 var turns = 0;
-                var hp = -1;
                 var gold = 0;
                 var died = false;
-                BodyCarry carryBody = null;
+                RunCarry carry = null;
 
                 for (var index = 0; index < order.Count; index++)
                 {
                     if (!content.Levels.TryGet(order[index].Level, out var level)) break;
-                    // 与 CombatSession 一致：清层后把蛇身长度与各节装备带到下一关。
-                    var run = LevelBuilder.Create(level, content.Config, content.Weapons, seed + index, hp,
+                    // 与 CombatSession 一致：清层后把蛇头 HP、总长度与各节装备带到下一关。
+                    var run = LevelBuilder.Create(level, content.Config, content.Weapons, seed + index, carry?.Hp ?? -1,
                         content.Equipment, content.Items, content.Units,
-                        carryBody?.BodyLength ?? -1, carryBody?.Equipment);
+                        carry?.BodyLength ?? -1, carry?.Equipment);
                     var engine = new TurnEngine(run);
                     var guard = 0;
 
@@ -95,12 +94,14 @@ public int MaxLevel;
                     {
                         levels++;
                         gold += run.RunGold;
-                        hp = run.Player.Hp;
-                        carryBody = BodyCarry.Capture(run.Player.Body);
-                        while (gold >= Shop.HealSmallPrice && hp < run.Player.MaxHp)
+                        carry = RunCarry.Capture(run.Player);
+                        // 模拟器用金币回血：HP 也是快照的一部分，逐次重建快照，
+                        // 保证“带到下一关的东西”只有一个来源。
+                        while (gold >= Shop.HealSmallPrice && carry.Hp < run.Player.MaxHp)
                         {
                             gold -= Shop.HealSmallPrice;
-                            hp = System.Math.Min(run.Player.MaxHp, hp + Shop.HealSmallAmount);
+                            carry = new RunCarry(System.Math.Min(run.Player.MaxHp, carry.Hp + Shop.HealSmallAmount),
+                                carry.BodyLength, carry.Equipment);
                         }
                         continue;
                     }

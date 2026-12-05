@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$Root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path,
     [string]$Harness = 'tools\ModelHarness\ModelHarness.csproj'
 )
@@ -20,6 +20,17 @@ function Invoke-Validate([string]$dir) {
 
 function New-Case([string]$name, [string]$file, [scriptblock]$mutate, [string]$expect) {
     @{ Name = $name; File = $file; Mutate = $mutate; Expect = $expect }
+}
+
+function New-SourceCase([string]$name, [string]$file, [string]$pattern, [string]$replacement, [string]$expect) {
+    @{ Name = $name; File = $file; Pattern = $pattern; Replacement = $replacement; Expect = $expect }
+}
+
+# 复制目录树到临时副本；逐层建父目录，Copy-Item 自己不会补中间层。
+function Copy-Tree([string]$source, [string]$destination) {
+    $parent = Split-Path -Parent $destination
+    if (-not (Test-Path $parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }
+    Copy-Item $source $destination -Recurse -Force
 }
 
 $replace = {
@@ -76,6 +87,55 @@ foreach ($case in $cases) {
         }
     } finally {
         if (Test-Path $temp) { Remove-Item $temp -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+}
+
+# 源码改写用例：复制整棵源码树到系统临时目录，改坏一处纯函数后跑自检，
+# 断言自检点名报错。它证明“跨关携带装备”的检查真的在测代码，而不是在测注释。
+$sourceCases = @(
+    (New-SourceCase 'carry-drops-equipment-detected' 'Assets/Model/Actors/RunCarry.cs' 'equipment\[i\] = body\.Segments\[i\]\.EquipmentId;' 'equipment[i] = null;' 'carry.capture-takes-hp-length-equipment')
+)
+
+$tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
+foreach ($case in $sourceCases) {
+    $index++
+    $temp = Join-Path $tempRoot ('rougelike-source-checks-' + [Guid]::NewGuid().ToString('N'))
+    try {
+        foreach ($relative in @('Assets\Model', 'Packages\com.rougelike.core\Runtime', 'tools\ModelHarness', 'Content')) {
+            Copy-Tree (Join-Path $Root $relative) (Join-Path $temp $relative)
+        }
+
+        # obj/ 是旧构建产物（含自动生成的 AssemblyInfo.cs，会与源文件重复），bin/ 同理，都不带进副本。
+        $junk = Get-ChildItem (Join-Path $temp 'tools\ModelHarness') -Directory -Recurse -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -eq 'bin' -or $_.Name -eq 'obj' } |
+            Sort-Object { $_.FullName.Length } -Descending
+        foreach ($dir in $junk) { Remove-Item $dir.FullName -Recurse -Force -ErrorAction SilentlyContinue }
+
+        $target = Join-Path $temp $case.File
+        $text = [IO.File]::ReadAllText($target, [Text.Encoding]::UTF8)
+        $mutated = $text -replace $case.Pattern, $case.Replacement
+        if ($mutated -eq $text) { throw "mutation pattern not found in $($case.File)" }
+        [IO.File]::WriteAllText($target, $mutated, (New-Object System.Text.UTF8Encoding($false)))
+
+        $copyProject = Join-Path $temp 'tools\ModelHarness\ModelHarness.csproj'
+        $output = (& dotnet run --project $copyProject -- --selftest --content (Join-Path $temp 'Content') --source $temp 2>&1 | Out-String)
+        $exitCode = $LASTEXITCODE
+        $pass = ($exitCode -ne 0) -and ($output -match [regex]::Escape($case.Expect))
+        if ($pass) {
+            Write-Host ("[PASS] {0,-32} file={1,-32} expect='{2}' exit={3}" -f $case.Name, $case.File, $case.Expect, $exitCode)
+        } else {
+            $failed++
+            $actual = (($output -split "`n" | Where-Object { $_ -match 'FAIL|SELFTEST' } | Select-Object -First 2) -join ' ')
+            Write-Host ("[FAIL] {0,-32} file={1,-32} expect='{2}' exit={3} actual='{4}'" -f $case.Name, $case.File, $case.Expect, $exitCode, $actual)
+        }
+    } catch {
+        $failed++
+        Write-Host ("[FAIL] {0,-32} {1}" -f $case.Name, $_.Exception.Message)
+    } finally {
+        # 无论成败都清理临时副本，绝不把改坏的代码留在磁盘上。
+        if ($temp -and (Test-Path $temp) -and $temp.StartsWith($tempRoot, [StringComparison]::OrdinalIgnoreCase)) {
+            Remove-Item $temp -Recurse -Force -ErrorAction SilentlyContinue
+        }
     }
 }
 
