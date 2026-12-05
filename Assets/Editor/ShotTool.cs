@@ -55,6 +55,7 @@ namespace Rougelike.EditorTools
                 var sprites = new SpriteLibrary(Path.Combine(Rougelike.Core.Unity.ContentPaths.Root, "art"));
                 var view = CombatView.Create(null, session.Run, palette, sprites);
                 view.ConfigureCamera(camera);
+                if (screen == "iris") view.ShowIris(0.38f);
                 var hud = CombatHud.Create(null, localization, session.Run.Board.Rows, palette);
 hud.Render(session.Run, session.ChapterId, session.LevelId);
                 var overlay = CombatOverlay.Create(null, session.Run.Board.Rows, palette);

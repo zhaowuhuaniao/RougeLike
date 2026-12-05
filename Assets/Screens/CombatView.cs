@@ -6,8 +6,9 @@ using UnityEngine;
 namespace Rougelike.Screens
 {
     /// <summary>
-    /// Draws the run and animates one turn: sprites tween from their previous cells to
-    /// the new ones, attacks flash the target, and level changes fade through black.
+    /// Draws the run and animates one turn: sprites tween from their previous cells to the
+    /// new ones, attacks flash the target, and level changes use a circular iris mask
+    /// (black outside, visible circle in the middle) that shrinks and then grows back.
     /// </summary>
     public sealed class CombatView : MonoBehaviour
     {
@@ -25,7 +26,8 @@ namespace Rougelike.Screens
         private const float MoveDuration = 0.16f;
         private const float FlashDuration = 0.16f;
         private const float PunchDuration = 0.1f;
-        private const float FadeDuration = 0.22f;
+        private const float IrisDuration = 0.35f;
+        private const int IrisSegments = 96;
 
         private readonly Dictionary<string, Entry> _entries = new Dictionary<string, Entry>(StringComparer.Ordinal);
         private readonly Dictionary<string, Vector3> _previous = new Dictionary<string, Vector3>(StringComparer.Ordinal);
@@ -33,18 +35,25 @@ namespace Rougelike.Screens
 
         private SpriteRenderer[] _cells;
         private SpriteRenderer _background;
-        private SpriteRenderer _fade;
         private int _width;
         private int _height;
         private Palette _palette;
         private Sprite _white;
         private SpriteLibrary _library;
 
+        private Mesh _irisMesh;
+        private MeshRenderer _irisRenderer;
+        private Vector3[] _irisVertices;
+        private int[] _irisTriangles;
+        private Color[] _irisColors;
+        private float _irisRadius = 1.3f;
+        private int _irisDirection;
+        private float _irisTime;
+        private float _irisStart = 1.3f;
+        private Action _onIrisClosed;
+
         private float _tweenTime;
         private bool _tweening;
-        private float _fadeTime;
-        private int _fadeDirection;
-        private Action _onFaded;
 
         public static CombatView Create(Transform parent, RunState run, Palette palette, SpriteLibrary library)
         {
@@ -96,29 +105,78 @@ namespace Rougelike.Screens
                 }
             }
 
-            var fadeGo = new GameObject("fade");
-            fadeGo.transform.SetParent(transform, false);
-            _fade = fadeGo.AddComponent<SpriteRenderer>();
-            _fade.sprite = _white;
-            _fade.color = new Color(0f, 0f, 0f, 0f);
-            _fade.sortingOrder = 100;
-            fadeGo.transform.position = new Vector3((width - 1) * 0.5f, (height - 1) * 0.5f, -1f);
-            fadeGo.transform.localScale = new Vector3(60f, 60f, 1f);
+            BuildIris(width, height);
+        }
+
+        private void BuildIris(int width, int height)
+        {
+            var go = new GameObject("iris");
+            go.transform.SetParent(transform, false);
+            go.transform.position = new Vector3((width - 1) * 0.5f, (height - 1) * 0.5f, -1f);
+            go.transform.localScale = new Vector3(60f, 60f, 1f);
+
+            var filter = go.AddComponent<MeshFilter>();
+            _irisRenderer = go.AddComponent<MeshRenderer>();
+            var shader = Shader.Find("Sprites/Default");
+            var material = shader != null ? new Material(shader) : null;
+            if (material != null) _irisRenderer.material = material;
+            _irisRenderer.sortingOrder = 100;
+
+            _irisMesh = new Mesh { name = "iris-mesh" };
+            filter.sharedMesh = _irisMesh;
+            _irisVertices = new Vector3[(IrisSegments + 1) * 2];
+            _irisColors = new Color[_irisVertices.Length];
+            for (var i = 0; i < _irisColors.Length; i++) _irisColors[i] = Color.black;
+            _irisTriangles = new int[IrisSegments * 6];
+            for (var i = 0; i < IrisSegments; i++)
+            {
+                var v = i * 2;
+                var t = i * 6;
+                _irisTriangles[t] = v;
+                _irisTriangles[t + 1] = v + 2;
+                _irisTriangles[t + 2] = v + 1;
+                _irisTriangles[t + 3] = v + 1;
+                _irisTriangles[t + 4] = v + 2;
+                _irisTriangles[t + 5] = v + 3;
+            }
+            _irisMesh.vertices = _irisVertices;
+            _irisMesh.triangles = _irisTriangles;
+            _irisMesh.colors = _irisColors;
+            RebuildIris(1.3f);
+        }
+
+        private void RebuildIris(float radius)
+        {
+            if (_irisMesh == null) return;
+            _irisRadius = Mathf.Clamp(radius, 0f, 1.3f);
+            var inner = _irisRadius;
+            var outer = 1.3f;
+            for (var i = 0; i <= IrisSegments; i++)
+            {
+                var angle = Mathf.PI * 2f * i / IrisSegments;
+                var cos = Mathf.Cos(angle);
+                var sin = Mathf.Sin(angle);
+                _irisVertices[i * 2] = new Vector3(cos * inner, sin * inner, 0f);
+                _irisVertices[i * 2 + 1] = new Vector3(cos * outer, sin * outer, 0f);
+            }
+            _irisMesh.vertices = _irisVertices;
+            _irisMesh.colors = _irisColors;
+            _irisMesh.RecalculateBounds();
         }
 
         /// <summary>Remembers where every sprite is, so the next Render can animate from it.</summary>
         public void Capture(RunState run)
         {
             _previous.Clear();
-            Record(run, "head", run.Player.Position);
+            Record("head", run.Player.Position);
             if (run.Player.Body != null)
                 for (var i = 0; i < run.Player.Body.Count; i++)
-                    Record(run, $"body{i}", run.Player.Body.Segments[i].Position);
+                    Record($"body{i}", run.Player.Body.Segments[i].Position);
             foreach (var enemy in run.Enemies)
-                if (enemy.IsAlive) Record(run, $"enemy{enemy.Id}", enemy.Position);
+                if (enemy.IsAlive) Record($"enemy{enemy.Id}", enemy.Position);
         }
 
-        private void Record(RunState run, string id, Cell cell)
+        private void Record(string id, Cell cell)
         {
             _previous[id] = new Vector3(cell.X, cell.Y, -0.1f);
         }
@@ -187,17 +245,26 @@ namespace Rougelike.Screens
                 head.PunchUntil = Time.time + PunchDuration;
         }
 
+        /// <summary>Circular iris: the visible circle shrinks to nothing, then calls back.</summary>
         public void FadeOut(Action onBlack)
         {
-            _onFaded = onBlack;
-            _fadeDirection = 1;
-            _fadeTime = 0f;
+            _onIrisClosed = onBlack;
+            _irisStart = _irisRadius;
+            _irisDirection = 1;
+            _irisTime = 0f;
         }
 
+        /// <summary>Circular iris: the visible circle grows back to the full screen.</summary>
         public void FadeIn()
         {
-            _fadeDirection = -1;
-            _fadeTime = 0f;
+            _irisStart = _irisRadius;
+            _irisDirection = -1;
+            _irisTime = 0f;
+        }
+
+        public void ShowIris(float radius)
+        {
+            RebuildIris(radius);
         }
 
         private void Update()
@@ -219,29 +286,24 @@ namespace Rougelike.Screens
             }
 
             foreach (var entry in _entries.Values)
-            {
                 entry.Renderer.color = entry.FlashUntil > Time.time ? Color.white : entry.BaseColor;
-                if (entry.Renderer.name == "portal" && entry.Renderer.enabled)
-                {
-                    var pulse = 0.85f + 0.08f * Mathf.Sin(Time.time * 6f);
-                    entry.Renderer.transform.localScale = Vector3.one * pulse;
-                }
-            }
 
-            if (_fadeDirection != 0 && _fade != null)
+            if (_irisDirection != 0)
             {
-                _fadeTime += dt;
-                var k = Mathf.Clamp01(_fadeTime / FadeDuration);
-                var alpha = _fadeDirection > 0 ? k : 1f - k;
-                _fade.color = new Color(0f, 0f, 0f, alpha);
+                _irisTime += dt;
+                var k = Mathf.Clamp01(_irisTime / IrisDuration);
+                var radius = _irisDirection > 0
+                    ? Mathf.Lerp(_irisStart, 0f, k)
+                    : Mathf.Lerp(_irisStart, 1.3f, k);
+                RebuildIris(radius);
                 if (k >= 1f)
                 {
-                    var direction = _fadeDirection;
-                    _fadeDirection = 0;
+                    var direction = _irisDirection;
+                    _irisDirection = 0;
                     if (direction > 0)
                     {
-                        var callback = _onFaded;
-                        _onFaded = null;
+                        var callback = _onIrisClosed;
+                        _onIrisClosed = null;
                         callback?.Invoke();
                     }
                 }
@@ -295,7 +357,17 @@ namespace Rougelike.Screens
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = _palette?.Background ?? Color.black;
             camera.transform.position = new Vector3((_width - 1) * 0.5f, (_height - 1) * 0.5f + 1.6f, -10f);
-            camera.orthographicSize = _height * 0.5f + 2.0f;
+camera.orthographicSize = _height * 0.5f + 2.0f;
+            var halfHeight = camera.orthographicSize;
+            var halfWidth = halfHeight * camera.aspect;
+            var diagonal = Mathf.Sqrt(halfHeight * halfHeight + halfWidth * halfWidth);
+            var scale = diagonal * 1.1f / 1.3f;
+            var iris = transform.Find("iris");
+            if (iris != null)
+            {
+                iris.position = new Vector3(camera.transform.position.x, camera.transform.position.y, -1f);
+                iris.localScale = new Vector3(scale, scale, 1f);
+            }
         }
 
         private static string PickupArtName(string itemId)

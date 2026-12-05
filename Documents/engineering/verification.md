@@ -453,3 +453,14 @@ SELFTEST PASSED 64
 `RunState.SpawnCell` 记录关卡开始时玩家所在格；`PortalPlacement` 的 BFS 起点改为 `SpawnCell`，传送门固定在「离出生点」最远的可走格（仍排除玩家当前格、敌人与拾取物）。
 
 检查 `portal.opens-far-from-spawn` 同时验证两件事：距离 ≥ 4，且等于全图最远可走格（空地图上 BFS 距离与曼哈顿一致）。`SELFTEST PASSED 64`。
+## 29. 进关圆形蒙版光圈（2026-12-05）
+
+- 黑幕从整屏黑色渐变改为**圆形蒙版**：屏幕外圈黑色，中间圆形可见，画面尺寸不变；
+- 实现：`CombatView` 用 96 段环形 `Mesh`（`Sprites/Default` 材质、顶点色黑、`sortingOrder=100`），内半径由 `radius` 控制；
+- 光圈按相机可视范围缩放（`halfDiagonal * 1.1 / 1.3`），保证 `radius=1.3` 时完全打开、`radius=0` 时全黑；
+- 走进传送门：`FadeOut` 让内半径 1.3 → 0（0.35s）→ 切关重建视图 → `FadeIn` 从 0 → 1.3（0.35s）；
+- `--shot iris` 固定把光圈收到 0.38 截图，用于确认蒙版形状。
+
+验证：compile 0 / check OK（46 key）/ selftest 64 / shot board、portal、iris 均 OK / smoke OK。
+
+排障记录：最初用运行时生成的 `Texture2D` + `SpriteRenderer`，截图里完全不显示；逐步排查发现两件事——透明度纹理要能盖住整屏，四边形必须按相机半对角线缩放（最初固定 60 单位，0.38 的「洞」比屏幕还大，看起来就像没画）。最后改用环形 Mesh，半径直接对应屏幕比例，问题消失。

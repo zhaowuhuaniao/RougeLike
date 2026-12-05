@@ -115,6 +115,7 @@ namespace Rougelike.Game
             if (_sprites == null) _sprites = new SpriteLibrary(Path.Combine(ContentPaths.Root, "art"));
             _view = CombatView.Create(transform, Session.Run, Palette, _sprites);
             _view.ConfigureCamera(ViewCamera);
+            _view.ShowIris(0f);
             _hud = CombatHud.Create(transform, Localization, Session.Run.Board.Rows, Palette);
             _overlay = CombatOverlay.Create(transform, Session.Run.Board.Rows, Palette);
             _hud.Render(Session.Run, Session.ChapterId, Session.LevelId);
@@ -171,6 +172,7 @@ namespace Rougelike.Game
             if (_sprites == null) _sprites = new SpriteLibrary(Path.Combine(ContentPaths.Root, "art"));
             _view = CombatView.Create(transform, Session.Run, Palette, _sprites);
             _view.ConfigureCamera(ViewCamera);
+            _view.ShowIris(0f);
             _hud = CombatHud.Create(transform, Localization, Session.Run.Board.Rows, Palette);
             _hud.Render(Session.Run, Session.ChapterId, Session.LevelId);
         }
