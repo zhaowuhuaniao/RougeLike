@@ -35,10 +35,12 @@ namespace Rougelike.Model
     }
 
     /// <summary>
-    /// 固定的回合顺序：玩家阶段，然后是玩家的远程武器，接着是
-    /// 环境（先所有敌人，再敌方子弹）。每个被接受的动作推进一个
-    /// 回合。敌人先在射程外移动，站定且能打到玩家时才起手蓄力；
-    /// 出手后进入数据配置的后摇，后摇结束才会重新行动。
+    /// 固定的五阶段回合流程：回合开始（状态/增益计时、行动点重置）→
+    /// 玩家阶段（动作、武器自动开火、玩家子弹）→ 怪物阶段（敌人决策、蓄力、
+    /// 移动、出手）→ 环境阶段（敌弹，以及未来的陷阱/毒雾/增援）→ 结算阶段
+    /// （死亡/清层/传送门、金币、冷却、回血、回合 +1、下一回合开始）。
+    /// 每个被接受的动作推进一个回合。敌人先在射程外移动，站定且能打到
+    /// 玩家时才起手蓄力；出手后进入数据配置的后摇，后摇结束才会重新行动。
     /// </summary>
     public sealed partial class TurnEngine
     {
@@ -46,6 +48,31 @@ namespace Rougelike.Model
 
         /// <summary>本回合的事件缓冲；每次 Move / Wait 开头重建，结果里持有副本。</summary>
         private List<CombatEvent> _events = new List<CombatEvent>();
+
+        /// <summary>
+        /// 玩家阶段的产出：动作结果、开火数，以及本回合是否继续进入
+        /// 怪物/环境/结算阶段（行动点耗尽才继续）。
+        /// </summary>
+        private readonly struct PlayerPhaseResult
+        {
+            public readonly bool Moved;
+            public readonly bool Attacked;
+            public readonly bool Killed;
+            public readonly int Damage;
+            public readonly int ShotsFired;
+            public readonly bool Resolved;
+
+            public PlayerPhaseResult(bool moved, bool attacked, bool killed, int damage,
+                int shotsFired, bool resolved)
+            {
+                Moved = moved;
+                Attacked = attacked;
+                Killed = killed;
+                Damage = damage;
+                ShotsFired = shotsFired;
+                Resolved = resolved;
+            }
+        }
 
         public TurnEngine(RunState run)
         {
@@ -64,35 +91,36 @@ namespace Rougelike.Model
             => _run.Status == RunStatus.Playing
                || (_run.Status == RunStatus.Cleared && !_run.PortalEntered);
 
+        /// <summary>
+        /// 移动 / 撞击 / 拾取。动作成立且行动点耗尽时，依次跑怪物、环境与结算阶段；
+        /// 行动点还有剩余（香蕉）或动作没成立（撞墙）时，只做死亡/清层/传送门收尾，
+        /// 不推进回合。
+        /// </summary>
         public CombatTurnResult Move(Direction direction)
         {
             BeginEvents();
             if (!CanAct() || _run.ActionsLeft <= 0)
                 return Snapshot(false, false, false, 0, 0, 0);
 
-            var from = _run.Player.Position;
             var aliveBefore = CountAlive();
-            var action = TryPlayerAction(direction);
-            var moved = action.Moved;
-            var attacked = action.Attacked;
-            var killed = action.Killed;
-            var damageToEnemy = action.Damage;
-            if (moved || attacked) _run.ConsumeAction();
-            // 玩家移动放在玩家动作之后记录，事件顺序仍是“先发生先记录”。
-            if (moved) Emit(CombatEvent.Move(_run.Player.Id, from, _run.Player.Position));
+            var player = RunPlayerPhase(direction);
+            // 行动点没用完（香蕉回合的第一步）或动作没成立（撞墙）：不推进回合，
+            // 但仍要走一遍死亡/清层/传送门收尾，与拆分前一致。
+            if (!player.Resolved)
+            {
+                ApplyOutcome();
+                return Snapshot(player.Moved, player.Attacked, player.Killed, player.Damage, 0, 0);
+            }
 
-            var damageToPlayer = 0;
-            var shotsFired = 0;
-            // 行动点用尽才进入环境阶段；香蕉回合里第一步不结算，第二步才结算。
-            if ((moved || attacked) && _run.ActionsLeft <= 0)
-                (damageToPlayer, shotsFired) = RunEnvironmentPhase(aliveBefore);
-
-            return ResolveOutcome(moved, attacked, killed, damageToEnemy, damageToPlayer, shotsFired);
+            var damageToPlayer = RunMonsterPhase();
+            damageToPlayer += RunEnvironmentPhase();
+            return RunSettlementPhase(player.Moved, player.Attacked, player.Killed, player.Damage,
+                damageToPlayer, player.ShotsFired, aliveBefore);
         }
 
         /// <summary>
         /// 跳过玩家阶段：本回合不移动、不攻击，一次清空剩余行动点，
-        /// 然后照常走环境阶段（武器开火、敌人行动、回合 +1、行动点回满）。
+        /// 然后照常走怪物/环境/结算阶段（武器开火、敌人行动、回合 +1、行动点回满）。
         /// 不能行动时返回空快照，不推进回合。
         /// </summary>
         public CombatTurnResult Wait()
@@ -101,36 +129,48 @@ namespace Rougelike.Model
             if (!CanAct() || _run.ActionsLeft <= 0)
                 return Snapshot(false, false, false, 0, 0, 0);
 
-            Emit(CombatEvent.Wait(_run.Player.Id));
             var aliveBefore = CountAlive();
-            while (_run.ActionsLeft > 0) _run.ConsumeAction();
-            var (damageToPlayer, shotsFired) = RunEnvironmentPhase(aliveBefore);
-            return ResolveOutcome(false, false, false, 0, damageToPlayer, shotsFired);
+            var player = RunPlayerPhase();
+            var damageToPlayer = RunMonsterPhase();
+            damageToPlayer += RunEnvironmentPhase();
+            return RunSettlementPhase(false, false, false, 0, damageToPlayer, player.ShotsFired, aliveBefore);
         }
 
         /// <summary>
-        /// 回合末处理：玩家武器开火、玩家子弹推进、环境阶段（敌人与敌弹）、
-        /// 回合 +1、武器冷却 Tick、身体回血、击杀金币与下一回合开始。
-        /// Move 与 Wait 共用这一段，保证「跳过操作」时世界照常运转。
+        /// 回合开始阶段：状态/增益计时与行动点重置。目前只有 RunState.BeginTurn
+        /// 的既有行为；未来新增的回合开始触发也放在这里。
         /// </summary>
-        private (int DamageToPlayer, int ShotsFired) RunEnvironmentPhase(int aliveBefore)
+        private void RunStartPhase()
         {
-            var shotsFired = FirePlayerWeapon();
-            AdvancePlayerBullets();
-            var damageToPlayer = ResolveEnvironment();
-            _run.AdvanceTurn();
+            _run.BeginTurn();
+        }
+
+        /// <summary>
+        /// 结算与回合结束阶段：死亡/清层/传送门 → 击杀金币 → 武器冷却 -1 →
+        /// 身体回血 → 回合 +1 → 下一回合开始（RunStartPhase，行动点重置在这里）。
+        /// </summary>
+        private CombatTurnResult RunSettlementPhase(bool moved, bool attacked, bool killed,
+            int damageToEnemy, int damageToPlayer, int shotsFired, int aliveBefore)
+        {
+            // 死亡、清层开传送门、踏入传送门：先把本回合的结果落进 RunState。
+            ApplyOutcome();
+
+            // 击杀金币：按本回合开始到现在的存活敌人差值结算。
+            var killedCount = aliveBefore - CountAlive();
+            if (killedCount > 0) _run.RunGold += killedCount * (_run.Combat?.EnemyGold ?? 0);
+
             _run.PlayerWeapon?.Tick();
             foreach (var enemy in _run.Enemies) enemy.Weapon?.Tick();
             _run.Player.Body?.Regenerate((float)(_run.Combat?.RegenPerTurn ?? 0));
-            var killedCount = aliveBefore - CountAlive();
-            if (killedCount > 0) _run.RunGold += killedCount * (_run.Combat?.EnemyGold ?? 0);
-            _run.BeginTurn();
-            return (damageToPlayer, shotsFired);
+
+            _run.AdvanceTurn();
+            RunStartPhase();
+
+            return Snapshot(moved, attacked, killed, damageToEnemy, damageToPlayer, shotsFired);
         }
 
         /// <summary>动作结算后的统一收尾：死亡、清层开传送门、踏入传送门。</summary>
-        private CombatTurnResult ResolveOutcome(bool moved, bool attacked, bool killed, int damageToEnemy,
-            int damageToPlayer, int shotsFired)
+        private void ApplyOutcome()
         {
             if (!_run.Player.IsAlive) _run.End(RunStatus.Dead);
             else if (!HasLivingEnemies())
@@ -144,8 +184,6 @@ namespace Rougelike.Model
             }
 
             if (_run.PortalOpen && _run.Player.Position == _run.Portal.Value) _run.EnterPortal();
-
-            return Snapshot(moved, attacked, killed, damageToEnemy, damageToPlayer, shotsFired);
         }
 
         private CombatTurnResult Snapshot(bool moved, bool attacked, bool killed, int damageToEnemy,

@@ -48,29 +48,31 @@ Content/keys/asset_keys.json┘
 
 **发行包的内容从哪来：** 源目录只有一个，就是仓库根的 `Content/`。`tools/package-win.ps1` 在构建前把它同步到 `Project01/Assets/StreamingAssets/Content/`（生成物，已 gitignore）。编辑器与批处理直接读仓库根，所以调数值永远只改一个地方。
 
-## 战斗：两段式回合
+## 战斗：五阶段回合
 
-`Model/Levels/TurnEngine.cs` 是玩法的核心，顺序固定：
+`Model/Levels/TurnEngine.cs` 负责编排，阶段顺序固定（口径详见 AGENTS.md「回合五阶段」）：
 
 ```
-玩家输入（移动，消耗行动点）
-  → 结算玩家动作：遍历玩家全部武器，冷却到期的自动开火
-  → 结算环境：全部敌人依次移动/攻击，再结算它们的武器
-  → 回合 +1，行动点回满
+开始（状态/buff、行动点重置）
+  → 玩家阶段（移动/撞击/拾取 → 玩家武器开火 → 玩家子弹推进）
+  → 怪物阶段（决策/蓄力/移动/出手，伤害即时结算）
+  → 环境阶段（敌弹推进、陷阱/毒雾/增援）
+  → 结算与回合结束（死亡/清层/金币 → 冷却 → 回血 → 回合 +1 → 下一回合开始）
 ```
 
 这条顺序不能反：它决定同归于尽时算谁赢，也决定 `--simulate` 每局可复现。
 
 | 文件 | 职责 |
 |---|---|
-| `Model/Grid/GridMap.cs` | 格子、墙体、出口、直线视线 |
-| `Model/Grid/Pathfinder.cs` | 4 向 BFS，自动打法用 |
-| `Model/Combat/WeaponDef.cs` | 武器数据：近战/远程、射程、伤害、冷却 |
-| `Model/Combat/ActorDef.cs` | 单位数据：血/攻/防/移动力/武器列表/**占地格数 size** |
-| `Model/Combat/Actor.cs` | 单位运行时状态，**可复用 + Reset**，为对象池准备；占地方阵的 `Contains` / `MinDistanceTo` |
-| `Model/Levels/LevelState.cs` | 一关的运行时：地图 + 玩家 + 敌人池 + 意图 |
-| `Model/Levels/TurnEngine.cs` | 两段式回合、武器结算、敌人行动 |
-| `Model/Runs/RunSimulator.cs` | 用 `AutoPlayer` 替玩家打，出数值报告 |
+| `Model/AI/*` | 行为树、索敌、技能/谓词注册 |
+| `Model/Actors/*` | `Actor` / `Segment` / `SnakeBody` / `RunCarry` |
+| `Model/Levels/TurnEngine.cs` | 五阶段编排、回合快照、结局 |
+| `Model/Levels/PlayerPhase.cs` | 玩家动作 + 玩家武器/子弹 |
+| `Model/Levels/EnvironmentPhase.cs` | 怪物阶段 + 环境阶段 |
+| `Model/Levels/LevelBuilder.cs` / `LevelTable.cs` | 关卡数据 → `RunState` |
+| `Model/Runs/RunState.cs` | 一局的状态（板、玩家、敌人、掉落、事件统计） |
+| `Model/Units/UnitDatabase.cs` | `units.json` 的读取与校验 |
+| `Model/Content/ContentBundle.cs` / `ContentValidator.cs` | 内容加载与内容校验 |
 
 **视图层的对象池**在 `Screens/HudView.cs`：敌人视图按需扩容、只隐藏不销毁，`ActiveEnemyViews` / `PooledEnemyViews` 可在自检里读到，用来证明池子真的在复用。
 

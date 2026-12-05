@@ -6,6 +6,41 @@ namespace Rougelike.Model
 {
     public sealed partial class TurnEngine
     {
+        /// <summary>
+        /// 玩家阶段：执行本回合的移动/撞击/拾取，扣行动点并记录移动事件；
+        /// 行动点耗尽时立刻让武器自动开火、推进玩家子弹。返回本阶段结果，
+        /// 由 Move 据此决定是否继续跑怪物/环境/结算阶段。
+        /// </summary>
+        private PlayerPhaseResult RunPlayerPhase(Direction direction)
+        {
+            var from = _run.Player.Position;
+            var action = TryPlayerAction(direction);
+            if (action.Moved || action.Attacked) _run.ConsumeAction();
+            // 玩家移动放在玩家动作之后记录，事件顺序仍是“先发生先记录”。
+            if (action.Moved) Emit(CombatEvent.Move(_run.Player.Id, from, _run.Player.Position));
+
+            // 行动点用尽才结算：香蕉回合里第一步不结算，第二步才结算。
+            var resolved = (action.Moved || action.Attacked) && _run.ActionsLeft <= 0;
+            var shotsFired = 0;
+            if (resolved)
+            {
+                shotsFired = FirePlayerWeapon();
+                AdvancePlayerBullets();
+            }
+            return new PlayerPhaseResult(action.Moved, action.Attacked, action.Killed, action.Damage,
+                shotsFired, resolved);
+        }
+
+        /// <summary>等待（跳过玩家阶段）：记录 Wait、清空剩余行动点，再让武器开火并推进玩家子弹。</summary>
+        private PlayerPhaseResult RunPlayerPhase()
+        {
+            Emit(CombatEvent.Wait(_run.Player.Id));
+            while (_run.ActionsLeft > 0) _run.ConsumeAction();
+            var shotsFired = FirePlayerWeapon();
+            AdvancePlayerBullets();
+            return new PlayerPhaseResult(false, false, false, 0, shotsFired, true);
+        }
+
         /// <summary>玩家的移动 / 撞击 / 拾取；返回本回合玩家动作的结果。</summary>
         private (bool Moved, bool Attacked, bool Killed, int Damage) TryPlayerAction(Direction direction)
         {

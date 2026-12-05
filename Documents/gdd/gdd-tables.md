@@ -189,14 +189,15 @@
 | `bulletCount` | 仅 ranged | 单次发射子弹数 |
 | `bulletType` | 仅 ranged | `projectile` / `laser` / `chain` |
 | `pierce` | 仅 ranged | 可穿透目标数 |
-| `bulletSpeed` | 仅 ranged | 格/秒（玩家约 500；敌人固定「每回合 1 格」） |
+| `bulletSpeed` | 仅 ranged | 表现速度（格/秒，仅视图回放）；规则推进用 `playerCellsPerTurn`（玩家 10 格/回合，敌人固定 1 格/回合） |
+| `playerCellsPerTurn` | 仅 ranged | 玩家子弹每回合推进格数（默认 10） |
 | `burstInterval` / `spreadAngle` / `radialStartAngle` / `radialArc` | 仅 ranged | 发射方式参数 |
 | `chainCount` / `chainRadius` | 仅 chain | 连锁参数 |
 | `art.weapon` / `art.bullet` / `art.muzzle` / `art.hit` | 全部 | 素材 key |
 | `art.sfxFire` / `art.sfxHit` | 全部 | 音效 key |
 
 - **发射方向**：由**蛇头朝向**决定，子弹朝两侧飞（`combat-bullets.md` §7.6），表里不需要朝向字段。
-- `--check` 按 `kind` 校验必填项：`ranged` 必须有 `firePattern` / `bulletCount` / `bulletType` / `bulletSpeed`；`melee` 的 `range` 必须为 1。
+- `--check` 按 `kind` 校验必填项：`ranged` 必须有 `firePattern` / `bulletCount` / `bulletType` / `bulletSpeed`；`playerCellsPerTurn` 缺省 10；`melee` 的 `range` 必须为 1。
 
 ---
 

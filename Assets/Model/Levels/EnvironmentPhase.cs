@@ -7,13 +7,13 @@ namespace Rougelike.Model
     public sealed partial class TurnEngine
     {
         /// <summary>
-        /// 每个环境阶段按固定顺序结算每个敌人：
-        /// 先累加移动点；蓄力中的敌人只倒计时、到期出手并进入后摇；
-        /// 后摇中的敌人待机并递减剩余阶段；其余敌人先决策再执行。
+        /// 怪物阶段：每个敌人按固定顺序结算——先累加移动点；蓄力中的敌人只倒计时、
+        /// 到期出手并进入后摇；后摇中的敌人待机并递减剩余阶段；其余敌人先决策再执行。
         /// 敌人本回合没有真正走格且能打到玩家时，本阶段直接起手蓄力；
         /// 刚走完一格进入射程时，本阶段不蓄力，下一阶段站着不动才起手。
+        /// 返回本阶段对玩家造成的即时伤害。
         /// </summary>
-        private int ResolveEnvironment()
+        private int RunMonsterPhase()
         {
             var damageToPlayer = 0;
             foreach (var enemy in _run.Enemies)
@@ -42,8 +42,16 @@ namespace Rougelike.Model
                 damageToPlayer += ApplyIntent(enemy, intent);
             }
 
-            damageToPlayer += AdvanceEnemyBullets();
             return damageToPlayer;
+        }
+
+        /// <summary>
+        /// 环境阶段：敌方子弹每回合推进一格（身体先于蛇头挡弹）。
+        /// 未来的陷阱、毒雾、增援也按顺序在这个方法里结算。
+        /// </summary>
+        private int RunEnvironmentPhase()
+        {
+            return AdvanceEnemyBullets();
         }
 
         /// <summary>
