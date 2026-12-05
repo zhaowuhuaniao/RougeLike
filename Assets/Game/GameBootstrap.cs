@@ -31,6 +31,9 @@ namespace Rougelike.Game
         private UnityAudioService _audio;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         private DebugHttpServer _debug;
+        private DebugHoverTooltip _hover;
+        // 开发期默认打开，F1 可随时切换。
+        private bool _hoverEnabled = true;
 #endif
 
         public UnityPlatform Platform { get; private set; }
@@ -59,6 +62,9 @@ namespace Rougelike.Game
 #endif
             ReadInput();
             FlushBufferedMove();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            UpdateHover();
+#endif
         }
 
         private void OnDestroy()
@@ -116,6 +122,9 @@ namespace Rougelike.Game
 
             if (_view != null) Destroy(_view.gameObject);
             if (_hud != null) Destroy(_hud.gameObject);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (_hover != null) Destroy(_hover.gameObject);
+#endif
 
             if (_sprites == null) _sprites = new SpriteLibrary(Path.Combine(ContentPaths.Root, "art"));
             _view = CombatView.Create(transform, Session.Run, Palette, _sprites, Localization);
@@ -129,6 +138,9 @@ namespace Rougelike.Game
             _hud = CombatHud.Create(transform, Localization, Session.Run.Board.Rows, Palette);
             _overlay = CombatOverlay.Create(transform, Session.Run.Board.Rows, Palette);
             _hud.Render(Session.Run, Session.ChapterId, Session.LevelId);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            _hover = DebugHoverTooltip.Create(transform, Palette, Localization);
+#endif
         }
 
         public CombatTurnResult Step(Direction direction)
@@ -196,6 +208,9 @@ namespace Rougelike.Game
         {
             if (_view != null) Destroy(_view.gameObject);
             if (_hud != null) Destroy(_hud.gameObject);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (_hover != null) Destroy(_hover.gameObject);
+#endif
             if (_sprites == null) _sprites = new SpriteLibrary(Path.Combine(ContentPaths.Root, "art"));
             _view = CombatView.Create(transform, Session.Run, Palette, _sprites, Localization);
             _view.ConfigureCamera(ViewCamera);
@@ -207,6 +222,9 @@ namespace Rougelike.Game
             }
             _hud = CombatHud.Create(transform, Localization, Session.Run.Board.Rows, Palette);
             _hud.Render(Session.Run, Session.ChapterId, Session.LevelId);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            _hover = DebugHoverTooltip.Create(transform, Palette, Localization);
+#endif
         }
 
 public void ShowShop()
@@ -273,6 +291,15 @@ public void ShowShop()
             var keyboard = Keyboard.current;
             if (keyboard == null) return;
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            // F1 只切换悬停提示；开场提示用 anyKey 启动，别让 F1 顺手把游戏开起来。
+            if (keyboard.f1Key.wasPressedThisFrame)
+            {
+                _hoverEnabled = !_hoverEnabled;
+                if (_introPending) return;
+            }
+#endif
+
 if (_introPending)
             {
                 var clicked = UnityEngine.InputSystem.Mouse.current != null &&
@@ -304,6 +331,46 @@ if (keyboard.rKey.wasPressedThisFrame) StartRun(seed++);
                 if (keyboard.digit2Key.wasPressedThisFrame) BuyOffer(1);
             }
         }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        /// <summary>
+        /// 每帧把鼠标屏幕坐标换算成世界坐标 → 格子，再交给 Screens 层的
+        /// DebugHoverTooltip 解析与绘制。开关、开场/切关/覆盖层等“是否显示”
+        /// 的判断都留在 Game 层，Screens 不接触鼠标。
+        /// </summary>
+        private void UpdateHover()
+        {
+            if (_hover == null) return;
+            var run = Session?.Run;
+            if (run == null || !_hoverEnabled || _introPending || _transitioning ||
+                !string.IsNullOrEmpty(_overlayMode))
+            {
+                _hover.Hide();
+                return;
+            }
+
+            var mouse = UnityEngine.InputSystem.Mouse.current;
+            if (mouse == null || ViewCamera == null)
+            {
+                _hover.Hide();
+                return;
+            }
+
+            var screen = mouse.position.ReadValue();
+            // 正交相机下 x/y 与 z 无关；把 z 放回世界原点，结果只取 x/y。
+            var world = ViewCamera.ScreenToWorldPoint(
+                new Vector3(screen.x, screen.y, -ViewCamera.transform.position.z));
+            var cell = new Cell(Mathf.RoundToInt(world.x), Mathf.RoundToInt(world.y));
+            if (!run.Board.InBounds(cell))
+            {
+                _hover.Hide();
+                return;
+            }
+
+            // 棋盘格子中心在整数坐标；提示框默认出现在鼠标右上方。
+            _hover.Show(run, cell, new Vector3(world.x + 0.6f, world.y + 0.4f, 0f));
+        }
+#endif
 
         private void RecordRunEnd()
         {

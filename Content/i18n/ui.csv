@@ -54,3 +54,23 @@ unit.boss_a5,A5 守关者,A5 Warden
 unit.boss_b5,B5 守关者,B5 Warden
 unit.sword,剑士,Swordsman
 unit.bow,弓手,Archer
+ui.debug.head,玩家·蛇头,Player head
+ui.debug.body,玩家·身体节 #{0},Player body #{0}
+ui.debug.position,"位置 ({0},{1})","Pos ({0},{1})"
+ui.debug.facing,朝向 {0},Facing {0}
+ui.debug.equipment,装备 {0},Equipment {0}
+ui.debug.enemy,敌人 {0},Enemy {0}
+ui.debug.enemy.boss,Boss 敌人 {0},Boss enemy {0}
+ui.debug.intent,意图 {0},Intent {0}
+ui.debug.charge,蓄力剩余 {0},Charge left {0}
+ui.debug.recover,后摇剩余 {0},Recovery left {0}
+ui.debug.telegraph,预警 {0},Telegraph {0}
+ui.debug.none,无,none
+ui.debug.weapon,武器 {0},Weapon {0}
+ui.debug.pickup,道具 {0},Item {0}
+ui.debug.pickup.name,道具 {0}（{1}）,Item {0} ({1})
+ui.debug.portal,"传送门 ({0},{1})","Portal ({0},{1})"
+ui.debug.dir.up,上,up
+ui.debug.dir.down,下,down
+ui.debug.dir.left,左,left
+ui.debug.dir.right,右,right

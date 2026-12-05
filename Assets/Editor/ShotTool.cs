@@ -84,6 +84,16 @@ else if (screen == "boss")
                 }
                 else if (screen == "shop") overlay.Show(OverlayText.Shop(session.Shop, session.Stats, localization));
                 else if (screen == "meta") overlay.Show(OverlayText.Meta(meta, content.Progression, localization));
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                else if (screen == "hover")
+                {
+                    // 强制打开开发期悬停提示：默认 A1 的敌人格，没有敌人时退回蛇头。
+                    var tooltip = DebugHoverTooltip.Create(null, palette, localization);
+                    var target = session.Run.Enemies.Count > 0 ? session.Run.Enemies[0] : session.Run.Player;
+                    var cell = target.Position;
+                    tooltip.Show(session.Run, cell, new Vector3(cell.X + 0.6f, cell.Y + 0.4f, 0f));
+                }
+#endif
 
                 var png = Render(camera, width, height);
                 var full = Path.GetFullPath(path);

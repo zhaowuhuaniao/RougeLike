@@ -1235,3 +1235,13 @@ SELFTEST PASSED 108
 ### 45.4 数值观察（未改数值）
 
 按当前数据（剑士每 4 个环境阶段出手一次、身体每回合回 0.5）：改前每刀 1 点 < 两次出手之间回血 2 点，身体节面对单只剑士永远打不死；改后每刀 2 点 = 回血 2 点，单只剑士仍刚好打平，只有多个敌人叠加命中或更密集的攻击节奏才会让身体节真正掉血。要彻底解决「身子一直不消失」，需要另调 `regenPerTurn`、后摇或 `segmentHp`；本轮按要求未动这三项。
+## 46. 鼠标悬停调试工具（2026-12-05）
+
+- `Assets/Screens/DebugHoverTooltip.cs`：Screens 层只负责“给 RunState + 格子 + 锚点，画信息框”；整文件 `#if UNITY_EDITOR || DEVELOPMENT_BUILD`。
+- `GameBootstrap`：读鼠标世界坐标 → 格子，`F1` 切换，开场/切关/商店面板时自动隐藏；输入与开关留在 Game 层。
+- `ShotTool`：新增 `--shot hover`，强制指向 A1 敌人格，便于截图回归。
+- 悬停优先级：蛇头 → 身体节（最靠头）→ 敌人（含 Boss 足迹）→ 拾取物 → 传送门。
+- 信息：HP、位置、朝向、武器/冷却、意图/蓄力/后摇/预警、装备、道具名、传送门位置。
+- 文案：新增 20 条 `ui.debug.*`（中英齐全），`--check` 现在 75 个 key。
+
+验证：compile 0 / check OK（75 key）/ selftest 108 / test-checks 19 / simulate 两次一致 / `--shot hover` OK / smoke OK。截图：`out\hover.png`。
