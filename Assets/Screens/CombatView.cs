@@ -140,6 +140,7 @@ namespace Rougelike.Screens
             }
 
             _seen.Clear();
+            if (run.PortalOpen) Place("portal", run.Portal.Value, _palette.Stairs, 0.9f, null);
             var headSprite = _library?.Get(SpriteLibrary.HeadKey(run.Player.Facing));
             Place("head", run.Player.Position, _palette.SnakeHead, 1f, headSprite);
 
@@ -218,7 +219,14 @@ namespace Rougelike.Screens
             }
 
             foreach (var entry in _entries.Values)
+            {
                 entry.Renderer.color = entry.FlashUntil > Time.time ? Color.white : entry.BaseColor;
+                if (entry.Renderer.name == "portal" && entry.Renderer.enabled)
+                {
+                    var pulse = 0.85f + 0.08f * Mathf.Sin(Time.time * 6f);
+                    entry.Renderer.transform.localScale = Vector3.one * pulse;
+                }
+            }
 
             if (_fadeDirection != 0 && _fade != null)
             {

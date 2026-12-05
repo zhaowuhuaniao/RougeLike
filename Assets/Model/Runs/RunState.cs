@@ -48,7 +48,25 @@ public EquipmentDatabase Equipment { get; set; }
 
         public ItemDatabase Items { get; set; }
 
-        public List<Pickup> Pickups { get; } = new List<Pickup>();
+public List<Pickup> Pickups { get; } = new List<Pickup>();
+
+        /// <summary>Portal cell, opened once the level is cleared.</summary>
+        public Cell? Portal { get; private set; }
+
+        public bool PortalOpen => Portal.HasValue;
+
+        public bool PortalEntered { get; private set; }
+
+        public void OpenPortal(Cell cell)
+        {
+            Portal = cell;
+        }
+
+        public void EnterPortal()
+        {
+            if (!PortalOpen) return;
+            PortalEntered = true;
+        }
 
         /// <summary>Player actions left this turn (1 normally, 2 while a banana buff is active).</summary>
         public int ActionsLeft { get; private set; } = 1;

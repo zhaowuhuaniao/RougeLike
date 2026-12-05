@@ -40,6 +40,7 @@ namespace Rougelike.ModelHarness
             TravelAndPickupTests();
             ItemTests();
             ItemPlacementTests();
+            PortalTests();
             PathfinderTests();
             SaveTests();
             LocalizationTests();
@@ -172,6 +173,40 @@ namespace Rougelike.ModelHarness
                 Damage = 1, Cooldown = 0, Range = 1
             });
             return new RunState(board, player, new[] { enemy }, 1);
+        }
+        private static void PortalTests()
+        {
+            Check("portal.closed-until-clear", () =>
+            {
+                var run = SkirmishRun(new Cell(2, 2), new Cell(6, 2));
+                return run.PortalOpen ? "portal open before clearing" : null;
+            });
+
+            Check("portal.opens-far-from-spawn", () =>
+            {
+                var run = SkirmishRun(new Cell(2, 2), new Cell(3, 2), enemyHp: 1);
+                var result = new TurnEngine(run).Move(Direction.Right);
+                if (!result.EnemyKilled) return "enemy survived";
+                if (!run.PortalOpen) return "portal did not open";
+                var portal = run.Portal.Value;
+                if (portal == run.Player.Position) return "portal spawned on the player";
+                if (!run.Board.IsOpen(portal)) return "portal is inside a wall";
+                var distance = Math.Abs(portal.X - run.Player.Position.X) + Math.Abs(portal.Y - run.Player.Position.Y);
+                return distance >= 4 ? null : $"portal only {distance} cells away";
+            });
+
+            Check("portal.entry-completes-level", () =>
+            {
+                var run = SkirmishRun(new Cell(2, 2), new Cell(3, 2), enemyHp: 1);
+                var engine = new TurnEngine(run);
+                engine.Move(Direction.Right); // kill, portal opens far away
+                if (!run.PortalOpen) return "portal did not open";
+
+                run.OpenPortal(new Cell(2, 2));
+                engine.Move(Direction.Up);
+                engine.Move(Direction.Down);
+                return run.PortalEntered ? null : "stepping on the portal did not complete the level";
+            });
         }
         private static void ItemPlacementTests()
         {

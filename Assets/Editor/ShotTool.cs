@@ -58,7 +58,16 @@ namespace Rougelike.EditorTools
                 var hud = CombatHud.Create(null, localization, session.Run.Board.Rows, palette);
 hud.Render(session.Run, session.ChapterId, session.LevelId);
                 var overlay = CombatOverlay.Create(null, session.Run.Board.Rows, palette);
-                if (screen == "shop") overlay.Show(OverlayText.Shop(session.Shop, session.Stats, localization));
+if (screen == "portal")
+                {
+                    var engine = session.Engine;
+                    var guard = 0;
+                    while (session.Run.Status == RunStatus.Playing && guard++ < 400)
+                        engine.Move(CombatSimulator.ChooseDirection(session.Run));
+                    view.Render(session.Run, animate: false);
+                    hud.Render(session.Run, session.ChapterId, session.LevelId);
+                }
+                else if (screen == "shop") overlay.Show(OverlayText.Shop(session.Shop, session.Stats, localization));
                 else if (screen == "meta") overlay.Show(OverlayText.Meta(meta, content.Progression, localization));
 
                 var png = Render(camera, width, height);

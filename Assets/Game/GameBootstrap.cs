@@ -45,6 +45,8 @@ namespace Rougelike.Game
         public string StartupError { get; private set; }
         public bool RunRecorded { get; private set; }
 
+        private bool _transitioning;
+
         private void Awake() => Build();
 
         private void Update()
@@ -135,6 +137,7 @@ namespace Rougelike.Game
 
             if (Session.Run.Status == RunStatus.Dead) RecordRunEnd();
             if (Session.IsAtEnding) ShowEnding();
+            else if (Session.Run.PortalEntered && Session.HasNextLevel) AdvanceLevel();
             return result;
         }
 
@@ -149,12 +152,14 @@ namespace Rougelike.Game
 
         public bool AdvanceLevel()
         {
-            if (Session == null || Session.Run.Status != RunStatus.Cleared || !Session.HasNextLevel) return false;
+            if (_transitioning || Session == null || Session.Run.Status != RunStatus.Cleared || !Session.HasNextLevel) return false;
+            _transitioning = true;
             _view?.FadeOut(() =>
             {
                 Session.TryAdvance();
                 RebuildViews();
                 _view?.FadeIn();
+                _transitioning = false;
             });
             return true;
         }
@@ -207,11 +212,8 @@ public void ShowShop()
             else if (keyboard.leftArrowKey.wasPressedThisFrame || keyboard.aKey.wasPressedThisFrame) Step(Direction.Left);
             else if (keyboard.rightArrowKey.wasPressedThisFrame || keyboard.dKey.wasPressedThisFrame) Step(Direction.Right);
 
-if (keyboard.enterKey.wasPressedThisFrame || keyboard.nKey.wasPressedThisFrame)
-            {
-                if (Session.IsAtEnding) StartRun(Session.Seed + 1);
-                else AdvanceLevel();
-            }
+if ((keyboard.enterKey.wasPressedThisFrame || keyboard.nKey.wasPressedThisFrame) && Session.IsAtEnding)
+                StartRun(Session.Seed + 1);
 if (keyboard.rKey.wasPressedThisFrame) StartRun(seed++);
             if (keyboard.sKey.wasPressedThisFrame) { if (_overlayMode == "shop") HideOverlay(); else ShowShop(); }
             if (keyboard.mKey.wasPressedThisFrame) { if (_overlayMode == "meta") HideOverlay(); else ShowMeta(); }

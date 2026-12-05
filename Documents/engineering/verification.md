@@ -429,3 +429,22 @@ SELFTEST PASSED 61
 - 动画不阻塞逻辑：Model 仍然一帧内算完，补间只发生在表现层；`--shot` 走静态渲染，不受影响。
 
 验证：compile 0 / check OK / selftest 61 / shot OK / smoke OK（batchmode 下 Update 正常、无异常）。
+## 27. 传送门代替 Enter 进关（2026-12-05）
+
+- 清空本层敌人后，`PortalPlacement` 用 BFS 找**离玩家最远**的可走格（排除自己、敌人、拾取物），在该格开传送门；
+- 传送门没开之前玩家不能走？不，清层后仍可自由移动去门口（`TurnEngine` 允许 `Cleared && !PortalEntered` 继续行动）；
+- 蛇头走到传送门格 → `PortalEntered = true` → `GameBootstrap.Step` 触发 `AdvanceLevel()`（黑场淡出 → 下一关 → 淡入）；
+- `Enter` 不再进关，只在结局画面用来开新局；
+- HUD 文案改为「本层清空 — 走进传送门」；
+- 传送门用蓝色方块 + 呼吸缩放（`CombatView` 里 `portal` 精灵按 `sin(t*6)` 缩放），暂无美术素材。
+
+`--selftest` 新增 3 条，总数 64：
+
+```
+  PASS portal.closed-until-clear
+  PASS portal.opens-far-from-spawn
+  PASS portal.entry-completes-level
+SELFTEST PASSED 64
+```
+
+`--shot portal` 可以先自动打到清层再截图（`out\portal.png`：右上角蓝色传送门，HUD 显示「走进传送门」）。

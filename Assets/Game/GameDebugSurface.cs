@@ -193,6 +193,9 @@ state["actionsLeft"] = run.ActionsLeft;
                 pickups.Add(new JsonObject { ["id"] = pickup.ItemId, ["cell"] = CellJson(pickup.Position) });
             state["pickups"] = pickups;
 
+state["portal"] = run.Portal.HasValue ? (object)CellJson(run.Portal.Value) : null;
+            state["portalEntered"] = run.PortalEntered;
+
             state["weapon"] = run.PlayerWeapon?.Def.Id;
             state["weaponCooldown"] = run.PlayerWeapon?.CooldownRemaining ?? 0;
 

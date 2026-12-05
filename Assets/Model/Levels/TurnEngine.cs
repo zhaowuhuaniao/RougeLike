@@ -46,7 +46,8 @@ namespace Rougelike.Model
 
         public CombatTurnResult Move(Direction direction)
         {
-            if (_run.Status != RunStatus.Playing || _run.ActionsLeft <= 0)
+            var canWalkToPortal = _run.Status == RunStatus.Cleared && !_run.PortalEntered;
+            if ((_run.Status != RunStatus.Playing && !canWalkToPortal) || _run.ActionsLeft <= 0)
                 return Snapshot(false, false, false, 0, 0, 0);
 
             var aliveBefore = CountAlive();
@@ -93,7 +94,17 @@ namespace Rougelike.Model
             }
 
             if (!_run.Player.IsAlive) _run.End(RunStatus.Dead);
-            else if (!HasLivingEnemies()) _run.End(RunStatus.Cleared);
+else if (!HasLivingEnemies())
+            {
+                _run.End(RunStatus.Cleared);
+                if (!_run.PortalOpen)
+                {
+                    var portal = PortalPlacement.Choose(_run);
+                    if (portal.HasValue) _run.OpenPortal(portal.Value);
+                }
+            }
+
+            if (_run.PortalOpen && _run.Player.Position == _run.Portal.Value) _run.EnterPortal();
 
             return Snapshot(moved, attacked, killed, damageToEnemy, damageToPlayer, shotsFired);
         }

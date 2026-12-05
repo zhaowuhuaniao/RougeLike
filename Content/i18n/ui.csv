@@ -19,7 +19,7 @@ ui.combat.hp,HP {0}/{1},HP {0}/{1}
 ui.combat.turn,回合 {0},Turn {0}
 ui.combat.weapon,武器 {0} 冷却 {1},Weapon {0} CD {1}
 ui.combat.intents,敌人：{0},Intents: {0}
-ui.combat.cleared,本层清空 — 按 Enter 前进,Cleared - press Enter
+ui.combat.cleared,本层清空 — 走进传送门,Cleared - enter the portal
 ui.combat.dead,已死亡 — 按 R 重开,Dead - press R
 ui.intent.idle,待机,idle
 ui.intent.move,移动,move
