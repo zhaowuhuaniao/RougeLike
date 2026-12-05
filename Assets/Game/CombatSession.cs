@@ -89,7 +89,7 @@ namespace Rougelike.Game
             ChapterId = entry.Chapter;
             LevelId = entry.Level;
             Content.Levels.TryGet(LevelId, out var level);
-            Run = LevelBuilder.Create(level, _config, Content.Weapons, Seed + index, _carryHp);
+            Run = LevelBuilder.Create(level, _config, Content.Weapons, Seed + index, _carryHp, Content.Equipment);
             Engine = new TurnEngine(Run);
         }
     }

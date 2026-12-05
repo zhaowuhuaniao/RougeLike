@@ -375,3 +375,19 @@ SELFTEST PASSED 53
 - `Segment.EquipmentId` 是唯一挂点；`EquipmentService.Equip` 写入槽位后调用 `Actor.RecomputeEquipment` 从所有槽位重算 `BonusAttack/BonusDefense`，伤害公式改用 `EffectiveAttack/EffectiveDefense`。
 - `SnakeBody.RemoveDead` 会把死亡节上的装备作为 `DroppedItem` 返回（拾取流程尚未接）。
 - 调试动作新增 `equip`（`segment` + `id`），`/state` 的每节身体带 `equipment`。
+## 24. 子弹飞行与装备拾取（2026-12-05）
+
+`--selftest` 新增 3 条，总数 56：
+
+```
+  PASS bullet.player-bullet-travels-ten-cells
+  PASS equipment.pickup-on-head-step
+  PASS equipment.segment-death-drops-to-floor
+SELFTEST PASSED 56
+```
+
+- 按确认：**玩家子弹每回合推进 10 格**（`weapons.json` 的 `playerCellsPerTurn`），不再即时结算；本回合发射的子弹当回合飞 10 格，跨回合继续飞，撞墙/超射程消失，穿透计数照旧。
+- 装备拾取：蛇头走进掉落物所在格 → 自动放进第一个空身体槽并重算被动加成；没有空槽就留在地上。
+- 节死亡掉落：`AdvanceEnemyBullets` 击杀身体节时把 `DroppedItem` 放进 `RunState.Drops`（只在本关存在，进下一关由新 `RunState` 清空）。
+
+验证：compile 0 / check OK（43 key）/ shot OK / smoke OK（test 模式、隔离存档）。

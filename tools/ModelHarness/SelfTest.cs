@@ -37,6 +37,7 @@ namespace Rougelike.ModelHarness
             ProgressionTests();
             ShopTests();
             EquipmentTests();
+            TravelAndPickupTests();
             PathfinderTests();
             SaveTests();
             LocalizationTests();
@@ -169,6 +170,69 @@ namespace Rougelike.ModelHarness
                 Damage = 1, Cooldown = 0, Range = 1
             });
             return new RunState(board, player, new[] { enemy }, 1);
+        }
+        private static void TravelAndPickupTests()
+        {
+            Check("bullet.player-bullet-travels-ten-cells", () =>
+            {
+                var board = new Board(16, 9);
+                var player = new Actor("player", ActorKind.Player, new Cell(1, 3), 10, 2, 0, null, Direction.Up);
+                var enemy = new Actor("enemy", ActorKind.Enemy, new Cell(14, 4), 6, 0, 0);
+                var weapon = new WeaponDef
+                {
+                    Id = "travel_bow", NameKey = "weapon.bow", Kind = WeaponKind.Ranged,
+                    Damage = 2, Cooldown = 5, Range = 20, PlayerCellsPerTurn = 10
+                };
+                var run = new RunState(board, player, new[] { enemy }, 1, new CombatConfig(), new WeaponState(weapon));
+                var engine = new TurnEngine(run);
+
+                engine.Move(Direction.Up);
+                if (enemy.Hp != 6) return $"hp after turn 1 was {enemy.Hp} (bullet should still be flying)";
+                engine.Move(Direction.Down);
+                return enemy.Hp == 4 ? null : $"hp after turn 2 was {enemy.Hp}";
+            });
+
+            Check("equipment.pickup-on-head-step", () =>
+            {
+                var content = ContentBundle.Load(_contentRootForTests, out var error);
+                if (content == null) return error;
+                var board = new Board(8, 6);
+                var segment = new Segment(new Cell(1, 2), Direction.Right, 8);
+                var player = new Actor("player", ActorKind.Player, new Cell(2, 2), 10, 2, 0,
+                    new SnakeBody(new[] { segment }), Direction.Right);
+                var run = new RunState(board, player, new Actor[0], 1, new CombatConfig(), null)
+                {
+                    Equipment = content.Equipment
+                };
+                run.Drops.Add(new DroppedItem("eq_spikes", new Cell(3, 2)));
+
+                new TurnEngine(run).Move(Direction.Right);
+                if (run.Drops.Count != 0) return "drop was not consumed";
+                if (segment.EquipmentId != "eq_spikes") return "segment slot was not filled";
+                return player.BonusAttack == 1 ? null : $"bonus attack {player.BonusAttack}";
+            });
+
+            Check("equipment.segment-death-drops-to-floor", () =>
+            {
+                var content = ContentBundle.Load(_contentRootForTests, out var error);
+                if (content == null) return error;
+                var board = new Board(8, 6);
+                var segment = new Segment(new Cell(3, 2), Direction.Right, 8, "eq_spikes");
+                var player = new Actor("player", ActorKind.Player, new Cell(2, 2), 10, 2, 0,
+                    new SnakeBody(new[] { segment }), Direction.Right);
+                var run = new RunState(board, player, new Actor[0], 1, new CombatConfig(), null)
+                {
+                    Equipment = content.Equipment
+                };
+                run.EnemyBullets.Add(new EnemyBullet(new Cell(4, 2), Direction.Left, 8, 5));
+                new TurnEngine(run).AdvanceEnemyBullets();
+
+                if (player.Body.Count != 0) return $"body count {player.Body.Count}";
+                if (run.Drops.Count != 1) return $"drops {run.Drops.Count}";
+                return run.Drops[0].EquipmentId == "eq_spikes" && run.Drops[0].Position == new Cell(3, 2)
+                    ? null
+                    : "drop has wrong id or cell";
+            });
         }
         private static void EquipmentTests()
         {

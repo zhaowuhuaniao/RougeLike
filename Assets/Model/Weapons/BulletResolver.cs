@@ -49,6 +49,27 @@ namespace Rougelike.Model
         public static int Fire(RunState run, Cell start, Direction direction, WeaponDef weapon)
             => FireVector(run, start, AngleOf(direction), weapon);
 
+public static PlayerBullet Spawn(Cell start, double angleDegrees, WeaponDef weapon)
+        {
+            var radians = angleDegrees * Math.PI / 180.0;
+            var cos = Math.Cos(radians);
+            var sin = Math.Sin(radians);
+            int dx = 0, dy = 0;
+            if (Math.Abs(cos) >= Math.Abs(sin)) dx = cos >= 0 ? 1 : -1;
+            else dy = sin >= 0 ? 1 : -1;
+
+            return new PlayerBullet
+            {
+                Position = start,
+                Dx = dx,
+                Dy = dy,
+                Damage = weapon.Damage,
+                Pierce = weapon.Pierce,
+                RangeLeft = weapon.Range,
+                Speed = Math.Max(1, weapon.PlayerCellsPerTurn)
+            };
+        }
+
         public static double AngleOf(Direction direction)
         {
             switch (direction)
@@ -124,6 +145,18 @@ namespace Rougelike.Model
                 if (enemy.IsAlive && enemy.Position == cell) return enemy;
             return null;
         }
+    }
+
+/// <summary>A player projectile that keeps flying across turns (10 cells/turn by default).</summary>
+    public sealed class PlayerBullet
+    {
+        public Cell Position;
+        public int Dx;
+        public int Dy;
+        public int Damage;
+        public int Pierce;
+        public int RangeLeft;
+        public int Speed;
     }
 
     /// <summary>An enemy bullet: one cell per turn, persists across turns until it hits or hits a wall.</summary>

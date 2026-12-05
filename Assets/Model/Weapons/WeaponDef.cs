@@ -44,6 +44,9 @@ namespace Rougelike.Model
         public int ChainCount = 1;
         public int ChainRadius = 2;
 
+        /// <summary>Player bullets advance this many cells per turn (GDD: 10).</summary>
+        public int PlayerCellsPerTurn = 10;
+
         public static WeaponDef FromJson(JsonObject root)
         {
             if (root == null) throw new ArgumentNullException(nameof(root));
@@ -64,7 +67,8 @@ namespace Rougelike.Model
                 RadialStartAngle = root.GetDouble("radialStartAngle", 0),
                 RadialArc = root.GetDouble("radialArc", 360),
                 ChainCount = root.GetInt("chainCount", 1),
-                ChainRadius = root.GetInt("chainRadius", 2)
+                ChainRadius = root.GetInt("chainRadius", 2),
+                PlayerCellsPerTurn = root.GetInt("playerCellsPerTurn", 10)
             };
         }
 

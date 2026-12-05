@@ -6,7 +6,7 @@ namespace Rougelike.Model
     /// <summary>Turns an authored level into a runnable RunState.</summary>
     public static class LevelBuilder
     {
-        public static RunState Create(LevelDef level, GameConfig config, WeaponDatabase weapons, int seed, int startHp = -1)
+        public static RunState Create(LevelDef level, GameConfig config, WeaponDatabase weapons, int seed, int startHp = -1, EquipmentDatabase equipment = null)
         {
             if (level == null) throw new ArgumentNullException(nameof(level));
             if (config == null) throw new ArgumentNullException(nameof(config));
@@ -40,7 +40,10 @@ namespace Rougelike.Model
                 enemies.Add(enemy);
             }
 
-            return new RunState(board, player, enemies, seed, combat, playerWeapon);
+            return new RunState(board, player, enemies, seed, combat, playerWeapon)
+            {
+                Equipment = equipment
+            };
         }
     }
 }

@@ -70,6 +70,7 @@ namespace Rougelike.Model
                 {
                     _run.Player.MoveTo(target, direction);
                     moved = true;
+                    PickUpAt(_run.Player.Position);
                 }
             }
 
@@ -78,6 +79,7 @@ namespace Rougelike.Model
             if (moved || attacked)
             {
                 shotsFired = FirePlayerWeapon();
+                AdvancePlayerBullets();
                 damageToPlayer = ResolveEnvironment();
                 _run.AdvanceTurn();
                 _run.PlayerWeapon?.Tick();
@@ -107,7 +109,14 @@ namespace Rougelike.Model
             {
                 for (var i = 0; i < perAngle; i++)
                 {
-                    BulletResolver.FireVector(_run, _run.Player.Position, angle, weapon.Def);
+                    if (weapon.Def.Bullet == BulletType.Projectile)
+                    {
+                        _run.PlayerBullets.Add(BulletResolver.Spawn(_run.Player.Position, angle, weapon.Def));
+                    }
+                    else
+                    {
+                        BulletResolver.FireVector(_run, _run.Player.Position, angle, weapon.Def);
+                    }
                     fired++;
                 }
             }
@@ -278,13 +287,67 @@ namespace Rougelike.Model
                 var body = _run.Player.Body;
                 if (body != null && body.DamageAt(bullet.Position, bullet.Damage, area: false) > 0)
                 {
-                    body.RemoveDead();
+                    _run.Drops.AddRange(body.RemoveDead());
                     _run.EnemyBullets.RemoveAt(i);
                 }
             }
             return damageToPlayer;
         }
 
+        /// <summary>Moves every player bullet up to its speed and resolves hits along the way.</summary>
+        public int AdvancePlayerBullets()
+        {
+            var hits = 0;
+            for (var i = _run.PlayerBullets.Count - 1; i >= 0; i--)
+            {
+                var bullet = _run.PlayerBullets[i];
+                var consumed = false;
+                for (var step = 0; step < bullet.Speed && !consumed; step++)
+                {
+                    bullet.Position = new Cell(bullet.Position.X + bullet.Dx, bullet.Position.Y + bullet.Dy);
+                    bullet.RangeLeft--;
+                    if (_run.Board.IsWall(bullet.Position) || bullet.RangeLeft < 0)
+                    {
+                        consumed = true;
+                        break;
+                    }
+
+                    var enemy = EnemyAt(bullet.Position);
+                    if (enemy == null) continue;
+                    enemy.TakeDamage(bullet.Damage);
+                    hits++;
+                    if (bullet.Pierce <= 0) consumed = true;
+                    else bullet.Pierce--;
+                }
+                if (consumed) _run.PlayerBullets.RemoveAt(i);
+            }
+            return hits;
+        }
+
+        /// <summary>Head stepping onto a drop picks it up into the first empty body slot.</summary>
+        private void PickUpAt(Cell cell)
+        {
+            for (var i = _run.Drops.Count - 1; i >= 0; i--)
+            {
+                var drop = _run.Drops[i];
+                if (drop.Position != cell) continue;
+                if (!TryEquipToFreeSlot(drop.EquipmentId)) continue;
+                _run.Drops.RemoveAt(i);
+            }
+        }
+
+        private bool TryEquipToFreeSlot(string equipmentId)
+        {
+            var body = _run.Player.Body;
+            if (body == null || _run.Equipment == null) return false;
+            for (var i = 0; i < body.Count; i++)
+            {
+                if (!string.IsNullOrEmpty(body.Segments[i].EquipmentId)) continue;
+                if (!EquipmentService.Equip(_run.Player, i, equipmentId, _run.Equipment)) continue;
+                return true;
+            }
+            return false;
+        }
         private static Direction? DirectionToward(Cell from, Cell to)
         {
             if (from.Y == to.Y && from.X != to.X) return to.X > from.X ? Direction.Right : Direction.Left;

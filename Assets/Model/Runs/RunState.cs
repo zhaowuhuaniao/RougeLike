@@ -40,6 +40,12 @@ namespace Rougelike.Model
         public WeaponState PlayerWeapon { get; }
         public List<EnemyBullet> EnemyBullets { get; } = new List<EnemyBullet>();
 
+        public List<PlayerBullet> PlayerBullets { get; } = new List<PlayerBullet>();
+
+        public List<DroppedItem> Drops { get; } = new List<DroppedItem>();
+
+        public EquipmentDatabase Equipment { get; set; }
+
         public Actor ActorAt(Cell cell)
         {
             if (Player.IsAlive && Player.Position == cell) return Player;
