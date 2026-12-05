@@ -381,6 +381,42 @@ private static void BossTests()
                 level.Enemies[0].X = original;
                 return invalid != null && invalid.Contains("not floor") ? null : $"validation said '{invalid}'";
             });
+
+            Check("boss.charge-one-telegraph-turn", () =>
+            {
+                var content = ContentBundle.Load(_contentRootForTests, out var error);
+                if (content == null) return error;
+                if (!content.Units.TryGet("unit_boss_a5", out var unit)) return "unit_boss_a5 missing";
+
+                // Boss 用真实的 unit_boss_a5 行为树：走一步进射程 → 同一环境阶段蓄力 → 下个阶段出手。
+                var board = new Board(10, 8);
+                var player = new Actor("player", ActorKind.Player, new Cell(2, 2), 30, 2, 0);
+                var boss = new Actor("boss", ActorKind.Enemy, new Cell(4, 2),
+                    unit.Hp ?? content.Config.Combat.BossHp, unit.Attack ?? content.Config.Combat.BossAttack, 0)
+                {
+                    Size = 2,
+                    Behavior = unit.Behavior
+                };
+                boss.Weapon = new WeaponState(new WeaponDef
+                {
+                    Id = "boss_melee", NameKey = "weapon.sword", Kind = WeaponKind.Melee,
+                    Damage = boss.Attack, Cooldown = 0, Range = 1
+                });
+                var run = new RunState(board, player, new[] { boss }, 1, new CombatConfig(), null);
+                var engine = new TurnEngine(run);
+
+                var moved = engine.Wait();
+                if (boss.Position != new Cell(3, 2)) return $"boss at {boss.Position}, expected 3,2";
+                if (moved.DamageToPlayer != 0) return $"move phase dealt {moved.DamageToPlayer} damage";
+                if (boss.ChargeRemaining != 1 || boss.Intent != EnemyIntent.Charge)
+                    return $"boss charge {boss.ChargeRemaining}/{boss.Intent} after moving into range";
+                if (boss.TelegraphDirection != Direction.Left)
+                    return $"boss telegraph {boss.TelegraphDirection?.ToString() ?? "null"}";
+
+                var hit = engine.Wait();
+                if (hit.DamageToPlayer != 4) return $"boss damage {hit.DamageToPlayer}, expected 4";
+                return run.Player.Hp == 26 ? null : $"player hp {run.Player.Hp}, expected 26";
+            });
         }
     }
 }

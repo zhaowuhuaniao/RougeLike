@@ -16,6 +16,9 @@
     <!-- The Model and the engine-free half of the shared layer are compiled from the
          Unity project itself, so the CLI can never drift from what the game runs. -->
     <Compile Include="../../Assets/Model/**/*.cs" LinkBase="Model" />
+    <!-- CombatSession 是跨关携带规则的组合根，本身不引用 UnityEngine；
+         编译进来后自检可以直接验证真实的 TryAdvance / LoadIndex 路径。 -->
+    <Compile Include="../../Assets/Game/CombatSession.cs" LinkBase="Game" />
     <Compile Include="../../Packages/com.rougelike.core/Runtime/**/*.cs" LinkBase="Core" />
     <Compile Include="*.cs" />
     <Compile Include="Tests/**/*.cs" LinkBase="Tests" />

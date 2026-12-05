@@ -6,7 +6,12 @@ namespace Rougelike.Model
     /// <summary>把手写的关卡定义变成可运行的 RunState。</summary>
     public static class LevelBuilder
     {
-        public static RunState Create(LevelDef level, GameConfig config, WeaponDatabase weapons, int seed, int startHp = -1, EquipmentDatabase equipment = null, ItemDatabase items = null, UnitDatabase units = null)
+        /// <summary>
+        /// 构建一张可运行的关卡。bodyLength / segmentEquipment 用于跨关携带蛇身：
+        /// 不传（或 bodyLength &lt;= 0）时沿用本关配置的 BodyLength，装备为空，
+        /// 与本关每次重建身体的旧行为一致。
+        /// </summary>
+        public static RunState Create(LevelDef level, GameConfig config, WeaponDatabase weapons, int seed, int startHp = -1, EquipmentDatabase equipment = null, ItemDatabase items = null, UnitDatabase units = null, int bodyLength = -1, IReadOnlyList<string> segmentEquipment = null)
         {
             if (level == null) throw new ArgumentNullException(nameof(level));
             if (config == null) throw new ArgumentNullException(nameof(config));
@@ -17,13 +22,15 @@ namespace Rougelike.Model
                 for (var x = 0; x < level.Width; x++)
                     if (level.Rows[y][x] == '#') board.SetWall(new Cell(x, y), true);
 
-            var segments = new List<Segment>();
-            for (var i = 0; i < combat.BodyLength - 1; i++)
-                segments.Add(new Segment(new Cell(level.PlayerX - (i + 1), level.PlayerY), Direction.Right, combat.SegmentHp));
+            // 跨关时沿用上一关的总长度与各节装备；没有携带信息则取本关配置。
+            var totalLength = bodyLength > 0 ? bodyLength : combat.BodyLength;
+            var body = BodyCarry.Rebuild(board, new Cell(level.PlayerX, level.PlayerY), combat.SegmentHp, totalLength, segmentEquipment);
 
             var player = new Actor("player", ActorKind.Player,
                 new Cell(level.PlayerX, level.PlayerY), startHp > 0 ? startHp : combat.PlayerHp, combat.PlayerAttack, combat.PlayerDefense,
-                new SnakeBody(segments));
+                body);
+            // 装备 id 已随身体节带过来，这里重建被动加成，保证跨关后攻防立即生效。
+            player.RecomputeEquipment(equipment);
 
             WeaponState playerWeapon = null;
             if (weapons != null && weapons.TryGet(combat.PlayerWeapon, out var playerDef))

@@ -48,16 +48,13 @@ namespace Rougelike.ModelHarness
 
                 var first = engine.Move(Direction.Down); // 玩家撞陪练，推进环境阶段
                 if (!first.Attacked) return "player did not bump the training enemy";
-                if (enemy.ChargeRemaining != 2 || enemy.Intent != EnemyIntent.Charge)
+                if (enemy.ChargeRemaining != 1 || enemy.Intent != EnemyIntent.Charge)
                     return $"E0 charge {enemy.ChargeRemaining}/{enemy.Intent}";
 
-                engine.Move(Direction.Down); // 继续蓄力
-                if (enemy.ChargeRemaining != 1) return $"charge {enemy.ChargeRemaining} after E1";
-
-                var third = engine.Move(Direction.Down); // 出手
+                var second = engine.Move(Direction.Down); // 下一个环境阶段就出手
                 if (run.Player.Hp != 10) return $"head took damage (hp {run.Player.Hp})";
                 if (Math.Abs(segment.Hp - 5f) > 0.001f) return $"body hp {segment.Hp}, expected 5";
-                if (third.DamageToPlayer != 3) return $"damage accumulator {third.DamageToPlayer}, expected 3";
+                if (second.DamageToPlayer != 3) return $"damage accumulator {second.DamageToPlayer}, expected 3";
                 return null;
             });
 
@@ -67,16 +64,15 @@ namespace Rougelike.ModelHarness
                 var run = EnemyBodyRun(new Cell(2, 2), new[] { segment }, new Cell(1, 3), new Cell(2, 1));
                 var engine = new TurnEngine(run);
 
-                engine.Move(Direction.Down);
-                engine.Move(Direction.Down);
-                var third = engine.Move(Direction.Down);
+                engine.Move(Direction.Down); // 起手蓄力
+                var second = engine.Move(Direction.Down); // 下一个环境阶段出手
 
                 if (run.Player.Hp != 10) return $"head took damage (hp {run.Player.Hp})";
                 if (run.Player.Body.Count != 0) return $"body count {run.Player.Body.Count}";
                 if (run.Drops.Count != 1) return $"drops {run.Drops.Count}";
                 if (run.Drops[0].EquipmentId != "eq_spikes") return $"drop id {run.Drops[0].EquipmentId}";
                 if (run.Drops[0].Position != new Cell(1, 2)) return $"drop at {run.Drops[0].Position}";
-                return third.DamageToPlayer == 2 ? null : $"damage accumulator {third.DamageToPlayer}, expected 2";
+                return second.DamageToPlayer == 2 ? null : $"damage accumulator {second.DamageToPlayer}, expected 2";
             });
 
             Check("enemy.ranged-targets-body-in-line", () =>
@@ -87,11 +83,14 @@ namespace Rougelike.ModelHarness
                     enemyAttack: 2, weaponKind: WeaponKind.Ranged);
                 var engine = new TurnEngine(run);
 
-                for (var turn = 0; turn < 5; turn++) engine.Move(Direction.Down);
+                engine.Move(Direction.Down); // 起手蓄力
+                engine.Move(Direction.Down); // 下一个环境阶段朝身体节发射
 
                 if (run.Player.Hp != 10) return $"head took damage (hp {run.Player.Hp})";
-                if (Math.Abs(segment.Hp - 6f) > 0.001f) return $"body hp {segment.Hp}, expected 6";
-                return run.EnemyBullets.Count == 1 ? null : $"bullets {run.EnemyBullets.Count}, expected 1 in flight";
+                if (Math.Abs(segment.Hp - 8f) > 0.001f) return $"body hp {segment.Hp}, expected 8 before the bullet arrives";
+                return run.EnemyBullets.Count == 1 && run.EnemyBullets[0].Position == new Cell(4, 3)
+                    ? null
+                    : $"bullets {run.EnemyBullets.Count}, expected 1 in flight at 4,3";
             });
 
             Check("enemy.never-steps-onto-player-body", () =>
@@ -116,21 +115,53 @@ namespace Rougelike.ModelHarness
 
                 var first = engine.Move(Direction.Down);
                 if (!first.Attacked) return "player did not bump the training enemy";
-                if (enemy.ChargeRemaining != 2 || enemy.Intent != EnemyIntent.Charge)
+                if (enemy.ChargeRemaining != 1 || enemy.Intent != EnemyIntent.Charge)
                     return $"E0 charge {enemy.ChargeRemaining}/{enemy.Intent}";
                 if (run.Player.Hp != 10) return "player was hit during the first charge turn";
 
-                engine.Move(Direction.Down);
-                if (enemy.ChargeRemaining != 1 || enemy.Intent != EnemyIntent.Charge)
-                    return $"E1 charge {enemy.ChargeRemaining}/{enemy.Intent}";
-                if (run.Player.Hp != 10) return "player was hit during the second charge turn";
-
-                var third = engine.Move(Direction.Down);
+                var second = engine.Move(Direction.Down);
                 if (run.Player.Hp != 7) return $"head hp {run.Player.Hp} after the hit, expected 7";
-                if (third.DamageToPlayer != 3) return $"damage accumulator {third.DamageToPlayer}, expected 3";
-                if (enemy.ChargeRemaining != 2 || enemy.Intent != EnemyIntent.Charge)
+                if (second.DamageToPlayer != 3) return $"damage accumulator {second.DamageToPlayer}, expected 3";
+                if (enemy.ChargeRemaining != 1 || enemy.Intent != EnemyIntent.Charge)
                     return $"no immediate recharge: {enemy.ChargeRemaining}/{enemy.Intent}";
+                if (enemy.TelegraphDirection != Direction.Left)
+                    return $"telegraph not refreshed after the hit: {enemy.TelegraphDirection?.ToString() ?? "null"}";
                 return run.EnemyBullets.Count == 0 ? null : $"melee spawned {run.EnemyBullets.Count} bullets";
+            });
+
+            Check("enemy.charge-telegraph-direction", () =>
+            {
+                // 四个朝向各起手一次：预警方向必须指向最近的玩家格。
+                var cases = new[]
+                {
+                    (Player: new Cell(2, 2), Enemy: new Cell(6, 2), Expected: Direction.Left),
+                    (Player: new Cell(6, 2), Enemy: new Cell(2, 2), Expected: Direction.Right),
+                    (Player: new Cell(2, 2), Enemy: new Cell(2, 5), Expected: Direction.Down),
+                    (Player: new Cell(2, 5), Enemy: new Cell(2, 2), Expected: Direction.Up)
+                };
+                foreach (var test in cases)
+                {
+                    var run = EnemyRun(test.Player, test.Enemy);
+                    var enemy = run.Enemies[0];
+                    new TurnEngine(run).Wait();
+                    if (!enemy.IsCharging || enemy.ChargeRemaining != 1)
+                        return $"charge {enemy.ChargeRemaining} for expected {test.Expected}";
+                    if (enemy.TelegraphDirection != test.Expected)
+                        return $"telegraph {enemy.TelegraphDirection?.ToString() ?? "null"}, expected {test.Expected}";
+                }
+
+                // 蓄力后玩家移出射线：出手落空，预警方向必须清空。
+                var missRun = EnemyRun(new Cell(2, 2), new Cell(6, 2));
+                var missEnemy = missRun.Enemies[0];
+                var missEngine = new TurnEngine(missRun);
+                missEngine.Wait(); // 起手蓄力
+                if (missEnemy.TelegraphDirection != Direction.Left) return "telegraph missing before the miss";
+                missEngine.Move(Direction.Up); // 玩家离开同一行
+                if (missEnemy.TelegraphDirection != null)
+                    return $"telegraph {missEnemy.TelegraphDirection} after a miss";
+                if (missEnemy.IsCharging) return "charge was not cleared after a miss";
+                if (missRun.EnemyBullets.Count != 0) return $"miss spawned {missRun.EnemyBullets.Count} bullets";
+                return missRun.Player.Hp == 10 ? null : $"player hp {missRun.Player.Hp} after the miss";
             });
         }
     }

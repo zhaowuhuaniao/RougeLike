@@ -239,7 +239,8 @@ state["portal"] = run.Portal.HasValue ? (object)CellJson(run.Portal.Value) : nul
                     ["hp"] = enemy.Hp,
                     ["maxHp"] = enemy.MaxHp,
                     ["intent"] = enemy.Intent.ToString().ToLowerInvariant(),
-                    ["charge"] = enemy.ChargeRemaining
+                    ["charge"] = enemy.ChargeRemaining,
+                    ["telegraph"] = enemy.TelegraphDirection?.ToString().ToLowerInvariant()
                 });
             }
             state["enemies"] = enemies;

@@ -44,8 +44,7 @@ namespace Rougelike.Screens
                 _localization.T("ui.combat.hp", run.Player.Hp, run.Player.MaxHp),
                 _localization.T("ui.combat.turn", run.Turn),
                 _localization.T("ui.combat.weapon", _localization.T(run.PlayerWeapon?.Def.NameKey ?? "-"), run.PlayerWeapon?.CooldownRemaining ?? 0),
-                _localization.T("ui.combat.actions", run.ActionsLeft, 1 + (run.ExtraActionTurns > 0 ? 1 : 0)),
-                _localization.T("ui.combat.skip"));
+                _localization.T("ui.combat.actions", run.ActionsLeft, 1 + (run.ExtraActionTurns > 0 ? 1 : 0)));
 
             var intents = "";
             foreach (var enemy in run.Enemies)
@@ -54,7 +53,11 @@ namespace Rougelike.Screens
                 if (intents.Length > 0) intents += " ";
                 intents += _localization.T("ui.intent." + enemy.Intent.ToString().ToLowerInvariant());
             }
-            _intent.text = _localization.T("ui.combat.intents", intents);
+            // 跳过提示放到第二行末尾：状态行在 960×720 下已经排满，再往后会被裁掉。
+            var skip = run.Status == RunStatus.Playing
+                ? "   " + _localization.T("ui.combat.skip")
+                : string.Empty;
+            _intent.text = _localization.T("ui.combat.intents", intents) + skip;
 
             if (run.Status == RunStatus.Dead) _hint.text = _localization.T("ui.combat.dead");
             else if (run.Status == RunStatus.Cleared) _hint.text = _localization.T("ui.combat.cleared");

@@ -28,6 +28,7 @@ namespace Rougelike.Screens
         private readonly List<string> _seen = new List<string>();
 
         private Sprite _white;
+        private Sprite _arrow;
         private Palette _palette;
         private SpriteLibrary _library;
         private float _tweenTime;
@@ -40,6 +41,8 @@ namespace Rougelike.Screens
             _palette = palette;
             _library = library;
             _white = SpriteFactory.White();
+            // 箭头用背景色描边，避免在浅色地板/白色网格线上“糊成一条线”。
+            _arrow = SpriteFactory.Arrow(_palette?.Background ?? Color.black);
         }
 
         /// <summary>记住每个精灵当前所在格，供下一次 Render 作为补间起点。</summary>
@@ -93,6 +96,15 @@ namespace Rougelike.Screens
                 var color = enemy.IsCharging ? _palette.Hazard : _palette.Food;
                 var offset = (enemy.Size - 1) * 0.5f;
                 Place($"enemy{enemy.Id}", enemy.Position, color, 0.8f * enemy.Size, null, offset);
+
+                // 蓄力预警：敌人中心 + 0.9 * size 的高度画一个四向箭头。
+                // chevron 贴图的质心就是贴图中心，旋转围绕该中心，四向都不会偏向一侧。
+                // 同一帧按当前 TelegraphDirection 摆放/旋转；不蓄力时不会进 _seen，随即隐藏。
+                if (enemy.TelegraphDirection.HasValue)
+                {
+                    Place($"telegraph{enemy.Id}", enemy.Position, Color.white, 0.7f * enemy.Size, _arrow,
+                        offset, TelegraphAngle(enemy.TelegraphDirection.Value), 0.9f * enemy.Size, sortingOrder: 2);
+                }
             }
 
             for (var i = 0; i < run.EnemyBullets.Count; i++)
@@ -153,7 +165,8 @@ namespace Rougelike.Screens
             _tweening = animate;
         }
 
-        private void Place(string id, Cell cell, Color color, float scale, Sprite sprite, float offset = 0f, float angle = 0f)
+        private void Place(string id, Cell cell, Color color, float scale, Sprite sprite, float offset = 0f,
+            float angle = 0f, float verticalOffset = 0f, int sortingOrder = 1)
         {
             if (!_entries.TryGetValue(id, out var entry))
             {
@@ -161,16 +174,18 @@ namespace Rougelike.Screens
                 go.transform.SetParent(_parent, false);
                 var sr = go.AddComponent<SpriteRenderer>();
                 sr.sprite = _white;
-                sr.sortingOrder = 1;
+                sr.sortingOrder = sortingOrder;
                 entry = new Entry { Renderer = sr };
                 _entries[id] = entry;
             }
 
+            // 排序值每帧一起写入，避免同一敌人换用途时被旧的排序层盖住。
+            entry.Renderer.sortingOrder = sortingOrder;
             entry.Renderer.enabled = true;
             entry.Renderer.sprite = sprite ?? _white;
             entry.BaseColor = sprite != null ? Color.white : color;
             entry.Renderer.color = entry.BaseColor;
-            entry.To = new Vector3(cell.X + offset, cell.Y + offset, -0.1f);
+            entry.To = new Vector3(cell.X + offset, cell.Y + offset + verticalOffset, -0.1f);
             entry.Scale = Vector3.one * scale;
             entry.Renderer.transform.localScale = entry.Scale;
             // 旋转立即写入（补间 Tick 只改位置与缩放），所以朝向和移动同帧生效。
@@ -186,6 +201,18 @@ namespace Rougelike.Screens
                 case Direction.Up: return 90f;
                 case Direction.Left: return 180f;
                 case Direction.Down: return -90f;
+                default: return 0f;
+            }
+        }
+
+        /// <summary>箭头贴图默认朝上，按预警方向换算绕 Z 轴的旋转角。</summary>
+        private static float TelegraphAngle(Direction direction)
+        {
+            switch (direction)
+            {
+                case Direction.Right: return -90f;
+                case Direction.Down: return 180f;
+                case Direction.Left: return 90f;
                 default: return 0f;
             }
         }

@@ -44,6 +44,12 @@ namespace Rougelike.Model
 
         public int ChargeRemaining { get; set; }
 
+        /// <summary>
+        /// 蓄力预警要指的方向：开始蓄力时按“敌人 → 最近的玩家格（含身体节）”写入，
+        /// 出手或落空后清空。表现层据此在敌人头顶画方向箭头。
+        /// </summary>
+        public Direction? TelegraphDirection { get; set; }
+
         public EnemyIntent Intent { get; set; } = EnemyIntent.Idle;
 
         public bool IsCharging => ChargeRemaining > 0;

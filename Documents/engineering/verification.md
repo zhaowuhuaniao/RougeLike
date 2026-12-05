@@ -767,3 +767,178 @@ dotnet build tools\ModelHarness\ModelHarness.csproj -v q --nologo
     avg kills: 7.00   avg turns: 75.00
     deaths: 10   total kills: 70
 ```
+
+## 39. 跨关保留蛇身长度与各节装备（2026-12-05）
+
+问题：第一关吃到草莓后 `Player.Body.Count` +1，但 `CombatSession.TryAdvance()` 只把蛇头 HP 带进下一关，`LevelBuilder.Create` 每次按 `combat.BodyLength` 重建身体，进第二关又回到 1 节。
+
+实现：
+
+- 新增 `Assets/Model/Actors/BodyCarry.cs`（纯 Model，不引用 UnityEngine / CombatSession）：
+  - `Capture(SnakeBody)`：快照总长度 `1 + Body.Count` 与按节序排列的 `EquipmentId`。
+  - `Rebuild(board, head, segmentHp, bodyLength, segmentEquipment)`：沿用原布局，把第 i 节放在蛇头左侧第 i+1 格；目标格越界或为墙时回退到上一有效格（模型允许身体节重叠），保证每一节都在地板上；HP 用本关 `SegmentHp` 回满。
+- `LevelBuilder.Create` 新增可选 `bodyLength = -1` / `segmentEquipment = null`；不传时仍按 `combat.BodyLength` 重建，行为不变。构造后调用 `player.RecomputeEquipment(equipment)`，让跨关装备的攻防立即生效。
+- `CombatSession.TryAdvance()` 保存 `BodyCarry.Capture(Run.Player.Body)`，`LoadIndex` 把它传给 `LevelBuilder`；首关 `_carryBody == null`，走原配置。
+- `CombatSimulator` 跨关循环同样保存/传入 `BodyCarry`，保证 `--simulate` 与真实流程一致。
+- `tools/ModelHarness` 额外编译引擎无关的 `Assets/Game/CombatSession.cs`，自检直接走真实的 `TryAdvance / LoadIndex` 路径，不在检查里重写逻辑。
+
+新增 3 条检查（当前全量 95 条；其中另 3 条来自同一工作区并行落地的预警箭头任务）：
+
+```
+PASS session.body-length-carries-across-levels
+PASS session.segment-equipment-carries
+PASS levels.body-rebuild-keeps-segments-on-floor
+SELFTEST PASSED 95
+```
+
+- `session.body-length-carries-across-levels`：构造 A1 → 身体 +1 节 → 清层 → `TryAdvance()` 到 A2；断言 `Player.Body.Count` 保持 2、每节都在地板上、身体节 HP 回满 `SegmentHp`。A2 出生点 x=2 左侧 x=0 是墙，顺带覆盖回退。
+- `session.segment-equipment-carries`：第 0/1 节分别装备 `eq_spikes` / `eq_plate` → 过关；断言 A2 中两节装备仍在原节序，且 `BonusAttack == 1`、`BonusDefense == 2`。
+- `levels.body-rebuild-keeps-segments-on-floor`：合成靠墙出生点（x=1，左侧是墙）与最左列出生点（x=0，向左越界），传 `bodyLength = 6/5`；断言身体节数正确、全部落在地板上且不抛异常；同时验证不传 `bodyLength` 时仍按 `combat.BodyLength`（旧行为）。
+
+反验（故意改坏 → 确认报错 → 改回 → 确认通过）：
+
+| 改坏 | 报错 |
+|---|---|
+| `CombatSession.TryAdvance` 不保存 `BodyCarry` | `FAIL session.body-length-carries-across-levels: body count 1, expected 2`；`FAIL session.segment-equipment-carries: body count 1, expected at least 2`（`SELFTEST FAILED 2`） |
+| `LevelBuilder` 把 `segmentEquipment` 传成 null | `FAIL session.segment-equipment-carries: segment 0 equipment '', expected eq_spikes`（`SELFTEST FAILED 1`） |
+| `BodyCarry.Rebuild` 不检查墙体、直接放 behind | `FAIL session.body-length-carries-across-levels: segment at 0,4 is not on the floor`；`FAIL levels.body-rebuild-keeps-segments-on-floor: walled segment at 0,1 is not floor`（`SELFTEST FAILED 2`） |
+
+验收命令：
+
+```
+dotnet build tools\ModelHarness\ModelHarness.csproj -v q --nologo
+  已成功生成。 0 个警告 0 个错误
+
+.\tools\run-game.ps1 --check
+  check: 53 ui keys, languages: zh, en
+  CHECK OK
+
+.\tools\run-game.ps1 --selftest
+  PASS session.body-length-carries-across-levels
+  PASS session.segment-equipment-carries
+  PASS levels.body-rebuild-keeps-segments-on-floor
+  SELFTEST PASSED 95
+
+.\tools\run-game.ps1 --simulate --runs 10（跑两次，输出逐字节一致）
+  simulate: 10 runs, seed 12345..12354
+    avg levels: 4.00 / 10   max level: 4
+    skill skill.move: 340
+    skill skill.charge: 20
+    bt substream base seed: 12345
+    avg kills: 5.00   avg turns: 54.00
+    deaths: 10   total kills: 50
+```
+
+出生点靠墙时的摆放：
+
+- 仍沿用“身后一排”的意图：第 i 节的目标格是前一节左侧一格。
+- 目标格不是地板（越界或墙）时不再继续往墙里排，回退到上一个有效格；模型本来就允许身体节重叠，所以每个身体格最终都在地板上，也不会跳过墙体落到另一侧。
+- 回退不抛异常；身体按新出生点重排，不沿用上一关的格子坐标。
+
+## 40. 蓄力预警箭头 + 一阶段蓄力节奏（2026-12-05）
+
+问题：
+
+1. 敌人蓄力时没有方向提示，玩家看不出这一击会打向哪一格。
+2. 敌人移动进入射程后要等下一回合才起手，蓄力又占两个环境阶段（E0/E1/E2），实际是「跟着走、迟迟不出手」。
+
+目标节奏（小怪与 Boss 共用）：
+
+1. 非蓄力敌人能打到玩家（近战贴身任意蛇身格 / 远程直线）→ 本环境阶段起手蓄力（显示预警），不移动。
+2. 不能打到 → 朝最近玩家格 BFS 走一步；**走完立刻再判定一次**，进射程就当场起手，不等下一回合。
+3. 蓄力只持续一个环境阶段：本回合预警，下个环境阶段出手。
+4. 出手后立刻判定：仍能打到就立即续蓄力；玩家移出射程时落空，并清空预警方向。
+
+实现：
+
+- `Actor` 新增 `Direction? TelegraphDirection`；`EnemyTargeting.TelegraphDirection(run, enemy)` 取「敌人 → 最近玩家格（含身体节）」的主方向（同 X 取上下、同 Y 取左右，否则取差值绝对值更大的轴，正对角定为纵向）。
+- `CombatConfig.EnemyChargeTurns`（默认 1，`Content/data/game.json` 的 `combat.enemyChargeTurns` 写 1，校验范围 1..5）；`MetaBoosts.Clone` 同步复制该字段。
+- `EnvironmentPhase` 抽出 `StartCharge`（写剩余阶段、意图、预警方向）与 `ResolveCharge`（倒计时、出手、续蓄力）；`ApplyIntent` 的 Charge / Move / Attack 三条路径共用：移动后重新判定、出手后重新判定。出手一律先清 `TelegraphDirection`，落空不再起手。
+- 表现层：`SpriteFactory.Arrow(palette.Background)` 在运行时用 `Texture2D` 画 16×16 白色 chevron（两条对称斜臂，质心在贴图中心），并带 1 像素背景色描边；`ActorAnimator.Render` 在敌人中心 `+ (0.9 * size)` 高度放置 `telegraph{enemyId}` 精灵，缩放 `0.7 * size`，按方向绕 Z 轴旋转 0/90/180/-90°，`sortingOrder=2`。chevron 的质心就是贴图中心，旋转围绕该中心，所以四个朝向都不需要额外沿方向轴补偿；不蓄力时该 id 不进 `_seen`，同一帧被禁用，不残留上一回合方向。
+- HUD：`ui.combat.skip` 从「按 E 跳过回合 / E to skip turn」缩短为「E 跳过 / E skip」，并从状态行末尾移到第二行（敌人意图行）末尾；状态行只保留关卡 / HP / 回合 / 武器 / 行动。960×720 下不再裁切。
+- 调试接口：`/state` 的 enemy 条目新增 `telegraph`（`up` / `down` / `left` / `right` / `null`）。
+- 未改 `CombatView` 公开 API、关卡数据与 items。
+
+新增/调整的检查（当前工作区全量 95 条；其中 3 条 `session.*` / `levels.body-rebuild-*` 来自并行落地的跨关身体任务，本任务净增 3 条：删 1 增 4）：
+
+```
+  PASS enemy.charge-one-telegraph-turn
+  PASS enemy.charge-starts-after-move
+  PASS boss.charge-one-telegraph-turn
+  PASS enemy.charge-telegraph-direction
+  PASS enemy.charge-rhythm-recharges-after-hit   （旧检查，按新节奏调整）
+  PASS enemy.melee-hits-body-not-head             （旧检查，按新节奏调整）
+  PASS enemy.body-death-drops-equipment           （旧检查，按新节奏调整）
+  PASS enemy.ranged-targets-body-in-line          （旧检查，按新节奏调整）
+  PASS enemy.bullet-moves-one-cell-per-turn       （旧检查，按新节奏调整）
+  PASS combat.death-only-once                     （旧检查，按新节奏调整）
+SELFTEST PASSED 95
+```
+
+- `enemy.charge-telegraph-direction`：四个正方向各起手一次，断言 `TelegraphDirection` 指向玩家；再让玩家移出射线，断言落空后为 `null`、蓄力清空、没有子弹。
+- `enemy.charge-one-telegraph-turn`：相邻近战，第一个环境阶段 `ChargeRemaining == 1`、意图 Charge、不移动不伤害；下一个环境阶段立即造成 3 点伤害并当场续蓄力。
+- `enemy.charge-starts-after-move`：用真实 `unit_sword` 行为树，敌人从两格外走一步进射程，断言同一环境阶段 `ChargeRemaining == 1`、`TelegraphDirection == Left`，下个阶段造成伤害。
+- `boss.charge-one-telegraph-turn`：用真实 `unit_boss_a5` 行为树与 2×2 足迹，走一步后同阶段蓄力、下个阶段造成 4 点伤害。
+- 被替换的旧检查：`enemy.charges-two-turns-then-fires`（两回合 E0/E1/E2 时序）删除，由上面三条新检查覆盖；`combat.death-only-once` 从「走三步后死亡」改为「两个环境阶段后死亡」。
+
+反验（故意改坏 → 确认报错 → 改回 → 确认通过）：
+
+| 改坏 | 报错 |
+|---|---|
+| `StartCharge` 不写 `TelegraphDirection` | `FAIL enemy.charge-one-telegraph-turn: telegraph null after the hit`；`FAIL enemy.charge-telegraph-direction: telegraph null, expected Left`；`FAIL enemy.charge-starts-after-move: telegraph null after moving`；`FAIL boss.charge-one-telegraph-turn: boss telegraph null`；`FAIL enemy.charge-rhythm-recharges-after-hit: telegraph not refreshed after the hit: null`（`SELFTEST FAILED 5`） |
+| `StartCharge` 固定写 2（退回两回合） | `FAIL enemy.charge-one-telegraph-turn: charge 2 after the warning phase`；`FAIL enemy.charge-starts-after-move: charge 2 after moving into range`；`FAIL boss.charge-one-telegraph-turn: boss charge 2/Charge after moving into range`；`FAIL enemy.charge-telegraph-direction: charge 2 for expected Left` 等（`SELFTEST FAILED 10`） |
+| 删掉 Move 分支里的移动后判定 | `FAIL enemy.charge-starts-after-move: charge 0 after moving into range`；`FAIL boss.charge-one-telegraph-turn: boss charge 0/Move after moving into range`（`SELFTEST FAILED 2`） |
+| 出手前不清 `TelegraphDirection` | `FAIL enemy.charge-telegraph-direction: telegraph Left after a miss`（`SELFTEST FAILED 1`） |
+
+验收命令：
+
+```
+dotnet build tools\ModelHarness\ModelHarness.csproj -v q --nologo
+  已成功生成。 0 个警告 0 个错误
+
+.\tools\run-game.ps1 --check
+  check: 53 ui keys, languages: zh, en
+  CHECK OK
+
+.\tools\run-game.ps1 --selftest
+  PASS enemy.charge-one-telegraph-turn
+  PASS enemy.charge-starts-after-move
+  PASS enemy.charge-telegraph-direction
+  PASS boss.charge-one-telegraph-turn
+  SELFTEST PASSED 95
+
+.\tools\run-game.ps1 --simulate --runs 10（跑两次，输出逐字节一致）
+  simulate: 10 runs, seed 12345..12354
+    avg levels: 4.00 / 10   max level: 4
+    skill skill.move: 340
+    skill skill.charge: 20
+    bt substream base seed: 12345
+    avg kills: 5.00   avg turns: 54.00
+    deaths: 10   total kills: 50
+```
+
+Unity batchmode 编译与离屏渲染：
+
+```
+.\tools\run-game.ps1 --shot board out\hud-960.png
+  SHOT OK ...\out\hud-960.png 960x720 seed=12345 level=A-A1 screen=board
+CompileScripts 结束，日志无 error CS
+```
+
+真实进程的 `/state` 与画面（`PlaySession.Start`，测试模式，端口 8899，pid=18648 与 `/pid` 一致）：
+
+```
+turn=1 enemy=(9,4) intent=move charge=0 telegraph=null
+...
+turn=6 enemy=(4,4) intent=move charge=0 telegraph=null
+turn=7 enemy=(3,4) intent=charge charge=1 telegraph=left   ← 走一步进射程，同阶段起手
+turn=8 head=2,4 hp=25 ... telegraph=left                   ← 下个环境阶段出手
+...
+```
+
+验收反馈后的表现截图（960×720）：
+
+- `out/hud-960.png`：状态行以「行动 1/1」结束，第二行「敌人：待机   E 跳过」完整可见，右侧不再裁切。
+- `out/telegraph-four.png`：四个敌人分别按 Right / Left / Down / Up 蓄力，chevron 的视觉重心都贴在各自头顶中心；白色填充 + 背景色描边在粉色地板与白色网格线上仍清晰可辨。
+
+注：`Documents/gdd/concept.md`、`combat-bullets.md`、`requirements-summary.md` 里仍写着「两回合预警（E0/E1/E2）」的旧设计；本次按任务要求改为「一个环境阶段预警」，GDD 需要设计侧同步更新，本次未改设计文档。

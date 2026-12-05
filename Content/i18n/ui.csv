@@ -43,7 +43,7 @@ ui.ending.hint,按 Enter 开始新的一局,Press Enter for a new run
 equip.spikes,尖刺甲,Spike Plate
 equip.plate,铁板,Iron Plate
 ui.combat.actions,行动 {0}/{1},Actions {0}/{1}
-ui.combat.skip,按 E 跳过回合,E to skip turn
+ui.combat.skip,E 跳过,E skip
 item.apple.name,苹果,Apple
 item.banana.name,香蕉,Banana
 item.strawberry.name,草莓,Strawberry

@@ -7,9 +7,9 @@ namespace Rougelike.Model
     public sealed partial class TurnEngine
     {
         /// <summary>
-        /// E0：开始蓄力（不移动、不造成伤害）。E1：继续蓄力。E2：开火，命中或落空。
-        /// 出手后立刻重新判断，仍能打到就无缝接上下一轮蓄力；
-        /// 打不到玩家的敌人才会朝最近的一格玩家占位走一步。
+        /// 每个环境阶段：蓄力中的敌人只倒计时、不移动，到期就出手；
+        /// 其余敌人先决策再执行。能打到玩家就起手蓄力，否则朝最近玩家格走一步，
+        /// 走完立刻重新判定，进射程就当场起手。出手后仍能打到则无缝续蓄力。
         /// </summary>
         private int ResolveEnvironment()
         {
@@ -22,19 +22,7 @@ namespace Rougelike.Model
 
                 if (enemy.IsCharging)
                 {
-                    enemy.Intent = enemy.ChargeRemaining == 1 ? EnemyIntent.Attack : EnemyIntent.Charge;
-                    enemy.ChargeRemaining--;
-                    if (enemy.ChargeRemaining == 0)
-                    {
-                        damageToPlayer += FireEnemyWeapon(enemy);
-
-                        // 打完仍在射程/贴身范围内就立即重新蓄力，避免空走一回合。
-                        if (EnemyTargeting.CanHitPlayer(_run, enemy))
-                        {
-                            enemy.ChargeRemaining = 2;
-                            enemy.Intent = EnemyIntent.Charge;
-                        }
-                    }
+                    damageToPlayer += ResolveCharge(enemy);
                     continue;
                 }
 
@@ -48,7 +36,33 @@ namespace Rougelike.Model
             return damageToPlayer;
         }
 
-        /// <summary>引入 AI 之前的旧规则：能蓄力就准备两回合蓄力，否则走一步。</summary>
+        /// <summary>蓄力倒计时；归零时清预警、出手，并判断是否立刻续蓄力。</summary>
+        private int ResolveCharge(Actor enemy)
+        {
+            enemy.Intent = enemy.ChargeRemaining == 1 ? EnemyIntent.Attack : EnemyIntent.Charge;
+            enemy.ChargeRemaining--;
+            if (enemy.ChargeRemaining > 0) return 0;
+
+            // 出手一定先清掉预警方向；落空且再也够不着时就保持为空。
+            enemy.TelegraphDirection = null;
+            var damage = FireEnemyWeapon(enemy);
+            if (EnemyTargeting.CanHitPlayer(_run, enemy)) StartCharge(enemy);
+            return damage;
+        }
+
+        /// <summary>
+        /// 开始（或续接）一次蓄力：剩余环境阶段数来自 CombatConfig.EnemyChargeTurns，
+        /// 同时写入意图与预警方向。起手、续蓄力、移动后判定都走这里。
+        /// </summary>
+        private void StartCharge(Actor enemy)
+        {
+            enemy.ChargeRemaining = _run.Combat?.EnemyChargeTurns ?? 1;
+            if (enemy.ChargeRemaining < 1) enemy.ChargeRemaining = 1;
+            enemy.Intent = EnemyIntent.Charge;
+            enemy.TelegraphDirection = EnemyTargeting.TelegraphDirection(_run, enemy);
+        }
+
+        /// <summary>引入 AI 之前的旧规则：能蓄力就准备蓄力，否则走一步。</summary>
         private Intent LegacyIntent(Actor enemy)
             => EnemyTargeting.CanHitPlayer(_run, enemy) ? Intent.Charge() : Intent.Move();
 
@@ -58,21 +72,37 @@ namespace Rougelike.Model
             switch (intent.Kind)
             {
                 case EnemyIntent.Charge:
-                    if (!EnemyTargeting.CanHitPlayer(_run, enemy)) { enemy.Intent = EnemyIntent.Idle; return 0; }
-                    enemy.ChargeRemaining = 2;
-                    enemy.Intent = EnemyIntent.Charge;
+                    if (!EnemyTargeting.CanHitPlayer(_run, enemy))
+                    {
+                        enemy.Intent = EnemyIntent.Idle;
+                        enemy.TelegraphDirection = null;
+                        return 0;
+                    }
+                    StartCharge(enemy);
                     RecordSkill(enemy, intent);
                     return 0;
 
                 case EnemyIntent.Attack:
-                    if (enemy.Weapon == null || !enemy.Weapon.Ready) { enemy.Intent = EnemyIntent.Idle; return 0; }
+                {
+                    if (enemy.Weapon == null || !enemy.Weapon.Ready)
+                    {
+                        enemy.Intent = EnemyIntent.Idle;
+                        return 0;
+                    }
                     enemy.Intent = EnemyIntent.Attack;
+                    enemy.TelegraphDirection = null;
                     RecordSkill(enemy, intent);
-                    return FireEnemyWeapon(enemy);
+                    var damage = FireEnemyWeapon(enemy);
+                    // 打完还够得着就当场续蓄力，避免“打完空走”一回合。
+                    if (EnemyTargeting.CanHitPlayer(_run, enemy)) StartCharge(enemy);
+                    return damage;
+                }
 
                 case EnemyIntent.Move:
                     enemy.Intent = EnemyIntent.Move;
                     MoveEnemy(enemy);
+                    // 这一步刚好走进射程时，同一次环境阶段就起手蓄力，不等下一回合。
+                    if (EnemyTargeting.CanHitPlayer(_run, enemy)) StartCharge(enemy);
                     RecordSkill(enemy, intent);
                     return 0;
 

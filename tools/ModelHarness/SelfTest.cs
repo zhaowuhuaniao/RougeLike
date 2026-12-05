@@ -48,6 +48,7 @@ namespace Rougelike.ModelHarness
             AiTests();
             EnemyTargetingTests();
             PathfinderTests();
+            SessionTests();
             SaveTests();
             LocalizationTests();
             JsonTests();

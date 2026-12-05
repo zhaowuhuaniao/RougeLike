@@ -285,37 +285,69 @@ private static RunState EnemyRun(Cell playerCell, Cell enemyCell, SnakeBody body
 
 private static void EnemyTests()
         {
-            Check("enemy.charges-two-turns-then-fires", () =>
+            Check("enemy.charge-one-telegraph-turn", () =>
             {
-                var run = EnemyRun(new Cell(2, 2), new Cell(6, 2));
+                var run = SkirmishRun(new Cell(2, 2), new Cell(3, 2), playerHp: 10, enemyHp: 20, enemyAttack: 3);
+                var enemy = run.Enemies[0];
                 var engine = new TurnEngine(run);
 
-                engine.Move(Direction.Right);
-                if (run.Enemies[0].ChargeRemaining != 2) return $"charge {run.Enemies[0].ChargeRemaining} after E0";
-                if (run.Enemies[0].Intent != EnemyIntent.Charge) return $"intent {run.Enemies[0].Intent} at E0";
+                // 第一个环境阶段只起手蓄力：显示预警、不移动、不伤害。
+                var warning = engine.Wait();
+                if (warning.DamageToPlayer != 0) return $"warning phase dealt {warning.DamageToPlayer} damage";
+                if (run.Player.Hp != 10) return $"player hp {run.Player.Hp} during the warning phase";
+                if (!enemy.IsCharging || enemy.ChargeRemaining != 1)
+                    return $"charge {enemy.ChargeRemaining} after the warning phase";
+                if (enemy.Intent != EnemyIntent.Charge) return $"intent {enemy.Intent} during the warning phase";
+                if (enemy.Position != new Cell(3, 2)) return $"charging enemy moved to {enemy.Position}";
 
-                engine.Move(Direction.Left);
-                if (run.Enemies[0].ChargeRemaining != 1) return $"charge {run.Enemies[0].ChargeRemaining} after E1";
-                if (run.EnemyBullets.Count != 0) return "fired during the warning turns";
+                // 下一个环境阶段就出手，不再多等一回合。
+                var hit = engine.Wait();
+                if (run.Player.Hp != 7) return $"player hp {run.Player.Hp} after the hit, expected 7";
+                if (hit.DamageToPlayer != 3) return $"damage accumulator {hit.DamageToPlayer}, expected 3";
+                // 仍贴身：出手后立刻续蓄力，预警方向也按当前局面重算。
+                if (enemy.ChargeRemaining != 1 || enemy.Intent != EnemyIntent.Charge)
+                    return $"no immediate recharge: {enemy.ChargeRemaining}/{enemy.Intent}";
+                return enemy.TelegraphDirection == Direction.Left
+                    ? null
+                    : $"telegraph {enemy.TelegraphDirection?.ToString() ?? "null"} after the hit";
+            });
 
-                engine.Move(Direction.Right);
-                if (run.Enemies[0].ChargeRemaining != 2) return $"charge not restarted after firing ({run.Enemies[0].ChargeRemaining})";
-                if (run.Enemies[0].Intent != EnemyIntent.Charge) return $"intent {run.Enemies[0].Intent} after firing";
-                if (run.EnemyBullets.Count != 1) return $"bullets {run.EnemyBullets.Count} after E2";
-                return run.Player.Hp == 10 ? null : $"player took damage too early (hp {run.Player.Hp})";
+            Check("enemy.charge-starts-after-move", () =>
+            {
+                var content = ContentBundle.Load(_contentRootForTests, out var error);
+                if (content == null) return error;
+                if (!content.Units.TryGet("unit_sword", out var unit) || unit.Behavior == null)
+                    return "unit_sword behavior missing";
+
+                // 敌人离玩家两格：这一步走进贴身范围后，同一环境阶段就要起手蓄力。
+                var run = SkirmishRun(new Cell(2, 2), new Cell(4, 2), playerHp: 10, enemyHp: 20, enemyAttack: 3);
+                var enemy = run.Enemies[0];
+                enemy.Behavior = unit.Behavior;
+                var engine = new TurnEngine(run);
+
+                var moved = engine.Wait();
+                if (enemy.Position != new Cell(3, 2)) return $"enemy at {enemy.Position}, expected 3,2";
+                if (moved.DamageToPlayer != 0) return $"move phase dealt {moved.DamageToPlayer} damage";
+                if (!enemy.IsCharging || enemy.ChargeRemaining != 1)
+                    return $"charge {enemy.ChargeRemaining} after moving into range";
+                if (enemy.Intent != EnemyIntent.Charge) return $"intent {enemy.Intent} after moving into range";
+                if (enemy.TelegraphDirection != Direction.Left)
+                    return $"telegraph {enemy.TelegraphDirection?.ToString() ?? "null"} after moving";
+
+                engine.Wait();
+                return run.Player.Hp == 7 ? null : $"player hp {run.Player.Hp} on the next phase, expected 7";
             });
 
             Check("enemy.bullet-moves-one-cell-per-turn", () =>
             {
                 var run = EnemyRun(new Cell(2, 2), new Cell(6, 2));
                 var engine = new TurnEngine(run);
-                engine.Move(Direction.Right);
-                engine.Move(Direction.Left);
-                engine.Move(Direction.Right);
+                engine.Move(Direction.Right); // 起手蓄力
+                engine.Move(Direction.Left);  // 出手，子弹落在敌人前一格
                 var bullet = run.EnemyBullets[0];
                 if (bullet.Position != new Cell(5, 2)) return $"bullet at {bullet.Position} after firing";
 
-                engine.Move(Direction.Left);
+                engine.Move(Direction.Right);
                 return bullet.Position == new Cell(4, 2) ? null : $"bullet at {bullet.Position} after one turn";
             });
 
@@ -396,13 +428,12 @@ private static void CombatTests()
                 var run = SkirmishRun(new Cell(2, 2), new Cell(3, 2), playerHp: 1, enemyHp: 10, enemyAttack: 5);
                 var engine = new TurnEngine(run);
                 engine.Move(Direction.Right); // 玩家攻击；敌人开始蓄力
-                engine.Move(Direction.Right); // 敌人继续蓄力
-                var third = engine.Move(Direction.Right); // 敌人开火并击杀玩家
-                if (third.Status != RunStatus.Dead) return $"status {third.Status}, expected Dead";
-                if (run.Turn != 3) return $"turn {run.Turn}";
-                var fourth = engine.Move(Direction.Left);
-                if (fourth.Moved || fourth.Attacked) return "a dead run accepted another action";
-                return run.Turn == 3 ? null : "turn advanced after death";
+                var second = engine.Move(Direction.Right); // 下一个环境阶段敌人出手并击杀玩家
+                if (second.Status != RunStatus.Dead) return $"status {second.Status}, expected Dead";
+                if (run.Turn != 2) return $"turn {run.Turn}";
+                var third = engine.Move(Direction.Left);
+                if (third.Moved || third.Attacked) return "a dead run accepted another action";
+                return run.Turn == 2 ? null : "turn advanced after death";
             });
 
             Check("combat.level-deterministic", () =>

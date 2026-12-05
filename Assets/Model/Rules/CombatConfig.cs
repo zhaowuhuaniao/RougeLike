@@ -23,6 +23,9 @@ namespace Rougelike.Model
         public int BossHp = 40;
         public int BossAttack = 6;
 
+        /// <summary>敌人一次蓄力要经过几个环境阶段；1 = 本回合预警、下个环境阶段出手。</summary>
+        public int EnemyChargeTurns = 1;
+
         /// <summary>玩家蛇：拖尾的身体段数由 BodyLength - 1 得出。</summary>
         public int BodyLength = 2;
         public int SegmentHp = 8;
@@ -45,6 +48,7 @@ namespace Rougelike.Model
                 EnemyGold = root.GetInt("enemyGold", 1),
                 BossHp = root.GetInt("bossHp", 40),
                 BossAttack = root.GetInt("bossAttack", 6),
+                EnemyChargeTurns = root.GetInt("enemyChargeTurns", 1),
                 BodyLength = root.GetInt("bodyLength", 2),
                 SegmentHp = root.GetInt("segmentHp", 8),
                 RegenPerTurn = root.GetDouble("regenPerTurn", 0.5)
@@ -65,6 +69,7 @@ namespace Rougelike.Model
                 ["enemyDefense"] = EnemyDefense,
                 ["enemyMove"] = EnemyMove,
                 ["enemyGold"] = EnemyGold,
+                ["enemyChargeTurns"] = EnemyChargeTurns,
                 ["bodyLength"] = BodyLength,
                 ["segmentHp"] = SegmentHp,
                 ["regenPerTurn"] = RegenPerTurn
@@ -81,6 +86,7 @@ namespace Rougelike.Model
             if (EnemyDefense < 0 || EnemyDefense > 99) return $"combat.enemyDefense must be 0..99 (got {EnemyDefense})";
             if (PlayerMove < 1 || PlayerMove > 4) return $"combat.playerMove must be 1..4 (got {PlayerMove})";
             if (EnemyMove < 1 || EnemyMove > 4) return $"combat.enemyMove must be 1..4 (got {EnemyMove})";
+            if (EnemyChargeTurns < 1 || EnemyChargeTurns > 5) return $"combat.enemyChargeTurns must be 1..5 (got {EnemyChargeTurns})";
             if (BodyLength < 2 || BodyLength > 20) return $"combat.bodyLength must be 2..20 (got {BodyLength})";
             if (SegmentHp < 1 || SegmentHp > 99) return $"combat.segmentHp must be 1..99 (got {SegmentHp})";
             if (RegenPerTurn < 0 || RegenPerTurn > 5) return $"combat.regenPerTurn must be 0..5 (got {RegenPerTurn})";

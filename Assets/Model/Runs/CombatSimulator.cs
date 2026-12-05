@@ -65,11 +65,15 @@ public int MaxLevel;
                 var hp = -1;
                 var gold = 0;
                 var died = false;
+                BodyCarry carryBody = null;
 
                 for (var index = 0; index < order.Count; index++)
                 {
                     if (!content.Levels.TryGet(order[index].Level, out var level)) break;
-                    var run = LevelBuilder.Create(level, content.Config, content.Weapons, seed + index, hp, content.Equipment, content.Items, content.Units);
+                    // 与 CombatSession 一致：清层后把蛇身长度与各节装备带到下一关。
+                    var run = LevelBuilder.Create(level, content.Config, content.Weapons, seed + index, hp,
+                        content.Equipment, content.Items, content.Units,
+                        carryBody?.BodyLength ?? -1, carryBody?.Equipment);
                     var engine = new TurnEngine(run);
                     var guard = 0;
 
@@ -92,6 +96,7 @@ public int MaxLevel;
                         levels++;
                         gold += run.RunGold;
                         hp = run.Player.Hp;
+                        carryBody = BodyCarry.Capture(run.Player.Body);
                         while (gold >= Shop.HealSmallPrice && hp < run.Player.MaxHp)
                         {
                             gold -= Shop.HealSmallPrice;

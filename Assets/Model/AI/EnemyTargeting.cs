@@ -120,6 +120,25 @@ namespace Rougelike.Model.Ai
             return true;
         }
 
+        /// <summary>
+        /// 预警箭头该指的方向：从敌人指向最近的玩家格（含身体节）。
+        /// 同一行/列时取对应轴；否则取 X/Y 差值绝对值更大的轴，正对角时取上下。
+        /// </summary>
+        public static Direction? TelegraphDirection(RunState run, Actor enemy)
+        {
+            if (run == null || enemy == null || !run.Player.IsAlive) return null;
+            if (!TryFindNearestPlayerCell(run, enemy, out var target, out _))
+                target = run.Player.Position;
+
+            var dx = target.X - enemy.Position.X;
+            var dy = target.Y - enemy.Position.Y;
+            if (dx == 0 && dy == 0) return null;
+            if (Math.Abs(dx) > Math.Abs(dy)) return dx > 0 ? Direction.Right : Direction.Left;
+            if (Math.Abs(dy) > Math.Abs(dx)) return dy > 0 ? Direction.Up : Direction.Down;
+            // 正对角线上两个轴一样大，固定取纵轴，和“同 X 取上下”保持一致。
+            return dy > 0 ? Direction.Up : Direction.Down;
+        }
+
         /// <summary>按 BFS 距离升序排列的可达玩家格；平手保持头→身体→坐标的固定顺序。</summary>
         private static List<Cell> SortedReachablePlayerCells(RunState run, Actor enemy, out Dictionary<Cell, int> distances)
         {

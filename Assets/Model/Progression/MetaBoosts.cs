@@ -61,6 +61,7 @@ namespace Rougelike.Model
                 EnemyDefense = source.EnemyDefense,
                 EnemyMove = source.EnemyMove,
                 EnemyGold = source.EnemyGold,
+                EnemyChargeTurns = source.EnemyChargeTurns,
                 BodyLength = source.BodyLength,
                 SegmentHp = source.SegmentHp,
                 RegenPerTurn = source.RegenPerTurn
