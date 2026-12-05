@@ -38,6 +38,7 @@ namespace Rougelike.ModelHarness
             EnemyTests();
             LevelDataTests();
             ProgressionTests();
+            CharacterTests();
             ShopTests();
             EquipmentTests();
             TravelAndPickupTests();

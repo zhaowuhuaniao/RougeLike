@@ -1,0 +1,85 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+
+namespace Rougelike.Model
+{
+    /// <summary>
+    /// 一套角色属性表：基础值 + 若干来源的 <see cref="StatModifier"/>。
+    /// 结算公式：对每个属性先累加所有 Flat，再乘 (1 + 所有 Percent 之和)，结果四舍五入；
+    /// 最后按属性下限截断（生命/移动/身体长度/每节血量至少 1，攻击/防御至少 0）。
+    /// 修正按 Priority 升序结算，同优先级严格按加入顺序稳定排列。
+    /// 当前公式中 Flat 与 Percent 分别求和，先后顺序不改变数值；顺序保留给将来的分层规则与 UI。
+    /// 不依赖引擎、不做 IO。
+    /// </summary>
+    public sealed class CharacterSheet
+    {
+        private readonly CharacterStats _baseStats;
+        private readonly List<StatModifier> _modifiers = new List<StatModifier>();
+        private readonly ReadOnlyCollection<StatModifier> _readOnlyModifiers;
+
+        public CharacterSheet(CharacterStats baseStats)
+        {
+            _baseStats = baseStats;
+            _readOnlyModifiers = _modifiers.AsReadOnly();
+        }
+
+        public CharacterStats BaseStats => _baseStats;
+
+        /// <summary>按结算顺序（Priority 升序、同优先级按加入顺序）暴露的只读修正列表。</summary>
+        public IReadOnlyList<StatModifier> Modifiers => _readOnlyModifiers;
+
+        /// <summary>加入一条修正；同一属性允许来自多个来源。</summary>
+        public void Add(StatModifier modifier)
+        {
+            if (modifier == null) throw new ArgumentNullException(nameof(modifier));
+
+            // 稳定插入：优先级更高的排在后面；同优先级保持加入顺序。
+            var index = _modifiers.Count;
+            while (index > 0 && _modifiers[index - 1].Priority > modifier.Priority) index--;
+            _modifiers.Insert(index, modifier.Clone());
+        }
+
+        /// <summary>结算出最终属性值。</summary>
+        public CharacterStats Resolve()
+        {
+            return new CharacterStats(
+                ResolveStat(CharacterStat.MaxHp),
+                ResolveStat(CharacterStat.Attack),
+                ResolveStat(CharacterStat.Defense),
+                ResolveStat(CharacterStat.Move),
+                ResolveStat(CharacterStat.BodyLength),
+                ResolveStat(CharacterStat.SegmentHp));
+        }
+
+        private int ResolveStat(CharacterStat stat)
+        {
+            var flat = 0;
+            var percent = 0f;
+            foreach (var modifier in _modifiers)
+            {
+                if (modifier.Stat != stat) continue;
+                flat += modifier.Flat;
+                percent += modifier.Percent;
+            }
+
+            // 先加所有 Flat，再乘 (1 + 所有 Percent 之和)；0.5 远离零取整（四舍五入）。
+            var value = (_baseStats.Get(stat) + flat) * (1.0 + percent);
+            var rounded = (int)Math.Round(value, MidpointRounding.AwayFromZero);
+            var minimum = MinimumOf(stat);
+            return rounded < minimum ? minimum : rounded;
+        }
+
+        private static int MinimumOf(CharacterStat stat)
+        {
+            switch (stat)
+            {
+                case CharacterStat.Attack:
+                case CharacterStat.Defense:
+                    return 0; // 攻击、防御可以为 0；负向修正最多压到 0，不产生负数
+                default:
+                    return 1; // 生命、移动、身体长度、每节血量至少 1
+            }
+        }
+    }
+}
