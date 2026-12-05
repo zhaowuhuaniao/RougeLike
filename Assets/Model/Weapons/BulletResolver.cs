@@ -4,48 +4,118 @@ using System.Collections.Generic;
 namespace Rougelike.Model
 {
     /// <summary>
-    /// Straight-line bullet resolution on the grid. Player bullets resolve inside the turn
-    /// (they cross the map in milliseconds at 500 cells/second); enemy bullets are stored
-    /// and advanced one cell per turn by the turn engine.
+    /// Bullet resolution. Player bullets are resolved inside the turn (they cross the map at
+    /// ~500 cells/s); enemy bullets are entities advanced one cell per turn. Three bullet
+    /// types are supported: projectile (stops on hit / pierce), laser (hits all in line),
+    /// chain (jumps to nearby targets).
     /// </summary>
     public static class BulletResolver
     {
-        /// <summary>Cells the bullet passes through, stopping before the first wall.</summary>
         public static List<Cell> Trace(Board board, Cell start, Direction direction, int range)
+            => TraceVector(board, start, direction.Delta().X, direction.Delta().Y, range);
+
+        public static List<Cell> TraceVector(Board board, Cell start, double dx, double dy, int range)
         {
-            var cells = new List<Cell>(range);
-            var current = start;
-            for (var i = 0; i < range; i++)
+            var cells = new List<Cell>();
+            var length = Math.Sqrt(dx * dx + dy * dy);
+            if (length <= 0) return cells;
+            dx /= length;
+            dy /= length;
+
+            double x = start.X + 0.5;
+            double y = start.Y + 0.5;
+            var seen = new HashSet<Cell>();
+            for (var step = 0; step < range * 4; step++)
             {
-                current += direction.Delta();
-                if (board == null || board.IsWall(current)) break;
-                cells.Add(current);
+                x += dx * 0.25;
+                y += dy * 0.25;
+                var cell = new Cell((int)Math.Floor(x), (int)Math.Floor(y));
+                if (cell == start || !seen.Add(cell)) continue;
+                if (board != null && board.IsWall(cell)) break;
+                cells.Add(cell);
+                if (cells.Count >= range) break;
             }
             return cells;
         }
 
-        /// <summary>
-        /// Fires one bullet and returns the number of enemies it damaged. Damage is applied
-        /// to the first enemy hit on each cell; `pierce` lets it continue past a kill.
-        /// </summary>
-        public static int Fire(RunState run, Cell start, Direction direction, WeaponDef weapon)
+        /// <summary>Fires one shot along an angle (degrees, 0 = right, 90 = up).</summary>
+        public static int FireVector(RunState run, Cell start, double angleDegrees, WeaponDef weapon)
         {
-            if (run == null || weapon == null) return 0;
-            var hits = 0;
-            var remainingPierce = weapon.Pierce;
+            var radians = angleDegrees * Math.PI / 180.0;
+            var cells = TraceVector(run.Board, start, Math.Cos(radians), Math.Sin(radians), weapon.Range);
+            return Resolve(run, cells, weapon);
+        }
 
-            foreach (var cell in Trace(run.Board, start, direction, weapon.Range))
+        public static int Fire(RunState run, Cell start, Direction direction, WeaponDef weapon)
+            => FireVector(run, start, AngleOf(direction), weapon);
+
+        public static double AngleOf(Direction direction)
+        {
+            switch (direction)
+            {
+                case Direction.Right: return 0;
+                case Direction.Up: return 90;
+                case Direction.Left: return 180;
+                default: return 270;
+            }
+        }
+
+        private static int Resolve(RunState run, List<Cell> cells, WeaponDef weapon)
+        {
+            if (weapon.Bullet == BulletType.Chain) return ResolveChain(run, cells, weapon);
+
+            var hits = 0;
+            var remainingPierce = weapon.Bullet == BulletType.Laser ? int.MaxValue : weapon.Pierce;
+            var hitOnce = new HashSet<Actor>();
+
+            foreach (var cell in cells)
             {
                 var enemy = EnemyAt(run, cell);
-                if (enemy == null) continue;
+                if (enemy == null || !hitOnce.Add(enemy)) continue;
 
                 enemy.TakeDamage(weapon.Damage);
                 hits++;
                 if (remainingPierce <= 0) return hits;
                 remainingPierce--;
             }
-
             return hits;
+        }
+
+        private static int ResolveChain(RunState run, List<Cell> cells, WeaponDef weapon)
+        {
+            Actor current = null;
+            foreach (var cell in cells)
+            {
+                current = EnemyAt(run, cell);
+                if (current != null) break;
+            }
+            if (current == null) return 0;
+
+            var hits = 0;
+            var hit = new HashSet<Actor>();
+            var jumps = Math.Max(1, weapon.ChainCount);
+            while (current != null && hits < jumps && hit.Add(current))
+            {
+                current.TakeDamage(weapon.Damage);
+                hits++;
+                current = NearestEnemy(run, current.Position, weapon.ChainRadius, hit);
+            }
+            return hits;
+        }
+
+        private static Actor NearestEnemy(RunState run, Cell from, int radius, HashSet<Actor> exclude)
+        {
+            Actor best = null;
+            var bestDistance = int.MaxValue;
+            foreach (var enemy in run.Enemies)
+            {
+                if (!enemy.IsAlive || exclude.Contains(enemy)) continue;
+                var distance = Math.Abs(enemy.Position.X - from.X) + Math.Abs(enemy.Position.Y - from.Y);
+                if (distance > radius || distance >= bestDistance) continue;
+                bestDistance = distance;
+                best = enemy;
+            }
+            return best;
         }
 
         private static Actor EnemyAt(RunState run, Cell cell)

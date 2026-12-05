@@ -332,3 +332,20 @@ smoke     SMOKE OK level=A-A1 turn=2 hp=26/26 enemies=1 test=True
 同时修正了跨关血量：`LevelBuilder.Create` 接受 `startHp`，`CombatSession` 在 `TryAdvance` 时把当前头血带到下一关；模拟器同样跨关保留血量并用金币买回血。
 
 完整现状与缺口见 `Documents/engineering/验收摘要.md`。
+## 21. 弹型与发射方式（2026-12-05）
+
+`--selftest` 新增 4 条，总数 50：
+
+```
+  PASS bullet.laser-hits-everyone-in-line
+  PASS bullet.chain-jumps-to-neighbour
+  PASS weapon.spread-fires-a-fan
+  PASS weapon.radial-ignores-facing
+SELFTEST PASSED 50
+```
+
+- `BulletType`：`projectile`（穿透计数）、`laser`（整条线全中）、`chain`（命中后跳到半径内最近目标，跳数 `chainCount`）。
+- `FirePattern`：`burst`（同向 N 颗）、`spread`（每侧扇形 N 颗，角度 `spreadAngle`）、`radial`（按 `radialArc` 均分，忽略朝向）。
+- 子弹轨迹改成向量步进（0.25 格采样），支持任意角度；撞墙即停。
+
+反验（本次真实 bug）：`weapon.spread-fires-a-fan` 第一次输出 `shots 18`——角度循环里又把 `bulletCount` 乘了一遍；改成「spread/radial 每个角度只发 1 颗，burst 才发 N 颗」后通过。

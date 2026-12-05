@@ -442,6 +442,52 @@ namespace Rougelike.ModelHarness
                 var result = new TurnEngine(run).Move(Direction.Right);
                 return result.ShotsFired == 0 ? null : $"fired {result.ShotsFired} shots with no enemies";
             });
+
+            Check("bullet.laser-hits-everyone-in-line", () =>
+            {
+                var weapon = TestBow();
+                weapon.Bullet = BulletType.Laser;
+                weapon.Damage = 1;
+                var run = WeaponRun(new Cell(2, 2), new[] { new Cell(2, 3), new Cell(2, 4), new Cell(2, 5) }, weapon);
+                var hits = BulletResolver.FireVector(run, new Cell(2, 2), 90, weapon);
+                if (hits != 3) return $"hits {hits}";
+                foreach (var enemy in run.Enemies)
+                    if (enemy.Hp != 5) return $"enemy hp {enemy.Hp}";
+                return null;
+            });
+
+            Check("bullet.chain-jumps-to-neighbour", () =>
+            {
+                var weapon = TestBow();
+                weapon.Bullet = BulletType.Chain;
+                weapon.ChainCount = 2;
+                weapon.ChainRadius = 2;
+                weapon.Damage = 1;
+                var run = WeaponRun(new Cell(2, 2), new[] { new Cell(2, 3), new Cell(3, 3) }, weapon);
+                var hits = BulletResolver.FireVector(run, new Cell(2, 2), 90, weapon);
+                if (hits != 2) return $"hits {hits}";
+                return run.Enemies[0].Hp == 5 && run.Enemies[1].Hp == 5 ? null : "chain did not damage both";
+            });
+
+            Check("weapon.spread-fires-a-fan", () =>
+            {
+                var weapon = TestBow();
+                weapon.Pattern = FirePattern.Spread;
+                weapon.BulletCount = 3;
+                var run = WeaponRun(new Cell(2, 2), new[] { new Cell(2, 5) }, weapon);
+                var result = new TurnEngine(run).Move(Direction.Right);
+                return result.ShotsFired == 6 ? null : $"shots {result.ShotsFired}";
+            });
+
+            Check("weapon.radial-ignores-facing", () =>
+            {
+                var weapon = TestBow();
+                weapon.Pattern = FirePattern.Radial;
+                weapon.BulletCount = 4;
+                var run = WeaponRun(new Cell(2, 2), new[] { new Cell(2, 5) }, weapon);
+                var result = new TurnEngine(run).Move(Direction.Left);
+                return result.ShotsFired == 4 ? null : $"shots {result.ShotsFired}";
+            });
         }
 
         private static WeaponDef TestBow(int pierce = 0)

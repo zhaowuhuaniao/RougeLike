@@ -102,17 +102,55 @@ namespace Rougelike.Model
 
             weapon.Consume();
             var fired = 0;
-            foreach (var direction in SideDirections(_run.Player.Facing))
+            var perAngle = weapon.Def.Pattern == FirePattern.Burst ? weapon.Def.BulletCount : 1;
+            foreach (var angle in FireAngles(weapon.Def, _run.Player.Facing))
             {
-                for (var i = 0; i < weapon.Def.BulletCount; i++)
+                for (var i = 0; i < perAngle; i++)
                 {
-                    BulletResolver.Fire(_run, _run.Player.Position, direction, weapon.Def);
+                    BulletResolver.FireVector(_run, _run.Player.Position, angle, weapon.Def);
                     fired++;
                 }
             }
             return fired;
         }
 
+        /// <summary>Burst: both sides. Spread: a fan per side. Radial: around the head, facing ignored.</summary>
+        private static IEnumerable<double> FireAngles(WeaponDef weapon, Direction facing)
+        {
+            if (weapon.Pattern == FirePattern.Radial)
+            {
+                var count = Math.Max(1, weapon.BulletCount);
+                var step = weapon.RadialArc / count;
+                for (var i = 0; i < count; i++)
+                    yield return weapon.RadialStartAngle + step * i;
+                yield break;
+            }
+
+            var sides = SideAngles(facing);
+            foreach (var baseAngle in sides)
+            {
+                if (weapon.Pattern != FirePattern.Spread || weapon.BulletCount == 1)
+                {
+                    yield return baseAngle;
+                    continue;
+                }
+                var count = weapon.BulletCount;
+                for (var i = 0; i < count; i++)
+                    yield return baseAngle + (i - (count - 1) * 0.5) * weapon.SpreadAngle;
+            }
+        }
+
+        private static double[] SideAngles(Direction facing)
+        {
+            switch (facing)
+            {
+                case Direction.Up:
+                case Direction.Down:
+                    return new[] { 0.0, 180.0 };
+                default:
+                    return new[] { 90.0, 270.0 };
+            }
+        }
         private static IEnumerable<Direction> SideDirections(Direction facing)
         {
             switch (facing)

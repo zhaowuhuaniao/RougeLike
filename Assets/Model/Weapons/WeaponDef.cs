@@ -38,6 +38,11 @@ namespace Rougelike.Model
         public int BulletCount = 1;
         public int Pierce;
         public double Speed = 500;
+        public double SpreadAngle = 15;
+        public double RadialStartAngle = 0;
+        public double RadialArc = 360;
+        public int ChainCount = 1;
+        public int ChainRadius = 2;
 
         public static WeaponDef FromJson(JsonObject root)
         {
@@ -54,7 +59,12 @@ namespace Rougelike.Model
                 Bullet = ParseEnum(root.GetString("bulletType"), BulletType.Projectile),
                 BulletCount = root.GetInt("bulletCount", 1),
                 Pierce = root.GetInt("pierce", 0),
-                Speed = root.GetDouble("speed", 500)
+                Speed = root.GetDouble("speed", 500),
+                SpreadAngle = root.GetDouble("spreadAngle", 15),
+                RadialStartAngle = root.GetDouble("radialStartAngle", 0),
+                RadialArc = root.GetDouble("radialArc", 360),
+                ChainCount = root.GetInt("chainCount", 1),
+                ChainRadius = root.GetInt("chainRadius", 2)
             };
         }
 
