@@ -54,7 +54,7 @@
 .\tools\run-game.ps1 --play --turns 60
 
 # 反向用例：复制内容到系统临时目录，逐条改坏并断言 --validate 报错（跑完必清理）
-.\\tools\\test-checks.cmd
+.\tools\test-checks.cmd
 
 # 把 Content/data/palette.json 同步成美术能用的调色板（生成 Documents/engineering/palette.gpl）
 .\tools\sync-palette.ps1
