@@ -57,12 +57,14 @@ namespace Rougelike.Model
                 var levels = 0;
                 var kills = 0;
                 var turns = 0;
+                var hp = -1;
+                var gold = 0;
                 var died = false;
 
                 for (var index = 0; index < order.Count; index++)
                 {
                     if (!content.Levels.TryGet(order[index].Level, out var level)) break;
-                    var run = LevelBuilder.Create(level, content.Config, content.Weapons, seed + index);
+                    var run = LevelBuilder.Create(level, content.Config, content.Weapons, seed + index, hp);
                     var engine = new TurnEngine(run);
                     var guard = 0;
 
@@ -77,6 +79,13 @@ namespace Rougelike.Model
                     if (run.Status == RunStatus.Cleared)
                     {
                         levels++;
+                        gold += run.RunGold;
+                        hp = run.Player.Hp;
+                        while (gold >= 10 && hp < run.Player.MaxHp)
+                        {
+                            gold -= 10;
+                            hp = System.Math.Min(run.Player.MaxHp, hp + 5);
+                        }
                         continue;
                     }
 

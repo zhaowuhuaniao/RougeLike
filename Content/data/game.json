@@ -6,10 +6,11 @@
     "playerDefense": 1,
     "playerMove": 1,
     "playerWeapon": "wp_bow",
-    "enemyHp": 6,
+    "enemyHp": 10,
     "enemyAttack": 2,
     "enemyDefense": 0,
     "enemyMove": 1,
+    "enemyGold": 2,
     "bodyLength": 2,
     "segmentHp": 8,
     "regenPerTurn": 0.5

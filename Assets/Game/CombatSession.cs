@@ -9,6 +9,7 @@ namespace Rougelike.Game
     {
         private readonly List<(string Chapter, string Level)> _order = new List<(string, string)>();
         private int _index;
+        private int _carryHp = -1;
         private readonly GameConfig _config;
 
         public Shop Shop { get; } = Shop.CreateDefault();
@@ -49,6 +50,7 @@ namespace Rougelike.Game
         {
             if (Run.Status != RunStatus.Cleared || !HasNextLevel) return false;
             Stats.LevelsCleared++;
+            _carryHp = Run.Player.Hp;
             LoadIndex(_index + 1);
             return true;
         }
@@ -75,7 +77,7 @@ namespace Rougelike.Game
             ChapterId = entry.Chapter;
             LevelId = entry.Level;
             Content.Levels.TryGet(LevelId, out var level);
-            Run = LevelBuilder.Create(level, _config, Content.Weapons, Seed + index);
+            Run = LevelBuilder.Create(level, _config, Content.Weapons, Seed + index, _carryHp);
             Engine = new TurnEngine(Run);
         }
     }

@@ -6,7 +6,7 @@ namespace Rougelike.Model
     /// <summary>Turns an authored level into a runnable RunState.</summary>
     public static class LevelBuilder
     {
-        public static RunState Create(LevelDef level, GameConfig config, WeaponDatabase weapons, int seed)
+        public static RunState Create(LevelDef level, GameConfig config, WeaponDatabase weapons, int seed, int startHp = -1)
         {
             if (level == null) throw new ArgumentNullException(nameof(level));
             if (config == null) throw new ArgumentNullException(nameof(config));
@@ -22,7 +22,7 @@ namespace Rougelike.Model
                 segments.Add(new Segment(new Cell(level.PlayerX - (i + 1), level.PlayerY), Direction.Right, combat.SegmentHp));
 
             var player = new Actor("player", ActorKind.Player,
-                new Cell(level.PlayerX, level.PlayerY), combat.PlayerHp, combat.PlayerAttack, combat.PlayerDefense,
+                new Cell(level.PlayerX, level.PlayerY), startHp > 0 ? startHp : combat.PlayerHp, combat.PlayerAttack, combat.PlayerDefense,
                 new SnakeBody(segments));
 
             WeaponState playerWeapon = null;

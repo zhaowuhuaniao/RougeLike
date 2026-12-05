@@ -317,3 +317,18 @@ CHECK OK（37 个 ui key）
 - `CombatOverlay` + `OverlayText`：商店列出「小回血 10 金 / 大回血 18 金」，显示局内金币；局外列出 5 项成长的等级/上限/下一级价格与局外金币。
 - 游戏内：`S` 开/关商店、`1`/`2` 购买、`M` 开/关局外、`Esc` 关闭。
 - `--shot shop` / `--shot meta` 与 `--shot board` 共用同一套渲染路径，`run-game.ps1` 会拒绝未知画面名。
+## 20. 全量验收（2026-12-05，最终状态）
+
+```
+check     CHECK OK（37 个 ui key）
+selftest  SELFTEST PASSED 46
+simulate  20 runs: avg levels 8.00/10, avg kills 14.00, avg turns 120.00, deaths 20
+shot      board / shop / meta 三张全部 SHOT OK
+smoke     SMOKE OK level=A-A1 turn=2 hp=26/26 enemies=1 test=True
+```
+
+数值调整：玩家 26 血、敌人 10 血 2 攻、每杀 2 金；自动玩家稳定死在 B4，说明地图/敌人数值已不是「无脑全通」，但仍是占位配平。
+
+同时修正了跨关血量：`LevelBuilder.Create` 接受 `startHp`，`CombatSession` 在 `TryAdvance` 时把当前头血带到下一关；模拟器同样跨关保留血量并用金币买回血。
+
+完整现状与缺口见 `Documents/engineering/验收摘要.md`。
