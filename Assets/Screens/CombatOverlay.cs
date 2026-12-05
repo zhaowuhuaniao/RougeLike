@@ -30,6 +30,9 @@ namespace Rougelike.Screens
             _text.alignment = TextAlignment.Left;
             _text.color = palette.Stairs;
             go.transform.localPosition = new Vector3(0.5f, rows - 0.5f, -0.2f);
+            // 覆盖层要盖住新增的血条 / 伤害数字（它们用了更高的 sortingOrder）。
+            var renderer = go.GetComponent<MeshRenderer>();
+            if (renderer != null) renderer.sortingOrder = 50;
         }
 
         public void Show(string text)

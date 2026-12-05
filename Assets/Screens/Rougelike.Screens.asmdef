@@ -3,7 +3,8 @@
   "rootNamespace": "Rougelike.Screens",
   "references": [
     "Rougelike.Model",
-    "Rougelike.Core"
+    "Rougelike.Core",
+    "Rougelike.Core.Unity"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

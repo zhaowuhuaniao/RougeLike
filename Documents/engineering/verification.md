@@ -1101,3 +1101,24 @@ TEST-CHECKS OK (19 cases)
   玩家子弹推进 → 所有敌人行动 → 敌弹推进；`CombatEvent` 按同一顺序追加，
   所以检查里看到的顺序就是结算顺序。玩家子弹命中排在敌人行动之前，
   “玩家开火 → 敌人攻击”之间允许夹着玩家子弹的 Hit；敌弹命中固定在本回合最后。
+## 43. 敌人信息 UI 与战斗表现（2026-12-05）
+
+- 敌人方格顶部血条 + 方格中心 `HP:x/y`（Boss 用 2×2 足迹中心；文案走 `ui.enemy.hp`，中英齐全）；
+- 预警箭头从头顶移到方格中心偏上（alpha 0.6，排序在血条之上、数字之下）；
+- 消费 `CombatEvent`：`Attack` → 攻击者向目标突进 0.25 格并缩放；`Hit` → 目标闪白 0.12s + 抖动 0.15s + 伤害数字；`ShotFired` → 玩家/敌人弹道 0.14s；`Death` → 隐藏血条；
+- 玩家攻击时蛇头与所有身体节一起位移；玩家受击按命中的头/身体节闪白；
+- 事件顺序即结算顺序，View 不修改任何 Model 状态；`IsAnimating` 覆盖反馈动画，输入仍按原缓冲规则。
+
+验收：
+
+```
+check     CHECK OK（55 ui keys）
+selftest  SELFTEST PASSED 105
+test-checks TEST-CHECKS OK (19 cases)
+simulate  10 runs: avg levels 9.00/10, kills 13.00, turns 149.00，两次输出一致
+compile   0 error
+shot      out\combat-ui.png / out\combat-boss.png 可见血条与居中 HP
+smoke     SMOKE OK turn=2
+```
+
+截图：`out\combat-ui.png`（1×1 敌人居中 HP）、`out\combat-boss.png`（Boss 2×2 居中 HP）。

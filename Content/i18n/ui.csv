@@ -25,6 +25,7 @@ ui.intent.idle,待机,idle
 ui.intent.move,移动,move
 ui.intent.charge,蓄力,charging
 ui.intent.attack,出手,attacking
+ui.intent.recover,后摇,recovering
 chapter.a,第一章,Chapter A
 chapter.b,第二章,Chapter B
 ending.b,结局 B,Ending B
@@ -44,6 +45,7 @@ equip.spikes,尖刺甲,Spike Plate
 equip.plate,铁板,Iron Plate
 ui.combat.actions,行动 {0}/{1},Actions {0}/{1}
 ui.combat.skip,E 跳过,E skip
+ui.enemy.hp,HP:{0}/{1},HP:{0}/{1}
 item.apple.name,苹果,Apple
 item.banana.name,香蕉,Banana
 item.strawberry.name,草莓,Strawberry

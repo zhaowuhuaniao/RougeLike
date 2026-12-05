@@ -1,17 +1,23 @@
 using System;
+using System.Collections.Generic;
+using System.IO;
+using Rougelike.Core.I18n;
+using Rougelike.Core.Unity;
 using Rougelike.Model;
 using UnityEngine;
 
 namespace Rougelike.Screens
 {
     /// <summary>
-    /// 战斗画面的编排者：把棋盘、角色动画、圆形蒙版和开场提示组合在一起，
-    /// 并对 GameBootstrap 暴露稳定的公开 API。
+    /// 战斗画面的编排者：把棋盘、角色动画、敌人血条、一次性战斗反馈、
+    /// 圆形蒙版和开场提示组合在一起，并对 GameBootstrap 暴露稳定的公开 API。
     /// </summary>
     public sealed class CombatView : MonoBehaviour
     {
         private readonly BoardRenderer _board = new BoardRenderer();
         private readonly ActorAnimator _actors = new ActorAnimator();
+        private readonly EnemyHealthBar _health = new EnemyHealthBar();
+        private readonly CombatEffects _effects = new CombatEffects();
         private readonly IrisTransition _iris = new IrisTransition();
         private readonly StartPrompt _prompt = new StartPrompt();
 
@@ -19,20 +25,25 @@ namespace Rougelike.Screens
         private int _height;
         private Palette _palette;
 
-        /// <summary>移动补间是否仍在进行（用于缓存下一次输入）。</summary>
-        public bool IsAnimating => _actors.IsAnimating;
+        /// <summary>最近一次 Render 的只读状态，PlayEvents 用它把事件映射到精灵与格子。</summary>
+        private RunState _run;
 
-        public static CombatView Create(Transform parent, RunState run, Palette palette, SpriteLibrary library)
+        /// <summary>移动 / 攻击 / 受击 / 弹道任何一项还在播放（用于缓存下一次输入）。</summary>
+        public bool IsAnimating => _actors.IsAnimating || _effects.IsAnimating;
+
+        public static CombatView Create(Transform parent, RunState run, Palette palette, SpriteLibrary library,
+            Localization localization = null)
         {
             var go = new GameObject("CombatView");
             if (parent != null) go.transform.SetParent(parent, false);
             var view = go.AddComponent<CombatView>();
-            view.Build(run.Board.Columns, run.Board.Rows, palette, library);
+            view.Build(run.Board.Columns, run.Board.Rows, palette, library, localization);
             view.Render(run, animate: false);
             return view;
         }
 
-        public void Build(int width, int height, Palette palette, SpriteLibrary library)
+        public void Build(int width, int height, Palette palette, SpriteLibrary library,
+            Localization localization = null)
         {
             _width = width;
             _height = height;
@@ -41,8 +52,20 @@ namespace Rougelike.Screens
             _board.Build(transform, width, height, palette, library);
             _actors.SetParent(transform);
             _actors.Build(palette, library);
+            // GameBootstrap 会传入自己的 Localization；--shot 等外部创建者没传时，
+            // 这里直接读 ui.csv 兜底，保证截图与游戏里是同一套文案。
+            _health.Build(transform, palette, _actors, localization ?? LoadLocalization());
+            _effects.Build(transform, palette);
             _iris.Build(transform, width, height);
             _prompt.Build(transform, width, height);
+        }
+
+        private static Localization LoadLocalization()
+        {
+            var localization = new Localization();
+            var path = ContentPaths.I18n("ui.csv");
+            if (File.Exists(path)) localization.LoadCsv(File.ReadAllText(path));
+            return localization;
         }
 
         public void Capture(RunState run) => _actors.Capture(run);
@@ -50,11 +73,47 @@ namespace Rougelike.Screens
         public void Render(RunState run, bool animate = true)
         {
             if (run == null) return;
+            _run = run;
             _board.Render(run);
             _actors.Render(run, animate);
+            _health.Render(run);
         }
 
-        public void PlayAttack(Actor target) => _actors.PlayAttack(target);
+        /// <summary>
+        /// 按结算顺序消费本回合事件。必须在 Render 之后调用：Render 先把精灵与
+        /// 血条摆到结算后的位置，这里再叠加攻击突进、受击闪白抖动、弹道和死亡隐藏。
+        /// </summary>
+        public void PlayEvents(IReadOnlyList<CombatEvent> events)
+        {
+            if (events == null || _run == null) return;
+
+            for (var i = 0; i < events.Count; i++)
+            {
+                var combatEvent = events[i];
+                switch (combatEvent.Kind)
+                {
+                    case CombatEventKind.Attack:
+                        _actors.PlayAttack(combatEvent);
+                        break;
+
+                    case CombatEventKind.Hit:
+                        _actors.PlayHit(combatEvent);
+                        _effects.ShowDamage(combatEvent.To, combatEvent.Amount);
+                        break;
+
+                    case CombatEventKind.Death:
+                        // 敌人死后血条/数字立刻隐藏，不等下一次 Render。
+                        _health.Hide(combatEvent.ActorId);
+                        break;
+
+                    case CombatEventKind.ShotFired:
+                        if (combatEvent.From.HasValue && combatEvent.To.HasValue)
+                            _effects.AddShot(combatEvent.From.Value, combatEvent.To.Value,
+                                combatEvent.ActorId == _run.Player.Id);
+                        break;
+                }
+            }
+        }
 
         public void FadeOut(Action onBlack) => _iris.FadeOut(onBlack);
 
@@ -80,7 +139,10 @@ namespace Rougelike.Screens
         private void Update()
         {
             var dt = Time.unscaledDeltaTime;
+            // 先推进精灵（位置里含突进/抖动偏移），血条再读取偏移跟随，顺序不能反。
             _actors.Tick(dt);
+            _health.Tick();
+            _effects.Tick();
             _iris.Tick(dt);
         }
     }

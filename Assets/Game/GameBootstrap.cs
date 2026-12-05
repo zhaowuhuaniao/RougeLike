@@ -118,7 +118,7 @@ namespace Rougelike.Game
             if (_hud != null) Destroy(_hud.gameObject);
 
             if (_sprites == null) _sprites = new SpriteLibrary(Path.Combine(ContentPaths.Root, "art"));
-            _view = CombatView.Create(transform, Session.Run, Palette, _sprites);
+            _view = CombatView.Create(transform, Session.Run, Palette, _sprites, Localization);
             _view.ConfigureCamera(ViewCamera);
             _view.ShowIris(0f);
             if (!_introDone)
@@ -135,15 +135,11 @@ namespace Rougelike.Game
         {
             if (Session == null) return default;
 
-            var target = Session.Run.Player.Position + direction.Delta();
-            Actor attacked = null;
-            foreach (var enemy in Session.Run.Enemies)
-                if (enemy.IsAlive && enemy.Position == target) { attacked = enemy; break; }
-
             _view?.Capture(Session.Run);
             var result = Session.Move(direction);
             _view?.Render(Session.Run, animate: true);
-            if (attacked != null) _view?.PlayAttack(attacked);
+            // 事件按结算顺序转给表现层：攻击突进、受击闪白、死亡隐藏、弹道。
+            _view?.PlayEvents(result.Events);
             _hud?.Render(Session.Run, Session.ChapterId, Session.LevelId);
             FinishTurn();
             return result;
@@ -157,6 +153,8 @@ namespace Rougelike.Game
             _view?.Capture(Session.Run);
             var result = Session.Wait();
             _view?.Render(Session.Run, animate: true);
+            // 跳过回合时武器仍会开火，事件里的 ShotFired 必须照常消费。
+            _view?.PlayEvents(result.Events);
             _hud?.Render(Session.Run, Session.ChapterId, Session.LevelId);
             FinishTurn();
             return result;
@@ -199,7 +197,7 @@ namespace Rougelike.Game
             if (_view != null) Destroy(_view.gameObject);
             if (_hud != null) Destroy(_hud.gameObject);
             if (_sprites == null) _sprites = new SpriteLibrary(Path.Combine(ContentPaths.Root, "art"));
-            _view = CombatView.Create(transform, Session.Run, Palette, _sprites);
+            _view = CombatView.Create(transform, Session.Run, Palette, _sprites, Localization);
             _view.ConfigureCamera(ViewCamera);
             _view.ShowIris(0f);
             if (!_introDone)
