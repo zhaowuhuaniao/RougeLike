@@ -23,7 +23,8 @@ namespace Rougelike.Model
                     if (level.Rows[y][x] == '#') board.SetWall(new Cell(x, y), true);
 
             // 跨关时沿用上一关的总长度与各节装备；没有携带信息则取本关配置。
-            var totalLength = bodyLength > 0 ? bodyLength : combat.BodyLength;
+            // 体长是 float 属性，只有生成蛇身时才离散：向下取整、至少 1。
+            var totalLength = bodyLength > 0 ? bodyLength : Math.Max(1, (int)Math.Floor(combat.BodyLength));
             var body = RunCarry.Rebuild(board, new Cell(level.PlayerX, level.PlayerY), combat.SegmentHp, totalLength, segmentEquipment);
 
             var player = new Actor("player", ActorKind.Player,

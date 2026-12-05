@@ -118,8 +118,8 @@ namespace Rougelike.Model
                 tailPosition = body.Tail;
                 tailFacing = body.Segments[body.Count - 1].Facing;
             }
-            // 关卡配置缺失时退回 8，与 CombatConfig.SegmentHp 的默认值一致。
-            var segmentHp = _run.Combat != null ? _run.Combat.SegmentHp : 8;
+            // 关卡配置缺失时退回 8f，与 CombatConfig.SegmentHp 的默认值一致。
+            var segmentHp = _run.Combat != null ? _run.Combat.SegmentHp : 8f;
             for (var i = 0; i < Math.Max(1, amount); i++)
                 body.Grow(tailPosition, tailFacing, segmentHp);
             return true;

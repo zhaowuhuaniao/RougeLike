@@ -1680,3 +1680,133 @@ SHOT OK E:\Unity\Project01\Roge\Rougelike\out\board-float-hp.png 960x720 seed=12
 ### 50.6 存档与调试接口
 
 `CombatConfig.PlayerHp` 与 `Actor.Hp` 没有被存档结构直接序列化：`GameBootstrap.RecordRunEnd` 只写 `profile` 的 `metaGold / bestScore / bestLevel / runs / deaths / lastSeed / lastScore`，不写 HP。`GameConfig.ToJson` 会输出 `playerHp`，但 JSON 写入器对整数值仍写成 `26`，`FromJson` 用 `GetDouble` 读取，因此现有 int JSON 与 CSV 数值表都不需要迁移。调试接口 `/state` 的 `hp/maxHp` 取 1 位小数，整数值仍序列化为整数（`26`），小数序列化为 `52.5`。
+
+## 51. 六项角色属性统一 float 公式结算（2026-12-06）
+
+把玩家六项属性（MaxHp / Attack / Defense / Move / BodyLength / SegmentHp）从「只有 MaxHp 是 float、其余 int」统一为全 float，六项公式完全一致：
+
+```
+最终值 = (base + 局外成长 + 道具固定值 + 装备固定值) × (1 + 百分比1 + 百分比2 + …)
+```
+
+百分比加法叠加（不逐条复利）；六项都保留 float、不提前四舍五入；只有真正离散的使用点各自转换（行动点/体长节数向下取整至少 1，伤害在最终结算时取整）。未改 `Content/data` 数值表、关卡、`Assets/Screens` 布局，未 git commit。
+
+### 51.1 文件
+
+| 文件 | 改动 |
+|---|---|
+| `Assets/Model/Characters/CharacterStats.cs` | 六项全 float：构造、`Get`、`With`、`With*`、相等性、哈希同步；删掉 int 版 `With` 与“只有 MaxHp 支持小数”的限制 |
+| `Assets/Model/Characters/CharacterSheet.cs` | `ResolveMaxHp` + `ResolveIntStat` 合并成一个 `ResolveStat`，六项同一公式；下限 MaxHp/Move/BodyLength/SegmentHp `≥ 1f`、Attack/Defense `≥ 0f`；不取整 |
+| `Assets/Model/Rules/CombatConfig.cs` | `PlayerHp/PlayerAttack/PlayerDefense/PlayerMove/BodyLength/SegmentHp` 改 float；`ReadFloat` 统一读取 int/double/float JSON；`ToJson` 六项写 double；`Validate` 与下限同步；错误信息用不变文化格式化 |
+| `Assets/Model/Actors/Actor.cs` | `Attack/Defense/BonusAttack/BonusDefense/EffectiveAttack/EffectiveDefense` 改 float；`DamageAgainst` 在最终结算处 `Math.Max(1, (int)Math.Round(...))` |
+| `Assets/Model/Levels/LevelBuilder.cs` | 生成蛇身时 `Math.Max(1, (int)Math.Floor(Combat.BodyLength))`；跨关携带的 int 总长保持原样 |
+| `Assets/Model/Levels/SkirmishLevel.cs` | 同上，`floor(BodyLength) - 1` 节身体 |
+| `Assets/Model/Runs/RunState.cs` | 行动点重置走 `Math.Max(1, (int)Math.Floor(Combat.PlayerMove))`，香蕉额外行动在取整后叠加；新增只读 `ActionsPerTurn` |
+| `Assets/Model/Levels/EnvironmentPhase.cs` | 打身体节的伤害在结算处取整（有效攻击是 float） |
+| `Assets/Model/Levels/PlayerPhase.cs` | 缺配置回退值改 `8f`（`SegmentHp` 已是 float） |
+| `Assets/Model/Progression/MetaBoosts.cs` | 不改代码：`Resolve()` 现在返回六项 float，写回 `CombatConfig` 自然成立 |
+| `Assets/Screens/CombatHud.cs` | 行动数上限改用 `run.ActionsPerTurn`（不再写死 `1 + 香蕉`） |
+| `Assets/Game/GameDebugSurface.cs` | `HpValue` 更名 `DisplayValue`；装备动作返回的 `attack/defense` 也按 1 位小数输出（HUD 的 `0.#` 口径） |
+| `tools/ModelHarness/Tests/CharacterTests.cs` | 更新 2 条受类型变化影响的断言，新增 4 条检查 |
+| `tools/ModelHarness/Tests/SessionTests.cs` | 默认体长断言按“生成时 floor”的语义改写（不再拿 int 直接比 float） |
+| `tools/ModelHarness/Tests/CombatRhythmTests.cs`、`LevelTests.cs` | 测试里给 `WeaponDef.Damage`（int）从 `Actor.Attack`（float）赋值处显式取整 |
+| `Documents/engineering/verification.md` | 本节与反向验证记录 |
+
+### 51.2 六项公式与离散转换规则
+
+公式实现只有一处：`CharacterSheet.ResolveStat`。它对六项分别做 `(base + Σflat) × (1 + Σpercent)`；`Σflat` 含局外成长（Priority 1000 只是结算顺序）、道具固定值与 `StatModifier.Flat`，`Σpercent` 是加法求和。装备固定值仍走原有的 `Actor.BonusAttack / BonusDefense`（装备数值本身是 int，累加进 float 有效值），行为与数值不变。
+
+保留 float、不做转换的地方：`MaxHp` / 当前 `Hp` / `SegmentHp`（Segment 的 Hp/MaxHp 与回血）、`Attack` / `Defense`、`EffectiveAttack` / `EffectiveDefense`。
+
+离散转换点（全部是“使用处”而不是结算处）：
+
+| 使用点 | 规则 | 位置 |
+|---|---|---|
+| 每回合行动点 | `Math.Max(1, (int)Math.Floor(move))`，香蕉额外行动在取整后 `+1` | `RunState.BeginTurn` → `BaseActionsPerTurn` |
+| 蛇身总长/节数 | `Math.Max(1, (int)Math.Floor(bodyLength))`，身体节数 = 总长 − 1 | `LevelBuilder.Create`、`SkirmishLevel.Create` |
+| 伤害 | `Math.Max(1, (int)Math.Round(atk − def, AwayFromZero))`；打身体节用 `Math.Max(1, (int)Math.Round(EffectiveAttack))` | `Actor.DamageAgainst`、`EnvironmentPhase.FireEnemyWeapon` |
+| 战斗事件/表现层 | `CombatEvent.Hit.Amount` 仍是 int，构造事件时取整 | `PlayerPhase`、`WeaponPhase`、`EnvironmentPhase` |
+
+被证明仍应保持 int 的字段：行动点、体长节数、伤害（离散量，必须整数）；`EquipmentDef.Attack/Defense`（现有装备数值与行为要求不变，只在累加进 `BonusAttack/BonusDefense` 时转 float）；`WeaponDef.Damage`、`UnitDef.Hp/Attack`、格子坐标、回合、金币、冷却等与本次六项无关，未改动。
+
+### 51.3 检查（117 → 121 条）
+
+```
+  PASS character.max-hp-fractional
+  PASS character.max-hp-percent-additive
+  PASS combat.player-hp-json-roundtrip
+  PASS character.all-stats-float
+  PASS character.attack-percent-rounding
+  PASS character.body-length-floor
+  PASS character.move-floor
+SELFTEST PASSED 121
+```
+
+- `character.all-stats-float`：base 各 10、每条属性各 `+10%`，断言六项都是 11（float、不取整）；再加一组 `+15%` 断言六项都是 11.5，证明没有提前取整。
+- `character.attack-percent-rounding`：攻击 10 +10% +10% = 12（加法叠加，不是 12.1）；用真实 `Actor.DamageAgainst` 结算仍是整数 12；12.6 攻打防御 0 结算成 13，证明取整只发生在伤害处。
+- `character.body-length-floor`：`CombatConfig.BodyLength = 2.9` 经真实 `LevelBuilder` 生成总长 2（蛇头 + 1 节）；`0.4` 生成总长 1（只有蛇头，至少 1）。
+- `character.move-floor`：`PlayerMove = 1.9` 经真实 `RunState.BeginTurn` 得到 1 个行动点；`2.9 → 2`；`0.4 → 1`。
+- `combat.player-hp-json-roundtrip` 扩展为六项：`52.5 / 2.5 / 1.5 / 1.9 / 2.9 / 8.5` 往返不丢；同时 `{26,2,1,1,2,8}` 的 int JSON 仍读成同样的整数值。
+
+受类型变化影响、按语义更新（没有放宽）的断言：
+
+| 断言 | 旧 | 新 | 原因 |
+|---|---|---|---|
+| `character.percent-modifier` | 15 × 1.1 四舍五入 = 17 | 15 × 1.1 = 16.5（保留 float） | 现在只有伤害结算取整；17 是旧的 int 提前取整结果（第 50 节仍要求 MaxHp 不取整，语义一致） |
+| `SessionTests` 默认体长 | `Body.Count != Combat.BodyLength - 1`（int 比 float） | `Body.Count + 1 != floor(BodyLength)` | 体长是 float，生成时按 floor 离散；Content 仍是 2，行为不变 |
+| `CombatRhythmTests` / `LevelTests` 的 Boss 武器 | `Damage = boss.Attack` | `Damage = (int)Math.Round(boss.Attack)` | `WeaponDef.Damage` 是 int；Boss 攻击来自 units 表的整数，取整后完全一致 |
+
+### 51.4 反向验证（故意改坏 → 报错 → 改回 → 通过）
+
+一次把四处离散/结算规则改坏（`ResolveStat` 提前 Round、`DamageAgainst` 截断、`LevelBuilder` 用 Round、`RunState` 用 Round），`--selftest` 输出：
+
+```
+  FAIL character.percent-modifier: attack 16, expected 16.5
+  FAIL character.max-hp-fractional: maxHp 52, expected 52.5
+  FAIL character.all-stats-float: MaxHp 12, expected 11.5 (must not round early)
+  FAIL character.attack-percent-rounding: fractional damage 12, expected 13
+  FAIL character.body-length-floor: bodyLength 2.9 built 3 nodes, expected 2 (head + 1 segment)
+  FAIL character.move-floor: move 1.9 gave 2 actions, expected 1
+SELFTEST FAILED 6 (passed 115)
+```
+
+逐项改回后重跑 `SELFTEST PASSED 121`，四条新检查与两条 MaxHp 检查全部 PASS。
+
+### 51.5 全量验收
+
+```
+dotnet build tools\ModelHarness\ModelHarness.csproj -v q --nologo
+    0 个警告
+    0 个错误
+
+--check
+TUNING OK (7 tables, 14 rows)
+check: 88 ui keys, languages: zh, en
+CHECK OK
+
+--selftest
+SELFTEST PASSED 121
+
+--simulate --runs 10（跑两次，逐字一致）
+simulate: 10 runs, seed 12345..12354
+  avg levels: 7.00 / 10   max level: 7
+  skill skill.move: 840
+  skill skill.charge: 370
+  bt substream base seed: 12345
+  avg kills: 13.00   avg turns: 133.00
+  deaths: 10   total kills: 130
+
+cmd /c tools\test-checks.cmd
+TEST-CHECKS OK (19 cases)
+
+Unity batchmode（--shot board）
+SHOT OK E:\Unity\Project01\Roge\Rougelike\out\board-float-stats.png 960x720 seed=12345 level=A-A1 screen=board
+```
+
+两次模拟输出的 SHA256 均为 `F7F8776C43BAC368AA5E34783D9218F12F36BD3772802EFC151F872B8B42EBB8`，与改造前基线完全相同（`avg 7.00 / max 7 / kills 13.00 / turns 133.00 / deaths 10`）：六项改 float 没有改变任何整数结算路径。Unity 日志无 `error CS` / 编译失败；截图 HUD 显示 `HP 26/26`、`行动 1/1`，与改造前一致的画面（PNG SHA256 `E079392292C9C9792D53204FAC30D3EDF52E0A56EE326219BB6D6BAFCA1A7F53`）。
+
+### 51.6 存档与调试接口
+
+六项属性没有被存档结构直接序列化：`GameBootstrap.RecordRunEnd` 只写 `profile` 的 `metaGold / bestScore / bestLevel / runs / deaths / lastSeed / lastScore`，不写 HP/攻防/体长；跨关携带的 `RunCarry` 只存在于内存（`Hp` 是 float、`BodyLength` 是已经离散过的 int），不落盘。`GameConfig.ToJson` 会输出六项，整数仍写成 `26`（JSON 数字格式器对整数值去小数点），`FromJson` 统一用 `ReadFloat` 读，因此现有 int JSON 与 CSV 数值表零迁移。
+
+HUD/调试：HP 沿用 `HpText` 的 `0.#`；攻击/防御目前没有 HUD 文本，只有调试接口 `equip` 动作返回，已改为 `DisplayValue`（1 位小数，与 `0.#` 同口径）。`/state` 的 `hp/maxHp` 同样走 `DisplayValue`，整数仍是 `26`、小数是 `52.5`。

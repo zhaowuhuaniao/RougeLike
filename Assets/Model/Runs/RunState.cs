@@ -75,6 +75,9 @@ public List<Pickup> Pickups { get; } = new List<Pickup>();
         /// <summary>额外行动（香蕉）还能持续多少回合。</summary>
         public int ExtraActionTurns { get; private set; }
 
+        /// <summary>本回合开始阶段重置出的行动点数（含额外行动），供 HUD 显示“剩余/上限”。</summary>
+        public int ActionsPerTurn => _actionsAtTurnStart;
+
         private int _actionsAtTurnStart = 1;
 
         public void GrantExtraActions(int turns)
@@ -87,8 +90,18 @@ public List<Pickup> Pickups { get; } = new List<Pickup>();
         {
             // 只有真正用掉了额外行动的回合，才会消耗一回合增益。
             if (_actionsAtTurnStart > 1 && ExtraActionTurns > 0) ExtraActionTurns--;
-            _actionsAtTurnStart = 1 + (ExtraActionTurns > 0 ? 1 : 0);
+            _actionsAtTurnStart = BaseActionsPerTurn() + (ExtraActionTurns > 0 ? 1 : 0);
             ActionsLeft = _actionsAtTurnStart;
+        }
+
+        /// <summary>
+        /// 每回合的行动点只有整数含义：移动属性是 float（百分比可能算出 1.9），
+        /// 在这里向下取整并保证至少 1 点。香蕉等“额外行动”在取整之后再叠加。
+        /// </summary>
+        private int BaseActionsPerTurn()
+        {
+            var move = Combat != null ? Combat.PlayerMove : 1f;
+            return Math.Max(1, (int)Math.Floor(move));
         }
 
         public void ConsumeAction()

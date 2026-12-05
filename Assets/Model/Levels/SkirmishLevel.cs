@@ -24,8 +24,10 @@ namespace Rougelike.Model
                 if (rng.Chance(config.WallDensity)) board.SetWall(cell, true);
             }
 
+            // 体长是 float 属性，生成蛇身时向下取整、至少 1（与 LevelBuilder 同一规则）。
+            var totalLength = Math.Max(1, (int)Math.Floor(combat.BodyLength));
             var segments = new List<Segment>();
-            for (var i = 0; i < combat.BodyLength - 1; i++)
+            for (var i = 0; i < totalLength - 1; i++)
                 segments.Add(new Segment(new Cell(2 - (i + 1), lane), Direction.Right, combat.SegmentHp));
 
             var player = new Actor("player", ActorKind.Player,

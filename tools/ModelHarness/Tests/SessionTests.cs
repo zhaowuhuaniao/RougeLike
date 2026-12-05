@@ -135,9 +135,11 @@ namespace Rougelike.ModelHarness
                     return $"walled segment 3 equipment '{slots[3].EquipmentId}', expected null";
 
                 // 不传 bodyLength 时保持旧行为：按本关 combat.BodyLength 重建。
+                // 体长是 float，生成蛇身时向下取整（Content 当前是 2）。
                 var legacy = LevelBuilder.Create(walled, content.Config, content.Weapons, 1);
-                if (legacy.Player.Body.Count != content.Config.Combat.BodyLength - 1)
-                    return $"default body count {legacy.Player.Body.Count}, expected {content.Config.Combat.BodyLength - 1}";
+                var expectedDefaultLength = (int)Math.Floor(content.Config.Combat.BodyLength);
+                if (legacy.Player.Body.Count + 1 != expectedDefaultLength)
+                    return $"default body length {legacy.Player.Body.Count + 1}, expected {expectedDefaultLength}";
 
                 // 出生点在最左列：向左越界时回退到蛇头格，同样不能抛异常。
                 var edge = new LevelDef

@@ -403,7 +403,8 @@ private static void BossTests()
                 boss.Weapon = new WeaponState(new WeaponDef
                 {
                     Id = "boss_melee", NameKey = "weapon.sword", Kind = WeaponKind.Melee,
-                    Damage = boss.Attack, Cooldown = 0, Range = 1
+                    // Boss 攻击是 float，武器伤害仍是 int：这里按伤害结算规则取整。
+                    Damage = (int)Math.Round(boss.Attack), Cooldown = 0, Range = 1
                 });
                 var run = new RunState(board, player, new[] { boss }, 1, new CombatConfig(), null);
                 var engine = new TurnEngine(run);

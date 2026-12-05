@@ -5,17 +5,18 @@ namespace Rougelike.Model
     /// <summary>
     /// 角色的六项基础属性，默认全为 0。不可变值对象：所有 <c>With</c>
     /// 方法都返回新实例，因此同一份基础值可以安全地交给多条 modifier 管线共用。
-    /// 只有 MaxHp 是 float（百分比结算可能产生小数）；其余五项仍是 int。
+    /// 六项统一为 float：百分比结算可能产生小数，四舍五入只发生在真正离散的
+    /// 使用点（行动点、体长节数、伤害），这里不提前取整。
     /// </summary>
     public readonly struct CharacterStats : IEquatable<CharacterStats>
     {
         public CharacterStats(
             float maxHp = 0f,
-            int attack = 0,
-            int defense = 0,
-            int move = 0,
-            int bodyLength = 0,
-            int segmentHp = 0)
+            float attack = 0f,
+            float defense = 0f,
+            float move = 0f,
+            float bodyLength = 0f,
+            float segmentHp = 0f)
         {
             MaxHp = maxHp;
             Attack = attack;
@@ -26,16 +27,13 @@ namespace Rougelike.Model
         }
 
         public float MaxHp { get; }
-        public int Attack { get; }
-        public int Defense { get; }
-        public int Move { get; }
-        public int BodyLength { get; }
-        public int SegmentHp { get; }
+        public float Attack { get; }
+        public float Defense { get; }
+        public float Move { get; }
+        public float BodyLength { get; }
+        public float SegmentHp { get; }
 
-        /// <summary>
-        /// 按枚举取属性原始数值；MaxHp 可能是小数，其余五项为整数。
-        /// 未知枚举值直接报错，避免静默算错。
-        /// </summary>
+        /// <summary>按枚举取属性原始数值；六项都可能是小数。未知枚举值直接报错，避免静默算错。</summary>
         public float Get(CharacterStat stat)
         {
             switch (stat)
@@ -51,7 +49,7 @@ namespace Rougelike.Model
         }
 
         /// <summary>返回只替换一项属性的新实例，原实例保持不变。</summary>
-        public CharacterStats With(CharacterStat stat, int value)
+        public CharacterStats With(CharacterStat stat, float value)
         {
             switch (stat)
             {
@@ -65,25 +63,17 @@ namespace Rougelike.Model
             }
         }
 
-        /// <summary>MaxHp 允许小数；其余属性仍是整数，传入小数直接报错而不是静默取整。</summary>
-        public CharacterStats With(CharacterStat stat, float value)
-        {
-            if (stat != CharacterStat.MaxHp)
-                throw new ArgumentException("只有 MaxHp 支持小数", nameof(value));
-            return WithMaxHp(value);
-        }
-
         public CharacterStats WithMaxHp(float value) => new CharacterStats(value, Attack, Defense, Move, BodyLength, SegmentHp);
 
-        public CharacterStats WithAttack(int value) => new CharacterStats(MaxHp, value, Defense, Move, BodyLength, SegmentHp);
+        public CharacterStats WithAttack(float value) => new CharacterStats(MaxHp, value, Defense, Move, BodyLength, SegmentHp);
 
-        public CharacterStats WithDefense(int value) => new CharacterStats(MaxHp, Attack, value, Move, BodyLength, SegmentHp);
+        public CharacterStats WithDefense(float value) => new CharacterStats(MaxHp, Attack, value, Move, BodyLength, SegmentHp);
 
-        public CharacterStats WithMove(int value) => new CharacterStats(MaxHp, Attack, Defense, value, BodyLength, SegmentHp);
+        public CharacterStats WithMove(float value) => new CharacterStats(MaxHp, Attack, Defense, value, BodyLength, SegmentHp);
 
-        public CharacterStats WithBodyLength(int value) => new CharacterStats(MaxHp, Attack, Defense, Move, value, SegmentHp);
+        public CharacterStats WithBodyLength(float value) => new CharacterStats(MaxHp, Attack, Defense, Move, value, SegmentHp);
 
-        public CharacterStats WithSegmentHp(int value) => new CharacterStats(MaxHp, Attack, Defense, Move, BodyLength, value);
+        public CharacterStats WithSegmentHp(float value) => new CharacterStats(MaxHp, Attack, Defense, Move, BodyLength, value);
 
         public bool Equals(CharacterStats other)
         {
@@ -103,11 +93,11 @@ namespace Rougelike.Model
             {
                 var hash = 17;
                 hash = hash * 31 + MaxHp.GetHashCode();
-                hash = hash * 31 + Attack;
-                hash = hash * 31 + Defense;
-                hash = hash * 31 + Move;
-                hash = hash * 31 + BodyLength;
-                hash = hash * 31 + SegmentHp;
+                hash = hash * 31 + Attack.GetHashCode();
+                hash = hash * 31 + Defense.GetHashCode();
+                hash = hash * 31 + Move.GetHashCode();
+                hash = hash * 31 + BodyLength.GetHashCode();
+                hash = hash * 31 + SegmentHp.GetHashCode();
                 return hash;
             }
         }

@@ -38,14 +38,18 @@ namespace Rougelike.ModelHarness
 
             Check("character.percent-modifier", () =>
             {
+                // 六项属性同一公式：先加 Flat，再乘 (1 + ΣPercent)。
                 var sheet = new CharacterSheet(new CharacterStats(attack: 10));
                 sheet.Add(new StatModifier(CharacterStat.Attack, flat: 5, priority: 0, source: "test.flat"));
                 sheet.Add(new StatModifier(CharacterStat.Attack, percent: 0.1f, priority: 1000, source: "test.percent"));
 
-                // 先加 Flat：10 + 5 = 15；再乘 1.1 = 16.5；四舍五入（远离零）→ 17。
+                // 先加 Flat：10 + 5 = 15；再乘 1.1 = 16.5。属性保留 float、不取整，
+                // 所以结果是 16.5（旧版 int 会四舍五入成 17；现在只有伤害结算才取整）。
                 // 如果先乘后加会得到 16，所以这条同时锁住运算次序。
                 var resolved = sheet.Resolve();
-                return resolved.Attack == 17 ? null : $"attack {resolved.Attack}, expected 17";
+                return Math.Abs(resolved.Attack - 16.5f) < 0.0001f
+                    ? null
+                    : $"attack {resolved.Attack}, expected 16.5";
             });
 
             Check("character.max-hp-fractional", () =>
@@ -83,19 +87,52 @@ namespace Rougelike.ModelHarness
 
             Check("combat.player-hp-json-roundtrip", () =>
             {
-                var config = new CombatConfig { PlayerHp = 52.5f };
+                // 六项玩家属性都允许小数；int JSON（现有 Content）与 float JSON 都要能读。
+                var config = new CombatConfig
+                {
+                    PlayerHp = 52.5f,
+                    PlayerAttack = 2.5f,
+                    PlayerDefense = 1.5f,
+                    PlayerMove = 1.9f,
+                    BodyLength = 2.9f,
+                    SegmentHp = 8.5f
+                };
                 var error = config.Validate();
                 if (error != null) return error;
 
                 var parsed = CombatConfig.FromJson(config.ToJson());
                 if (Math.Abs(parsed.PlayerHp - 52.5f) >= 0.0001f)
                     return $"roundtrip playerHp {parsed.PlayerHp}, expected 52.5";
+                if (Math.Abs(parsed.PlayerAttack - 2.5f) >= 0.0001f)
+                    return $"roundtrip playerAttack {parsed.PlayerAttack}, expected 2.5";
+                if (Math.Abs(parsed.PlayerDefense - 1.5f) >= 0.0001f)
+                    return $"roundtrip playerDefense {parsed.PlayerDefense}, expected 1.5";
+                if (Math.Abs(parsed.PlayerMove - 1.9f) >= 0.0001f)
+                    return $"roundtrip playerMove {parsed.PlayerMove}, expected 1.9";
+                if (Math.Abs(parsed.BodyLength - 2.9f) >= 0.0001f)
+                    return $"roundtrip bodyLength {parsed.BodyLength}, expected 2.9";
+                if (Math.Abs(parsed.SegmentHp - 8.5f) >= 0.0001f)
+                    return $"roundtrip segmentHp {parsed.SegmentHp}, expected 8.5";
 
-                // 现有 Content 里的 int JSON 写法（26）仍要能读。
-                var legacy = CombatConfig.FromJson(new JsonObject { ["playerHp"] = 26 });
+                // 现有 Content 里的 int JSON 写法仍要能读（六项齐全）。
+                var legacy = CombatConfig.FromJson(new JsonObject
+                {
+                    ["playerHp"] = 26,
+                    ["playerAttack"] = 2,
+                    ["playerDefense"] = 1,
+                    ["playerMove"] = 1,
+                    ["bodyLength"] = 2,
+                    ["segmentHp"] = 8
+                });
                 return Math.Abs(legacy.PlayerHp - 26f) < 0.0001f
+                    && Math.Abs(legacy.PlayerAttack - 2f) < 0.0001f
+                    && Math.Abs(legacy.PlayerDefense - 1f) < 0.0001f
+                    && Math.Abs(legacy.PlayerMove - 1f) < 0.0001f
+                    && Math.Abs(legacy.BodyLength - 2f) < 0.0001f
+                    && Math.Abs(legacy.SegmentHp - 8f) < 0.0001f
                     ? null
-                    : $"legacy playerHp {legacy.PlayerHp}, expected 26";
+                    : $"legacy stats {legacy.PlayerHp}/{legacy.PlayerAttack}/{legacy.PlayerDefense}/"
+                        + $"{legacy.PlayerMove}/{legacy.BodyLength}/{legacy.SegmentHp}, expected 26/2/1/1/2/8";
             });
 
             Check("character.priority-order-is-stable", () =>
@@ -189,6 +226,128 @@ namespace Rougelike.ModelHarness
                 var legacy = LegacyMetaApply(content.Config, meta, content.Progression);
                 return SameConfig(boosted, legacy) ? null : "resolved config differs from the legacy switch";
             });
+
+            Check("character.all-stats-float", () =>
+            {
+                // 六项属性同一公式：base 各 10，+10% 后全部是 11f，不提前取整。
+                var sheet = AllStatsSheet(10f);
+                foreach (var stat in AllStats())
+                    sheet.Add(new StatModifier(stat, percent: 0.1f, source: "test.pct"));
+                var resolved = sheet.Resolve();
+                foreach (var stat in AllStats())
+                {
+                    var value = resolved.Get(stat);
+                    if (Math.Abs(value - 11f) > 0.0001f)
+                        return $"{stat} {value}, expected 11 (float, not rounded)";
+                }
+
+                // 再证一次“不提前取整”：+15% 时六项都保留 11.5，而不是 11 或 12。
+                var halfSheet = AllStatsSheet(10f);
+                foreach (var stat in AllStats())
+                    halfSheet.Add(new StatModifier(stat, percent: 0.15f, source: "test.pct"));
+                var half = halfSheet.Resolve();
+                foreach (var stat in AllStats())
+                {
+                    var value = half.Get(stat);
+                    if (Math.Abs(value - 11.5f) > 0.0001f)
+                        return $"{stat} {value}, expected 11.5 (must not round early)";
+                }
+                return null;
+            });
+
+            Check("character.attack-percent-rounding", () =>
+            {
+                // 攻击 10 +10% +10%：百分比加法叠加 → 12f（不是复利 12.1），且不取整。
+                var sheet = new CharacterSheet(new CharacterStats(attack: 10));
+                sheet.Add(new StatModifier(CharacterStat.Attack, percent: 0.1f, source: "item.pct-a"));
+                sheet.Add(new StatModifier(CharacterStat.Attack, percent: 0.1f, source: "item.pct-b"));
+                var resolved = sheet.Resolve();
+                if (Math.Abs(resolved.Attack - 12f) > 0.0001f)
+                    return $"attack {resolved.Attack}, expected 12 (additive, not 12.1)";
+
+                // 属性是 float，伤害仍在最终结算处取整：12 攻打防御 0 → 12 点。
+                var attacker = new Actor("player", ActorKind.Player, new Cell(0, 0), 10, resolved.Attack, 0);
+                var target = new Actor("enemy", ActorKind.Enemy, new Cell(1, 0), 10, 0, 0);
+                var damage = attacker.DamageAgainst(target);
+                if (damage != 12) return $"damage {damage}, expected 12 (integer settlement)";
+
+                // 12.6 攻 → 结算 13（0.5 远离零），证明取整只发生在伤害处。
+                var fractional = new Actor("player2", ActorKind.Player, new Cell(0, 0), 10, 12.6f, 0);
+                var fractionalDamage = fractional.DamageAgainst(target);
+                return fractionalDamage == 13
+                    ? null
+                    : $"fractional damage {fractionalDamage}, expected 13";
+            });
+
+            Check("character.body-length-floor", () =>
+            {
+                // 体长 2.9 → 生成蛇身时 floor 成总长 2（蛇头 + 1 节），不是 3 节。
+                var run = BodyLengthRun(2.9f);
+                if (run.Player.Body.Count + 1 != 2)
+                    return $"bodyLength 2.9 built {run.Player.Body.Count + 1} nodes, expected 2 (head + 1 segment)";
+
+                // 下限至少 1：0.4 → 总长 1，只剩蛇头、没有身体节。
+                var tiny = BodyLengthRun(0.4f);
+                return tiny.Player.Body.Count == 0
+                    ? null
+                    : $"bodyLength 0.4 built {tiny.Player.Body.Count} segments, expected 0 (head only)";
+            });
+
+            Check("character.move-floor", () =>
+            {
+                // 移动 1.9 → 每回合 floor 成 1 个行动点；2.9 → 2 个（取整只在行动点重置处）。
+                var slow = ActionPointRun(1.9f);
+                if (slow.ActionsLeft != 1)
+                    return $"move 1.9 gave {slow.ActionsLeft} actions, expected 1";
+
+                var quick = ActionPointRun(2.9f);
+                if (quick.ActionsLeft != 2)
+                    return $"move 2.9 gave {quick.ActionsLeft} actions, expected 2";
+
+                // 下限至少 1：0.4 → 仍有 1 个行动点。
+                var tiny = ActionPointRun(0.4f);
+                return tiny.ActionsLeft == 1 ? null : $"move 0.4 gave {tiny.ActionsLeft} actions, expected 1";
+            });
+        }
+
+        private static readonly CharacterStat[] SixStats =
+        {
+            CharacterStat.MaxHp, CharacterStat.Attack, CharacterStat.Defense,
+            CharacterStat.Move, CharacterStat.BodyLength, CharacterStat.SegmentHp
+        };
+
+        private static CharacterStat[] AllStats() => SixStats;
+
+        /// <summary>六项基础值都是同一个数的属性表，用于“六项公式一致”的检查。</summary>
+        private static CharacterSheet AllStatsSheet(float value)
+            => new CharacterSheet(new CharacterStats(
+                maxHp: value, attack: value, defense: value,
+                move: value, bodyLength: value, segmentHp: value));
+
+        /// <summary>用真实的 LevelBuilder 生成一张只有玩家的小关卡，体长取配置里的 float 值。</summary>
+        private static RunState BodyLengthRun(float bodyLength)
+        {
+            var config = SmallConfig();
+            config.Combat = new CombatConfig { BodyLength = bodyLength };
+            var level = new LevelDef
+            {
+                Id = "T_BODY",
+                Chapter = "T",
+                Rows = new[] { "#####", "#...#", "#####" },
+                PlayerX = 2,
+                PlayerY = 1
+            };
+            return LevelBuilder.Create(level, config, null, 1);
+        }
+
+        /// <summary>构造一个只有玩家、没有敌人的 RunState，并跑一次回合开始（行动点重置）。</summary>
+        private static RunState ActionPointRun(float move)
+        {
+            var board = new Board(4, 3);
+            var player = new Actor("player", ActorKind.Player, new Cell(1, 1), 10, 2, 0);
+            var run = new RunState(board, player, new Actor[0], 1, new CombatConfig { PlayerMove = move });
+            run.BeginTurn();
+            return run;
         }
 
         /// <summary>改动前的 MetaBoosts.Apply（switch 版）冻结副本，只用于等价性对照。</summary>

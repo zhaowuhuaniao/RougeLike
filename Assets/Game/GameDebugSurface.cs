@@ -86,8 +86,8 @@ namespace Rougelike.Game
                     return J.Stringify(new JsonObject
                     {
                         ["ok"] = ok,
-                        ["attack"] = session.Run.Player.EffectiveAttack,
-                        ["defense"] = session.Run.Player.EffectiveDefense
+                        ["attack"] = DisplayValue(session.Run.Player.EffectiveAttack),
+                        ["defense"] = DisplayValue(session.Run.Player.EffectiveDefense)
                     });
                 }
                 case "shop":
@@ -105,7 +105,7 @@ namespace Rougelike.Game
                         ["ok"] = ok,
                         ["error"] = error,
                         ["gold"] = session.Stats.RunGold,
-                        ["hp"] = HpValue(session.Run.Player.Hp)
+                        ["hp"] = DisplayValue(session.Run.Player.Hp)
                     });
                 }
 
@@ -198,8 +198,8 @@ namespace Rougelike.Game
 
             state["status"] = run.Status.ToString().ToLowerInvariant();
             state["turn"] = run.Turn;
-            state["hp"] = HpValue(run.Player.Hp);
-            state["maxHp"] = HpValue(run.Player.MaxHp);
+            state["hp"] = DisplayValue(run.Player.Hp);
+            state["maxHp"] = DisplayValue(run.Player.MaxHp);
             state["head"] = CellJson(run.Player.Position);
             state["facing"] = run.Player.Facing.ToString().ToLowerInvariant();
 state["actionsLeft"] = run.ActionsLeft;
@@ -221,8 +221,8 @@ state["portal"] = run.Portal.HasValue ? (object)CellJson(run.Portal.Value) : nul
                     body.Add(new JsonObject
                     {
                         ["cell"] = CellJson(segment.Position),
-                        ["hp"] = HpValue(segment.Hp),
-                        ["maxHp"] = HpValue(segment.MaxHp),
+                        ["hp"] = DisplayValue(segment.Hp),
+                        ["maxHp"] = DisplayValue(segment.MaxHp),
                         ["facing"] = segment.Facing.ToString().ToLowerInvariant(),
                         ["equipment"] = segment.EquipmentId
                     });
@@ -236,8 +236,8 @@ state["portal"] = run.Portal.HasValue ? (object)CellJson(run.Portal.Value) : nul
                 {
                     ["id"] = enemy.Id,
                     ["cell"] = CellJson(enemy.Position),
-                    ["hp"] = HpValue(enemy.Hp),
-                    ["maxHp"] = HpValue(enemy.MaxHp),
+                    ["hp"] = DisplayValue(enemy.Hp),
+                    ["maxHp"] = DisplayValue(enemy.MaxHp),
                     ["intent"] = enemy.Intent.ToString().ToLowerInvariant(),
                     ["charge"] = enemy.ChargeRemaining,
                     ["telegraph"] = enemy.TelegraphDirection?.ToString().ToLowerInvariant()
@@ -262,8 +262,8 @@ state["portal"] = run.Portal.HasValue ? (object)CellJson(run.Portal.Value) : nul
 
         private static JsonArray CellJson(Cell cell) => new JsonArray { cell.X, cell.Y };
 
-        /// <summary>调试 JSON 的 HP：保留 1 位小数；整数由 JSON 写成 25，小数写成 52.5。</summary>
-        private static double HpValue(float value)
+        /// <summary>调试 JSON 的数值显示：保留 1 位小数（与 HUD 的 0.# 一致）；整数写成 25，小数写成 52.5。</summary>
+        private static double DisplayValue(float value)
             => Math.Round(value, 1, MidpointRounding.AwayFromZero);
     }
 #endif

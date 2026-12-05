@@ -15,7 +15,7 @@ namespace Rougelike.Model
     /// </summary>
     public sealed class Actor
     {
-        public Actor(string id, ActorKind kind, Cell position, float hp, int attack, int defense, SnakeBody body = null, Direction facing = Direction.Right)
+        public Actor(string id, ActorKind kind, Cell position, float hp, float attack, float defense, SnakeBody body = null, Direction facing = Direction.Right)
         {
             if (string.IsNullOrEmpty(id)) throw new ArgumentException("id must be set", nameof(id));
             if (hp < 1f) throw new ArgumentOutOfRangeException(nameof(hp), "hp must be at least 1");
@@ -35,8 +35,8 @@ namespace Rougelike.Model
         public Cell Position { get; set; }
         public float Hp { get; private set; }
         public float MaxHp { get; }
-        public int Attack { get; }
-        public int Defense { get; }
+        public float Attack { get; }
+        public float Defense { get; }
 
         public SnakeBody Body { get; }
 
@@ -73,10 +73,13 @@ namespace Rougelike.Model
 
         public Direction Facing { get; private set; }
 
-public int BonusAttack { get; private set; }
-        public int BonusDefense { get; private set; }
-        public int EffectiveAttack => Attack + BonusAttack;
-        public int EffectiveDefense => Defense + BonusDefense;
+        /// <summary>装备带来的固定加成；装备数值仍是整数，累加进 float 有效值。</summary>
+        public float BonusAttack { get; private set; }
+        public float BonusDefense { get; private set; }
+
+        /// <summary>有效攻防保留 float；只有最终伤害结算（<see cref="DamageAgainst"/>）才取整。</summary>
+        public float EffectiveAttack => Attack + BonusAttack;
+        public float EffectiveDefense => Defense + BonusDefense;
 
 public bool IsAlive => Hp > 0;
 
@@ -143,9 +146,15 @@ public bool IsAdjacentTo(Cell cell)
             return false;
         }
 
-        /// <summary>扣除目标防御前的伤害；最低为 1，保证命中总会有伤害。</summary>
+        /// <summary>
+        /// 最终伤害：攻防都是 float，先相减再在结算处取整（0.5 远离零），最低 1 点。
+        /// 属性为整数时结果与旧版完全一致，因此手感不变。
+        /// </summary>
         public int DamageAgainst(Actor target)
-            => Math.Max(1, EffectiveAttack - target.EffectiveDefense);
+        {
+            var raw = EffectiveAttack - target.EffectiveDefense;
+            return Math.Max(1, (int)Math.Round(raw, MidpointRounding.AwayFromZero));
+        }
 
         /// <summary>治疗蛇头并返回实际恢复量；MaxHp 带小数时恢复量也可能带小数。</summary>
         public float Heal(int amount)
