@@ -1,5 +1,15 @@
 {
   "locale": "zh",
+  "combat": {
+    "playerHp": 26,
+    "playerAttack": 2,
+    "playerDefense": 1,
+    "playerMove": 1,
+    "enemyHp": 6,
+    "enemyAttack": 2,
+    "enemyDefense": 0,
+    "enemyMove": 1
+  },
   "board": {
   "locale": "zh",
     "columns": 16,

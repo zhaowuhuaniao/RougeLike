@@ -1,0 +1,58 @@
+using System;
+using System.Collections.Generic;
+
+namespace Rougelike.Model
+{
+    /// <summary>
+    /// Everything one run owns: the board, the player, the enemies, the turn counter
+    /// and the run status. Systems take this object; they do not reach into each other.
+    /// </summary>
+    public sealed class RunState
+    {
+        private readonly List<Actor> _enemies;
+
+        public RunState(Board board, Actor player, IEnumerable<Actor> enemies, int seed)
+        {
+            Board = board ?? throw new ArgumentNullException(nameof(board));
+            Player = player ?? throw new ArgumentNullException(nameof(player));
+            _enemies = new List<Actor>(enemies ?? throw new ArgumentNullException(nameof(enemies)));
+            Seed = seed;
+        }
+
+        public Board Board { get; }
+        public Actor Player { get; }
+        public IReadOnlyList<Actor> Enemies => _enemies;
+        public int Turn { get; private set; }
+        public RunStatus Status { get; private set; } = RunStatus.Playing;
+        public int Seed { get; }
+
+        public Actor ActorAt(Cell cell)
+        {
+            if (Player.IsAlive && Player.Position == cell) return Player;
+            foreach (var enemy in _enemies)
+                if (enemy.IsAlive && enemy.Position == cell) return enemy;
+            return null;
+        }
+
+        public bool IsOccupied(Cell cell) => ActorAt(cell) != null;
+
+        public bool IsWalkable(Cell cell) => Board.IsOpen(cell) && !IsOccupied(cell);
+
+        public IEnumerable<Actor> AliveEnemies
+        {
+            get
+            {
+                foreach (var enemy in _enemies)
+                    if (enemy.IsAlive) yield return enemy;
+            }
+        }
+
+        public void AdvanceTurn() => Turn++;
+
+        /// <summary>Ends the run once; later calls cannot overwrite the first outcome.</summary>
+        public void End(RunStatus status)
+        {
+            if (Status == RunStatus.Playing) Status = status;
+        }
+    }
+}

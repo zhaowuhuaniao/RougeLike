@@ -29,6 +29,7 @@ namespace Rougelike.ModelHarness
             RngTests();
             LevelTests();
             SnakeRuleTests();
+            CombatTests();
             SaveTests();
             LocalizationTests();
             JsonTests();
@@ -123,6 +124,76 @@ namespace Rougelike.ModelHarness
             });
         }
 
+        private static void CombatTests()
+        {
+            Check("combat.player-acts-then-enemy", () =>
+            {
+                var run = SkirmishRun(new Cell(2, 2), new Cell(6, 2), playerHp: 10);
+                var engine = new TurnEngine(run);
+                var result = engine.Move(Direction.Right);
+                if (!result.Moved) return "player did not move";
+                if (run.Player.Position != new Cell(3, 2)) return $"player at {run.Player.Position}";
+                if (run.Enemies[0].Position != new Cell(5, 2)) return $"enemy at {run.Enemies[0].Position}";
+                return run.Turn == 1 ? null : $"turn {run.Turn}";
+            });
+
+            Check("combat.enemy-avoids-wall", () =>
+            {
+                var run = SkirmishRun(new Cell(2, 2), new Cell(5, 2), playerHp: 10,
+                    walls: new[] { new Cell(4, 2) });
+                var engine = new TurnEngine(run);
+                engine.Move(Direction.Right);
+                var enemy = run.Enemies[0];
+                if (run.Board.IsWall(enemy.Position)) return "enemy stepped into a wall";
+                return enemy.Position == run.Player.Position ? "enemy overlapped the player" : null;
+            });
+
+            Check("combat.bump-attacks-instead-of-moving", () =>
+            {
+                var run = SkirmishRun(new Cell(2, 2), new Cell(3, 2), playerHp: 10, enemyHp: 5);
+                var result = new TurnEngine(run).Move(Direction.Right);
+                if (!result.Attacked) return "bump did not attack";
+                if (result.Moved) return "bump moved the player";
+                if (run.Player.Position != new Cell(2, 2)) return "player left its cell";
+                if (result.DamageToEnemy != 2) return $"damage {result.DamageToEnemy}, expected 2";
+                if (run.Enemies[0].Hp != 3) return $"enemy hp {run.Enemies[0].Hp}";
+                return null;
+            });
+
+            Check("combat.death-only-once", () =>
+            {
+                var run = SkirmishRun(new Cell(2, 2), new Cell(3, 2), playerHp: 1, enemyHp: 10, enemyAttack: 5);
+                var engine = new TurnEngine(run);
+                var first = engine.Move(Direction.Right);
+                if (first.Status != RunStatus.Dead) return $"status {first.Status}, expected Dead";
+                if (run.Turn != 1) return $"turn {run.Turn}";
+                var second = engine.Move(Direction.Left);
+                if (second.Moved || second.Attacked) return "a dead run accepted another action";
+                return run.Turn == 1 ? null : "turn advanced after death";
+            });
+
+            Check("combat.level-deterministic", () =>
+            {
+                var config = SmallConfig();
+                var a = SkirmishLevel.Create(config, 5);
+                var b = SkirmishLevel.Create(config, 5);
+                if (BoardSignature(a.Board) != BoardSignature(b.Board)) return "boards differ";
+                if (a.Player.Position != b.Player.Position) return "player spawn differs";
+                return a.Enemies[0].Position == b.Enemies[0].Position ? null : "enemy spawn differs";
+            });
+        }
+
+        private static RunState SkirmishRun(Cell playerCell, Cell enemyCell, int playerHp = 10,
+            int enemyHp = 5, int playerAttack = 2, int enemyAttack = 1, IEnumerable<Cell> walls = null)
+        {
+            var config = SmallConfig();
+            var board = new Board(config.Columns, config.Rows);
+            if (walls != null)
+                foreach (var wall in walls) board.SetWall(wall, true);
+            var player = new Actor("player", ActorKind.Player, playerCell, playerHp, playerAttack, 0);
+            var enemy = new Actor("enemy", ActorKind.Enemy, enemyCell, enemyHp, enemyAttack, 0);
+            return new RunState(board, player, new[] { enemy }, 1);
+        }
         private static void SaveTests()
         {
             Check("save.roundtrip-and-migrate", () =>

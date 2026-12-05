@@ -18,6 +18,7 @@ namespace Rougelike.Model
         public double WallDensity = 0.08;
         public int TurnLimit = 0;
         public string DefaultLanguage = "zh";
+        public CombatConfig Combat = new CombatConfig();
 
         public static GameConfig FromJson(JsonObject root)
         {
@@ -32,7 +33,8 @@ namespace Rougelike.Model
                 HazardChance = o.GetDouble("hazardChance", 0.03),
                 WallDensity = o.GetDouble("wallDensity", 0.08),
                 TurnLimit = o.GetInt("turnLimit", 0),
-                DefaultLanguage = root?.GetString("locale", "zh") ?? "zh"
+                DefaultLanguage = root?.GetString("locale", "zh") ?? "zh",
+                Combat = CombatConfig.FromJson(root?.GetObject("combat"))
             };
         }
 
@@ -48,13 +50,16 @@ namespace Rougelike.Model
                 ["hazardChance"] = HazardChance,
                 ["wallDensity"] = WallDensity,
                 ["turnLimit"] = TurnLimit,
-                ["locale"] = DefaultLanguage
+                ["locale"] = DefaultLanguage,
+                ["combat"] = Combat.ToJson()
             };
         }
 
         /// <summary>Checks that only make sense for the rules themselves, shared by --check.</summary>
         public string Validate()
         {
+            var combatError = Combat?.Validate();
+            if (combatError != null) return combatError;
             if (Columns < 8 || Columns > 64) return $"board.columns must be 8..64 (got {Columns})";
             if (Rows < 6 || Rows > 48) return $"board.rows must be 6..48 (got {Rows})";
             if (StartLength < 2 || StartLength > 20) return $"board.startLength must be 2..20 (got {StartLength})";

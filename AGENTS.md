@@ -124,3 +124,4 @@
 | 7 | `tools/` 稳定流程脚本 | 完成 |
 | 8 | 命名对齐文档（Game / ModelHarness / 8787） | 完成 |
 | 9 | 存档接线 + `--selftest`（15 条） | 完成 |
+| 10 | 新内核骨架：`Actor / RunState / TurnEngine`（战斗 5 检查，自检 20 条） | 完成 |

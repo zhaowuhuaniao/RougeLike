@@ -1,0 +1,56 @@
+using System;
+
+namespace Rougelike.Model
+{
+    public enum ActorKind
+    {
+        Player,
+        Enemy
+    }
+
+    /// <summary>
+    /// A unit on the board. The first version is single-cell; the GDD's multi-cell
+    /// snake body and boss footprints will extend this with a size/footprint, not
+    /// with a second actor type.
+    /// </summary>
+    public sealed class Actor
+    {
+        public Actor(string id, ActorKind kind, Cell position, int hp, int attack, int defense)
+        {
+            if (string.IsNullOrEmpty(id)) throw new ArgumentException("id must be set", nameof(id));
+            if (hp < 1) throw new ArgumentOutOfRangeException(nameof(hp), "hp must be at least 1");
+            Id = id;
+            Kind = kind;
+            Position = position;
+            Hp = hp;
+            MaxHp = hp;
+            Attack = attack;
+            Defense = defense;
+        }
+
+        public string Id { get; }
+        public ActorKind Kind { get; }
+        public Cell Position { get; set; }
+        public int Hp { get; private set; }
+        public int MaxHp { get; }
+        public int Attack { get; }
+        public int Defense { get; }
+
+        public bool IsAlive => Hp > 0;
+
+        public bool IsAdjacentTo(Cell cell)
+            => Math.Abs(Position.X - cell.X) + Math.Abs(Position.Y - cell.Y) == 1;
+
+        /// <summary>Damage before the target's defence; minimum 1 so a hit always hurts.</summary>
+        public int DamageAgainst(Actor target)
+            => Math.Max(1, Attack - target.Defense);
+
+        /// <summary>Applies damage and returns the amount actually lost.</summary>
+        public int TakeDamage(int amount)
+        {
+            var applied = Math.Min(Hp, Math.Max(0, amount));
+            Hp -= applied;
+            return applied;
+        }
+    }
+}

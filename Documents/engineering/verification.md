@@ -128,3 +128,19 @@ SMOKE OK status=Dead cause=Hazard turn=9 bestScore=0 saves=E:\Unity\Project01\Ro
 - 现象：第一次改完冒烟输出 `SMOKE FAIL: runs=0, expected 1`。
 - 原因：`JsonObject.GetInt` 只处理 `double`，而代码里写入的是 `int`，读回来落到 fallback 0。
 - 修复：`GetInt` / `GetDouble` 补上 `int` / `long` 分支；新增检查 `json.typed-getters`，修复前失败、修复后通过。
+## 9. 新内核骨架（2026-12-05）
+
+`--selftest` 新增 5 条战斗检查，总数 20：
+
+```
+  PASS combat.player-acts-then-enemy
+  PASS combat.enemy-avoids-wall
+  PASS combat.bump-attacks-instead-of-moving
+  PASS combat.death-only-once
+  PASS combat.level-deterministic
+SELFTEST PASSED 20
+```
+
+四条战斗检查对应 GDD 的固定规则：玩家阶段先于环境阶段、敌人不穿墙、朝敌人按方向是攻击且不移动、死亡只结算一次。`combat.level-deterministic` 锁住「同种子同关卡」。
+
+反验方式：把 `TurnEngine.Move` 里的玩家/环境两段调换顺序，`combat.player-acts-then-enemy` 会因敌人位置停在 6,2 而失败；改回即通过。
