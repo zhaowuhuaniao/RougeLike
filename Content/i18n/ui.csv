@@ -45,3 +45,4 @@ equip.plate,铁板,Iron Plate
 ui.combat.actions,行动 {0}/{1},Actions {0}/{1}
 item.apple.name,苹果,Apple
 item.banana.name,香蕉,Banana
+ui.start.prompt,点击开始,Click to start

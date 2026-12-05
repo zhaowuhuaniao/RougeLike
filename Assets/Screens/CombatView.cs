@@ -51,6 +51,7 @@ namespace Rougelike.Screens
         private float _irisTime;
         private float _irisStart = 1.3f;
         private Action _onIrisClosed;
+        private TextMesh _prompt;
 
         private float _tweenTime;
         private bool _tweening;
@@ -260,6 +261,33 @@ namespace Rougelike.Screens
             _irisStart = _irisRadius;
             _irisDirection = -1;
             _irisTime = 0f;
+        }
+
+/// <summary>Centered "click to start" prompt drawn above the closed iris.</summary>
+        public void ShowStartPrompt(string text)
+        {
+            if (_prompt == null)
+            {
+                var go = new GameObject("start-prompt");
+                go.transform.SetParent(transform, false);
+                _prompt = go.AddComponent<TextMesh>();
+                _prompt.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                _prompt.fontSize = 80;
+                _prompt.characterSize = 0.12f;
+                _prompt.anchor = TextAnchor.MiddleCenter;
+                _prompt.alignment = TextAlignment.Center;
+                _prompt.color = Color.white;
+                var renderer = go.GetComponent<MeshRenderer>();
+                if (renderer != null) renderer.sortingOrder = 200;
+            }
+            _prompt.text = text ?? string.Empty;
+            _prompt.transform.position = new Vector3((_width - 1) * 0.5f, (_height - 1) * 0.5f, -2f);
+            _prompt.gameObject.SetActive(true);
+        }
+
+        public void HideStartPrompt()
+        {
+            if (_prompt != null) _prompt.gameObject.SetActive(false);
         }
 
         public void ShowIris(float radius)

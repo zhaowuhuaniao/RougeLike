@@ -46,6 +46,8 @@ namespace Rougelike.Game
         public bool RunRecorded { get; private set; }
 
         private bool _transitioning;
+        private bool _introPending;
+        private bool _introDone;
 
         private void Awake() => Build();
 
@@ -116,6 +118,11 @@ namespace Rougelike.Game
             _view = CombatView.Create(transform, Session.Run, Palette, _sprites);
             _view.ConfigureCamera(ViewCamera);
             _view.ShowIris(0f);
+            if (!_introDone)
+            {
+                _introPending = true;
+                _view.ShowStartPrompt(Localization.T("ui.start.prompt"));
+            }
             _hud = CombatHud.Create(transform, Localization, Session.Run.Board.Rows, Palette);
             _overlay = CombatOverlay.Create(transform, Session.Run.Board.Rows, Palette);
             _hud.Render(Session.Run, Session.ChapterId, Session.LevelId);
@@ -173,6 +180,11 @@ namespace Rougelike.Game
             _view = CombatView.Create(transform, Session.Run, Palette, _sprites);
             _view.ConfigureCamera(ViewCamera);
             _view.ShowIris(0f);
+            if (!_introDone)
+            {
+                _introPending = true;
+                _view.ShowStartPrompt(Localization.T("ui.start.prompt"));
+            }
             _hud = CombatHud.Create(transform, Localization, Session.Run.Board.Rows, Palette);
             _hud.Render(Session.Run, Session.ChapterId, Session.LevelId);
         }
@@ -205,9 +217,22 @@ public void ShowShop()
 
         private void ReadInput()
         {
-            if (Session == null) return;
+                        if (Session == null) return;
             var keyboard = Keyboard.current;
             if (keyboard == null) return;
+
+if (_introPending)
+            {
+                var clicked = UnityEngine.InputSystem.Mouse.current != null &&
+                              UnityEngine.InputSystem.Mouse.current.leftButton.wasPressedThisFrame;
+                var pressed = keyboard.anyKey.wasPressedThisFrame;
+                if (!clicked && !pressed) return;
+                _introPending = false;
+                _introDone = true;
+                _view?.HideStartPrompt();
+                _view?.FadeIn();
+                return;
+            }
 
             if (keyboard.upArrowKey.wasPressedThisFrame || keyboard.wKey.wasPressedThisFrame) Step(Direction.Up);
             else if (keyboard.downArrowKey.wasPressedThisFrame || keyboard.sKey.wasPressedThisFrame) Step(Direction.Down);

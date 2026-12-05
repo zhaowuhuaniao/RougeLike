@@ -464,3 +464,11 @@ SELFTEST PASSED 64
 验证：compile 0 / check OK（46 key）/ selftest 64 / shot board、portal、iris 均 OK / smoke OK。
 
 排障记录：最初用运行时生成的 `Texture2D` + `SpriteRenderer`，截图里完全不显示；逐步排查发现两件事——透明度纹理要能盖住整屏，四边形必须按相机半对角线缩放（最初固定 60 单位，0.38 的「洞」比屏幕还大，看起来就像没画）。最后改用环形 Mesh，半径直接对应屏幕比例，问题消失。
+## 30. 开场点击开始（2026-12-05）
+
+- 首次进入游戏时圆形蒙版保持全黑（`ShowIris(0)`），屏幕中央显示 `ui.start.prompt`（「点击开始」）；
+- 鼠标左键或任意键 → `FadeIn()` 光圈 0.35s 展开、隐藏提示，之后方向键才开始移动；
+- 只在首次进入时出现（`_introDone`），死亡后重开不再拦截；
+- `--shot start` 可复现开场黑屏截图。
+
+验证：compile 0 / check OK（47 key）/ selftest 64 / shot start、board、iris、portal 全 OK / smoke OK。
