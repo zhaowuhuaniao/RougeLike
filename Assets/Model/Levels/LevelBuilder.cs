@@ -33,8 +33,13 @@ namespace Rougelike.Model
             var index = 0;
             foreach (var spawn in level.Enemies)
             {
+                var enemyHp = spawn.Boss ? combat.BossHp : combat.EnemyHp;
+                var enemyAttack = spawn.Boss ? combat.BossAttack : combat.EnemyAttack;
                 var enemy = new Actor($"enemy_{index++}", ActorKind.Enemy, new Cell(spawn.X, spawn.Y),
-                    combat.EnemyHp, combat.EnemyAttack, combat.EnemyDefense);
+                    enemyHp, enemyAttack, combat.EnemyDefense)
+                {
+                    Size = Math.Max(1, spawn.Size)
+                };
                 if (weapons != null && weapons.TryGet(spawn.WeaponId, out var weaponDef))
                     enemy.Weapon = new WeaponState(weaponDef);
                 enemies.Add(enemy);

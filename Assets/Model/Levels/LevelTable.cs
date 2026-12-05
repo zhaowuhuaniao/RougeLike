@@ -10,6 +10,8 @@ namespace Rougelike.Model
         public int X;
         public int Y;
         public string WeaponId;
+        public bool Boss;
+        public int Size = 1;
     }
 
     /// <summary>One authored map from Content/data/levels.json.</summary>
@@ -85,7 +87,9 @@ var items = root.GetArray("items");
                     {
                         X = spawn.GetInt("x", -1),
                         Y = spawn.GetInt("y", -1),
-                        WeaponId = spawn.GetString("weapon")
+                        WeaponId = spawn.GetString("weapon"),
+                        Boss = spawn.GetBool("boss"),
+                        Size = spawn.GetInt("size", 1)
                     });
                 }
             }
@@ -115,6 +119,22 @@ for (var i = 0; i < Items.Count; i++)
                 if (string.IsNullOrEmpty(item.ItemId)) return $"{Id}: item {i} needs an id";
             }
 
+            for (var i = 0; i < Enemies.Count; i++)
+            {
+                var boss = Enemies[i];
+                if (boss.Size < 1) return $"{Id}: enemy {i} size must be >= 1";
+                if (!boss.Boss && boss.Size > 1) return $"{Id}: enemy {i} has size but is not a boss";
+                for (var dy = 0; dy < boss.Size; dy++)
+                {
+                    for (var dx = 0; dx < boss.Size; dx++)
+                    {
+                        var cellX = boss.X + dx;
+                        var cellY = boss.Y + dy;
+                        if (!IsFloor(cellX, cellY)) return $"{Id}: boss footprint ({cellX},{cellY}) is not floor";
+                        if (cellX == PlayerX && cellY == PlayerY) return $"{Id}: boss footprint overlaps the player spawn";
+                    }
+                }
+            }
             for (var i = 0; i < Enemies.Count; i++)
             {
                 var spawn = Enemies[i];

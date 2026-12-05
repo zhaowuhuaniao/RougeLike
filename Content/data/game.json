@@ -11,6 +11,8 @@
     "enemyDefense": 0,
     "enemyMove": 1,
     "enemyGold": 2,
+    "bossHp": 24,
+    "bossAttack": 4,
     "bodyLength": 2,
     "segmentHp": 8,
     "regenPerTurn": 0.5

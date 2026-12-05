@@ -224,7 +224,8 @@ namespace Rougelike.Screens
             {
                 if (!enemy.IsAlive) continue;
                 var color = enemy.IsCharging ? _palette.Hazard : _palette.Food;
-                Place($"enemy{enemy.Id}", enemy.Position, color, 0.8f, null);
+                var offset = (enemy.Size - 1) * 0.5f;
+                Place($"enemy{enemy.Id}", enemy.Position, color, 0.8f * enemy.Size, null, offset);
             }
 
             for (var i = 0; i < run.EnemyBullets.Count; i++)
@@ -358,7 +359,7 @@ namespace Rougelike.Screens
             _tweening = animate;
         }
 
-        private void Place(string id, Cell cell, Color color, float scale, Sprite sprite)
+        private void Place(string id, Cell cell, Color color, float scale, Sprite sprite, float offset = 0f)
         {
             if (!_entries.TryGetValue(id, out var entry))
             {
@@ -375,7 +376,7 @@ namespace Rougelike.Screens
             entry.Renderer.sprite = sprite ?? _white;
             entry.BaseColor = sprite != null ? Color.white : color;
             entry.Renderer.color = entry.BaseColor;
-            entry.To = new Vector3(cell.X, cell.Y, -0.1f);
+            entry.To = new Vector3(cell.X + offset, cell.Y + offset, -0.1f);
             entry.Scale = Vector3.one * scale;
             entry.Renderer.transform.localScale = entry.Scale;
             _seen.Add(id);

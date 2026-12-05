@@ -41,6 +41,7 @@ namespace Rougelike.ModelHarness
             ItemTests();
             ItemPlacementTests();
             PortalTests();
+            BossTests();
             PathfinderTests();
             SaveTests();
             LocalizationTests();
@@ -173,6 +174,56 @@ namespace Rougelike.ModelHarness
                 Damage = 1, Cooldown = 0, Range = 1
             });
             return new RunState(board, player, new[] { enemy }, 1);
+        }
+        private static void BossTests()
+        {
+            Check("boss.loads-size-and-stats-from-data", () =>
+            {
+                var content = ContentBundle.Load(_contentRootForTests, out var error);
+                if (content == null) return error;
+                if (!content.Levels.TryGet("A5", out var level)) return "A5 missing";
+                if (level.Enemies.Count == 0) return "A5 has no enemies";
+                if (!level.Enemies[0].Boss || level.Enemies[0].Size != 2) return "A5 boss is not 2x2";
+                var run = LevelBuilder.Create(level, content.Config, content.Weapons, 1, -1, content.Equipment, content.Items);
+                var boss = run.Enemies[0];
+                if (boss.Size != 2) return $"built size {boss.Size}";
+                return boss.Hp == content.Config.Combat.BossHp ? null : $"boss hp {boss.Hp}";
+            });
+
+            Check("boss.occupies-its-footprint", () =>
+            {
+                var board = new Board(8, 6);
+                var player = new Actor("player", ActorKind.Player, new Cell(1, 1), 10, 2, 0);
+                var boss = new Actor("boss", ActorKind.Enemy, new Cell(3, 3), 40, 6, 0) { Size = 2 };
+                var run = new RunState(board, player, new[] { boss }, 1, new CombatConfig(), null);
+                if (run.ActorAt(new Cell(3, 3)) != boss) return "anchor cell not occupied";
+                if (run.ActorAt(new Cell(4, 4)) != boss) return "far corner not occupied";
+                return run.ActorAt(new Cell(5, 3)) == null ? null : "cell outside footprint is occupied";
+            });
+
+            Check("boss.footprint-blocks-player-step", () =>
+            {
+                var board = new Board(8, 6);
+                var player = new Actor("player", ActorKind.Player, new Cell(2, 3), 10, 2, 0, null, Direction.Right);
+                var boss = new Actor("boss", ActorKind.Enemy, new Cell(3, 3), 40, 6, 0) { Size = 2 };
+                var run = new RunState(board, player, new[] { boss }, 1, new CombatConfig(), null);
+                var result = new TurnEngine(run).Move(Direction.Right);
+                if (!result.Attacked) return "player did not bump the boss";
+                if (player.Position != new Cell(2, 3)) return "player walked into the boss";
+                return result.DamageToEnemy > 0 ? null : "boss took no damage";
+            });
+
+            Check("boss.footprint-outside-floor-fails-check", () =>
+            {
+                var content = ContentBundle.Load(_contentRootForTests, out var error);
+                if (content == null) return error;
+                if (!content.Levels.TryGet("A5", out var level)) return "A5 missing";
+                var original = level.Enemies[0].X;
+                level.Enemies[0].X = 0;
+                var invalid = level.Validate();
+                level.Enemies[0].X = original;
+                return invalid != null && invalid.Contains("not floor") ? null : $"validation said '{invalid}'";
+            });
         }
         private static void PortalTests()
         {

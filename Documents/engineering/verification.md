@@ -480,3 +480,23 @@ SELFTEST PASSED 64
 - 顺带修了按键冲突：`S` 原来同时是「下移」和「商店」，商店改 `Tab` 开关（`ui.shop.title` 文案同步）。
 
 验证：compile 0 / check OK（47 key）/ selftest 64 / shot shop、board OK / smoke OK。
+## 32. 每 5 关一个 Boss（2026-12-05）
+
+- `levels.json` 里 A5/B5 的第一个敌人标了 `"boss": true, "size": 2`；
+- `EnemySpawn` 新增 `Boss`/`Size`，校验要求 boss 足迹的每个格子都是地板、不能压玩家出生点；尺寸只允许 boss 使用；
+- `Actor.Size` + `Cells`/`Occupies`/`IsAdjacentTo`：boss 占 `size x size` 格，`RunState.ActorAt` 按足迹判定，玩家撞任意一格都算攻击，子弹打任意一格都算命中；
+- 敌人移动改为「目标点整块足迹可放才移动」（`CanPlaceEnemy`），不会挤进墙/玩家/其他敌人；
+- 数据层可调：`levels.json` 的 `size`（x*x），`game.json` 的 `bossHp` / `bossAttack`（当前 24 / 4）；
+- 渲染：boss 用放大的色块，中心对齐足迹。
+
+`--selftest` 新增 4 条，总数 68：
+
+```
+  PASS boss.loads-size-and-stats-from-data
+  PASS boss.occupies-its-footprint
+  PASS boss.footprint-blocks-player-step
+  PASS boss.footprint-outside-floor-fails-check
+SELFTEST PASSED 68
+```
+
+`--shot boss` 直接渲染 A5：能看见 2x2 的 Boss 色块。`--simulate` 20 局平均 6/10 关，卡在 A5/B5 的 Boss 上（占位数值）。

@@ -63,7 +63,26 @@ public int BonusAttack { get; private set; }
         public int EffectiveAttack => Attack + BonusAttack;
         public int EffectiveDefense => Defense + BonusDefense;
 
-        public bool IsAlive => Hp > 0;
+public bool IsAlive => Hp > 0;
+
+        /// <summary>Footprint side length; 1 = normal enemy, 2+ = boss occupying size x size cells.</summary>
+        public int Size { get; set; } = 1;
+
+        public bool IsBoss => Size > 1;
+
+        public System.Collections.Generic.IEnumerable<Cell> Cells
+        {
+            get
+            {
+                for (var y = 0; y < Size; y++)
+                    for (var x = 0; x < Size; x++)
+                        yield return new Cell(Position.X + x, Position.Y + y);
+            }
+        }
+
+        public bool Occupies(Cell cell)
+            => cell.X >= Position.X && cell.X < Position.X + Size &&
+               cell.Y >= Position.Y && cell.Y < Position.Y + Size;
 
         /// <summary>Rebuilds passive bonuses from the equipment in the body slots.</summary>
         public void RecomputeEquipment(EquipmentDatabase database)
@@ -87,8 +106,12 @@ public int BonusAttack { get; private set; }
             Position = next;
         }
 
-        public bool IsAdjacentTo(Cell cell)
-            => Math.Abs(Position.X - cell.X) + Math.Abs(Position.Y - cell.Y) == 1;
+public bool IsAdjacentTo(Cell cell)
+        {
+            foreach (var own in Cells)
+                if (Math.Abs(own.X - cell.X) + Math.Abs(own.Y - cell.Y) == 1) return true;
+            return false;
+        }
 
         /// <summary>Damage before the target's defence; minimum 1 so a hit always hurts.</summary>
         public int DamageAgainst(Actor target)

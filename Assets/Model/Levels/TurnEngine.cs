@@ -238,14 +238,30 @@ else if (!HasLivingEnemies())
 
                 enemy.Intent = EnemyIntent.Move;
                 var step = Pathfinder.NextStep(_run.Board, enemy.Position, _run.Player.Position,
-                    cell => _run.IsOccupied(cell) && cell != enemy.Position);
-                if (step.HasValue) enemy.Position = step.Value;
+                    cell => _run.IsOccupied(cell) && !enemy.Occupies(cell));
+                if (step.HasValue && CanPlaceEnemy(enemy, step.Value)) enemy.Position = step.Value;
             }
 
             damageToPlayer += AdvanceEnemyBullets();
             return damageToPlayer;
         }
 
+        /// <summary>Bosses may only move when the whole size x size footprint is free.</summary>
+        private bool CanPlaceEnemy(Actor enemy, Cell anchor)
+        {
+            for (var dy = 0; dy < enemy.Size; dy++)
+            {
+                for (var dx = 0; dx < enemy.Size; dx++)
+                {
+                    var cell = new Cell(anchor.X + dx, anchor.Y + dy);
+                    if (!_run.Board.IsOpen(cell)) return false;
+                    if (cell == _run.Player.Position) return false;
+                    foreach (var other in _run.Enemies)
+                        if (!ReferenceEquals(other, enemy) && other.IsAlive && other.Occupies(cell)) return false;
+                }
+            }
+            return true;
+        }
         private bool CanStartCharge(Actor enemy)
         {
             if (enemy.Weapon == null || !enemy.Weapon.Ready) return false;

@@ -90,8 +90,8 @@ if ($play) {
 }
 
 if ($shotScreen) {
-    if ($shotScreen -notin @('board','shop','meta','portal','iris','start')) {
-        Write-Error "unknown screen '$shotScreen' (available: board, shop, meta, portal, iris, start)"
+    if ($shotScreen -notin @('board','shop','meta','portal','iris','start','boss')) {
+        Write-Error "unknown screen '$shotScreen' (available: board, shop, meta, portal, iris, start, boss)"
         exit 2
     }
     if (-not $shotPath) { $shotPath = Join-Path $root 'out\board.png' }

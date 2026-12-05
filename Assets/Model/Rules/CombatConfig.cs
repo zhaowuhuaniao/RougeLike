@@ -20,6 +20,8 @@ namespace Rougelike.Model
         public int EnemyDefense = 0;
         public int EnemyMove = 1;
         public int EnemyGold = 1;
+        public int BossHp = 40;
+        public int BossAttack = 6;
 
         /// <summary>Player snake: trailing segment count comes from BodyLength - 1.</summary>
         public int BodyLength = 2;
@@ -41,6 +43,8 @@ namespace Rougelike.Model
                 EnemyDefense = root.GetInt("enemyDefense", 0),
                 EnemyMove = root.GetInt("enemyMove", 1),
                 EnemyGold = root.GetInt("enemyGold", 1),
+                BossHp = root.GetInt("bossHp", 40),
+                BossAttack = root.GetInt("bossAttack", 6),
                 BodyLength = root.GetInt("bodyLength", 2),
                 SegmentHp = root.GetInt("segmentHp", 8),
                 RegenPerTurn = root.GetDouble("regenPerTurn", 0.5)

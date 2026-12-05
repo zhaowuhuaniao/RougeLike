@@ -73,6 +73,15 @@ if (screen == "portal")
                     view.Render(session.Run, animate: false);
                     hud.Render(session.Run, session.ChapterId, session.LevelId);
                 }
+else if (screen == "boss")
+                {
+                    if (content.Levels.TryGet("A5", out var bossLevel))
+                    {
+                        var bossRun = LevelBuilder.Create(bossLevel, content.Config, content.Weapons, 1, -1, content.Equipment, content.Items);
+                        view.Render(bossRun, animate: false);
+                        hud.Render(bossRun, "A", "A5");
+                    }
+                }
                 else if (screen == "shop") overlay.Show(OverlayText.Shop(session.Shop, session.Stats, localization));
                 else if (screen == "meta") overlay.Show(OverlayText.Meta(meta, content.Progression, localization));
 

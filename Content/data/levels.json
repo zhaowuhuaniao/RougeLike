@@ -209,7 +209,9 @@
                                        {
                                            "x":  11,
                                            "y":  4,
-                                           "weapon":  "wp_sword"
+                                           "weapon":  "wp_sword",
+                                           "boss":  true,
+                                           "size":  2
                                        },
                                        {
                                            "x":  7,
@@ -464,7 +466,9 @@
                                        {
                                            "x":  10,
                                            "y":  4,
-                                           "weapon":  "wp_sword"
+                                           "weapon":  "wp_sword",
+                                           "boss":  true,
+                                           "size":  2
                                        },
                                        {
                                            "x":  7,

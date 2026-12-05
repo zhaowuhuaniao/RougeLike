@@ -103,7 +103,7 @@ public List<Pickup> Pickups { get; } = new List<Pickup>();
         {
             if (Player.IsAlive && Player.Position == cell) return Player;
             foreach (var enemy in _enemies)
-                if (enemy.IsAlive && enemy.Position == cell) return enemy;
+                if (enemy.IsAlive && enemy.Occupies(cell)) return enemy;
             return null;
         }
 
