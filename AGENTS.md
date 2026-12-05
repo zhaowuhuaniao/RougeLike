@@ -15,7 +15,8 @@
 | `Content/data/` | 所有数值 JSON。改数值只改这里。 |
 | `Content/i18n/ui.csv` | 所有界面文案，中英两列；代码里不写死文案。 |
 | `Content/keys.json` | 音效/特效/贴图等资源 key 的集中登记。 |
-| `Documents/` | 设计真相与专题文档；`concept.md` 是设计真相，说明书只放链接。 |
+| `Documents/gdd/` | 设计真相与专题文档（GDD）；`concept.md` 是设计真相，说明书只放链接。 |
+| `Documents/engineering/` | 工程侧：分层说明、验证记录、验收摘要、生成物（`palette.gpl`）。 |
 | `tools/` | 稳定流程脚本（`run-game.ps1`、同步色板、打包、导出 Demo）与 `ModelCli/` 控制台工程。 |
 | `Library/`、`Logs/`、`UserSettings/` | Unity 生成或本机状态，已 gitignore。 |
 
@@ -29,7 +30,7 @@
 6. **测试不打扰人**：测试模式的默认行为是静音、不显示窗口、不抢焦点、使用隔离的测试存档目录（`Temp/TestSaves/`），绝不读写玩家的真实存档。这些是程序默认值，不靠每次加参数。
 7. **约定要能落地**：一条前提被破坏会静默出错时，必须有一条无窗口检查能抓到它，不能只写在注释里。
 8. **检查调用真实代码**：检查调用正式代码路径，不在检查里把公式重新推一遍。
-9. **每条检查都反着验一次**：故意改坏 → 确认它报错 → 改回 → 确认通过。新检查写进 `Documents/verification.md`。
+9. **每条检查都反着验一次**：故意改坏 → 确认它报错 → 改回 → 确认通过。新检查写进 `Documents/engineering/verification.md`。
 10. **修一个 bug = 修复 + 一条新的检查。**
 11. **文件按功能拆**：一个文件超过约 400 行或需要翻页才能找到东西，就拆。需要手工登记源文件的工程，写脚本自动登记，不手改。
 12. **共享层固定版本**：`Packages/com.rougelike.core` 以本地包形式引入并锁定；在游戏仓库里不顺手改共享层，改动先落在共享层自己的提交里。
@@ -49,7 +50,7 @@
 # 跑一遍最小可玩流程（Model 层，无渲染）
 .\tools\run-game.ps1 --play --turns 60
 
-# 把 Content/data/palette.json 同步成美术能用的调色板（生成 Documents/palette.gpl）
+# 把 Content/data/palette.json 同步成美术能用的调色板（生成 Documents/engineering/palette.gpl）
 .\tools\sync-palette.ps1
 
 # 打包前内容准备：先跑 --check，再把 Content/ 镜像到 StreamingAssets（构建用）
@@ -59,7 +60,7 @@
 .\tools\export-demo.ps1
 ```
 
-验证结果与「改坏→报错→改回」的记录在 `Documents/verification.md`。
+验证结果与「改坏→报错→改回」的记录在 `Documents/engineering/verification.md`。
 
 `--check` / `--simulate` / `--play` 走 `dotnet` 控制台（秒级，不需要 Unity）；`--shot` 走 Unity batchmode 离屏渲染。
 
@@ -109,7 +110,7 @@
 
 | # | 砖 | 状态 |
 |---|---|---|
-| 1 | 说明书（本文件 + `CLAUDE.md` + `Documents/concept.md`） | 完成 |
+| 1 | 说明书（本文件 + `CLAUDE.md` + `Documents/gdd/concept.md`） | 完成 |
 | 2 | 自研共享层 `Packages/com.rougelike.core` | 完成 |
 | 3 | 逻辑/画面分家 + 最小可玩场景 | 完成 |
 | 4 | 内容全是数据 | 完成 |

@@ -1,13 +1,13 @@
 <#
-  sync-palette.ps1 â€?push Content/data/palette.json into art tools.
+  sync-palette.ps1 ï¿½?push Content/data/palette.json into art tools.
 
-  Writes Documents/palette.gpl (GIMP/Aseprite palette). The JSON stays the source of
+  Writes Documents/engineering/palette.gpl (GIMP/Aseprite palette). The JSON stays the source of
   truth; this file is generated and must not be hand-edited.
 #>
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $palettePath = Join-Path $root 'Content\data\palette.json'
-$outPath = Join-Path $root 'Documents\palette.gpl'
+$outPath = Join-Path $root 'Documents\engineering\palette.gpl'
 
 if (-not (Test-Path $palettePath)) { Write-Error "missing $palettePath"; exit 1 }
 
