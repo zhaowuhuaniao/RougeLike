@@ -36,6 +36,7 @@ namespace Rougelike.ModelHarness
             LevelDataTests();
             ProgressionTests();
             ShopTests();
+            EquipmentTests();
             PathfinderTests();
             SaveTests();
             LocalizationTests();
@@ -168,6 +169,41 @@ namespace Rougelike.ModelHarness
                 Damage = 1, Cooldown = 0, Range = 1
             });
             return new RunState(board, player, new[] { enemy }, 1);
+        }
+        private static void EquipmentTests()
+        {
+            Check("equipment.database-loads", () =>
+            {
+                var db = EquipmentDatabase.Load(
+                    File.ReadAllText(Path.Combine(_contentRootForTests, "data", "equipment.json")), out var error);
+                if (db == null) return error;
+                if (!db.TryGet("eq_spikes", out var spikes)) return "eq_spikes missing";
+                return spikes.Attack == 1 ? null : $"attack {spikes.Attack}";
+            });
+
+            Check("equipment.equip-recomputes-bonus", () =>
+            {
+                var db = EquipmentDatabase.Load(
+                    File.ReadAllText(Path.Combine(_contentRootForTests, "data", "equipment.json")), out var error);
+                if (db == null) return error;
+                var body = new SnakeBody(new[] { new Segment(new Cell(1, 1), Direction.Right, 8) });
+                var player = new Actor("player", ActorKind.Player, new Cell(2, 1), 10, 2, 0, body);
+                var enemy = new Actor("enemy", ActorKind.Enemy, new Cell(3, 1), 10, 1, 0);
+                var before = player.DamageAgainst(enemy);
+                if (!EquipmentService.Equip(player, 0, "eq_spikes", db)) return "equip failed";
+                if (player.BonusAttack != 1) return $"bonus {player.BonusAttack}";
+                return player.DamageAgainst(enemy) == before + 1 ? null : "damage did not increase";
+            });
+
+            Check("equipment.segment-death-drops", () =>
+            {
+                var segment = new Segment(new Cell(1, 1), Direction.Right, 8, "eq_spikes");
+                var body = new SnakeBody(new[] { segment });
+                body.DamageAt(new Cell(1, 1), 8, area: false);
+                var drops = body.RemoveDead();
+                if (drops.Count != 1) return $"drops {drops.Count}";
+                return drops[0].EquipmentId == "eq_spikes" ? null : $"dropped {drops[0].EquipmentId}";
+            });
         }
         private static void ShopTests()
         {

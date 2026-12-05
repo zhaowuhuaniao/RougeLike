@@ -62,6 +62,18 @@ namespace Rougelike.Game
                     _game.StartRun(session.Seed + 1);
                     return J.Stringify(new JsonObject { ["ok"] = true, ["seed"] = _game.Session.Seed });
 
+                case "equip":
+                {
+                    var segment = args.GetInt("segment", 0);
+                    var equipmentId = args.GetString("id");
+                    var ok = Rougelike.Model.EquipmentService.Equip(session.Run.Player, segment, equipmentId, _game.Content.Equipment);
+                    return J.Stringify(new JsonObject
+                    {
+                        ["ok"] = ok,
+                        ["attack"] = session.Run.Player.EffectiveAttack,
+                        ["defense"] = session.Run.Player.EffectiveDefense
+                    });
+                }
                 case "shop":
                 {
                     var shop = session.Shop.ToJson();
@@ -185,7 +197,8 @@ namespace Rougelike.Game
                         ["cell"] = CellJson(segment.Position),
                         ["hp"] = segment.Hp,
                         ["maxHp"] = segment.MaxHp,
-                        ["facing"] = segment.Facing.ToString().ToLowerInvariant()
+                        ["facing"] = segment.Facing.ToString().ToLowerInvariant(),
+                        ["equipment"] = segment.EquipmentId
                     });
             state["body"] = body;
 

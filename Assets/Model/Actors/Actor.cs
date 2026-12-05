@@ -58,7 +58,27 @@ namespace Rougelike.Model
 
         public Direction Facing { get; private set; }
 
+public int BonusAttack { get; private set; }
+        public int BonusDefense { get; private set; }
+        public int EffectiveAttack => Attack + BonusAttack;
+        public int EffectiveDefense => Defense + BonusDefense;
+
         public bool IsAlive => Hp > 0;
+
+        /// <summary>Rebuilds passive bonuses from the equipment in the body slots.</summary>
+        public void RecomputeEquipment(EquipmentDatabase database)
+        {
+            BonusAttack = 0;
+            BonusDefense = 0;
+            if (Body == null || database == null) return;
+            foreach (var segment in Body.Segments)
+            {
+                if (string.IsNullOrEmpty(segment.EquipmentId)) continue;
+                if (!database.TryGet(segment.EquipmentId, out var def)) continue;
+                BonusAttack += def.Attack;
+                BonusDefense += def.Defense;
+            }
+        }
 
         /// <summary>Moves the head and lets the trailing segments follow; body-less units just move.</summary>
         public void MoveTo(Cell next, Direction facing)
@@ -72,7 +92,7 @@ namespace Rougelike.Model
 
         /// <summary>Damage before the target's defence; minimum 1 so a hit always hurts.</summary>
         public int DamageAgainst(Actor target)
-            => Math.Max(1, Attack - target.Defense);
+            => Math.Max(1, EffectiveAttack - target.EffectiveDefense);
 
         /// <summary>Heals the head and returns the amount actually restored.</summary>
         public int Heal(int amount)

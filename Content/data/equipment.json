@@ -1,0 +1,16 @@
+{
+  "equipment": [
+    {
+      "id": "eq_spikes",
+      "nameKey": "equip.spikes",
+      "attack": 1,
+      "defense": 0
+    },
+    {
+      "id": "eq_plate",
+      "nameKey": "equip.plate",
+      "attack": 0,
+      "defense": 2
+    }
+  ]
+}

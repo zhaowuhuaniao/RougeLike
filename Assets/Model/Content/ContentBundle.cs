@@ -18,6 +18,7 @@ namespace Rougelike.Model.Content
         public LevelTable Levels;
         public ChapterTable Chapters;
         public ProgressionConfig Progression;
+        public EquipmentDatabase Equipment;
 
         public static ContentBundle Load(string contentRoot, out string error)
         {
@@ -73,6 +74,19 @@ bundle.Config = GameConfig.FromJson(bundle.GameJson);
             if (bundle.Chapters == null)
             {
                 error = chaptersError;
+                return null;
+            }
+
+var equipmentPath = Path.Combine(contentRoot, "data", "equipment.json");
+            if (!File.Exists(equipmentPath))
+            {
+                error = $"missing content file: {equipmentPath}";
+                return null;
+            }
+            bundle.Equipment = EquipmentDatabase.Load(File.ReadAllText(equipmentPath), out var equipmentError);
+            if (bundle.Equipment == null)
+            {
+                error = equipmentError;
                 return null;
             }
 

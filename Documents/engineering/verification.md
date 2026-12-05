@@ -360,3 +360,18 @@ shot      SHOT OK ... screen=board
 - `CombatSession.IsAtEnding`：清空最后一关（B5）且没有下一关时为真；`EndingKey` 从章节表取（当前 `ending.b`）。
 - `OverlayText.Ending`：显示结局名、分数、局外金币、击杀数、通关数。
 - `GameBootstrap`：进入结局时结算并写档（只写一次），`Enter` 以新种子开新局；死亡仍走原来的结算路径。
+## 23. 装备槽与被动加成（2026-12-05）
+
+`--selftest` 新增 3 条，总数 53：
+
+```
+  PASS equipment.database-loads
+  PASS equipment.equip-recomputes-bonus
+  PASS equipment.segment-death-drops
+SELFTEST PASSED 53
+```
+
+- `Content/data/equipment.json`：`eq_spikes`（攻 +1）、`eq_plate`（防 +2）。
+- `Segment.EquipmentId` 是唯一挂点；`EquipmentService.Equip` 写入槽位后调用 `Actor.RecomputeEquipment` 从所有槽位重算 `BonusAttack/BonusDefense`，伤害公式改用 `EffectiveAttack/EffectiveDefense`。
+- `SnakeBody.RemoveDead` 会把死亡节上的装备作为 `DroppedItem` 返回（拾取流程尚未接）。
+- 调试动作新增 `equip`（`segment` + `id`），`/state` 的每节身体带 `equipment`。
