@@ -1,42 +1,42 @@
 {
-    "units": [
-        {
-            "id": "unit_sword",
-            "nameKey": "unit.sword",
-            "weapon": "wp_sword",
-            "behavior": "tree.enemy_basic",
-            "moveSpeed": 0.5,
-            "recovery": 2
-        },
-        {
-            "id": "unit_bow",
-            "nameKey": "unit.bow",
-            "weapon": "wp_bow",
-            "behavior": "tree.enemy_basic",
-            "moveSpeed": 0.5,
-            "recovery": 1
-        },
-        {
-            "id": "unit_boss_a5",
-            "nameKey": "unit.boss_a5",
-            "hp": 24,
-            "attack": 4,
-            "weapon": "wp_sword",
-            "size": 2,
-            "behavior": "tree.boss_basic",
-            "moveSpeed": 1.0,
-            "recovery": 3
-        },
-        {
-            "id": "unit_boss_b5",
-            "nameKey": "unit.boss_b5",
-            "hp": 24,
-            "attack": 4,
-            "weapon": "wp_sword",
-            "size": 2,
-            "behavior": "tree.boss_basic",
-            "moveSpeed": 1.0,
-            "recovery": 3
-        }
-    ]
+  "units": [
+    {
+      "id": "unit_sword",
+      "nameKey": "unit.sword",
+      "weapon": "wp_sword",
+      "behavior": "tree.enemy_basic",
+      "moveSpeed": 0.5,
+      "recovery": 2
+    },
+    {
+      "id": "unit_bow",
+      "nameKey": "unit.bow",
+      "weapon": "wp_bow",
+      "behavior": "tree.enemy_basic",
+      "moveSpeed": 0.5,
+      "recovery": 1
+    },
+    {
+      "id": "unit_boss_a5",
+      "nameKey": "unit.boss_a5",
+      "hp": 24,
+      "attack": 4,
+      "weapon": "wp_sword",
+      "size": 2,
+      "behavior": "tree.boss_basic",
+      "moveSpeed": 1.0,
+      "recovery": 3
+    },
+    {
+      "id": "unit_boss_b5",
+      "nameKey": "unit.boss_b5",
+      "hp": 24,
+      "attack": 4,
+      "weapon": "wp_sword",
+      "size": 2,
+      "behavior": "tree.boss_basic",
+      "moveSpeed": 1.0,
+      "recovery": 3
+    }
+  ]
 }

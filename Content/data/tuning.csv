@@ -1,0 +1,91 @@
+﻿category,id,field,value,note
+combat,,playerHp,26,玩家初始生命
+combat,,playerAttack,2,玩家基础攻击
+combat,,playerDefense,1,玩家基础防御
+combat,,playerMove,1,玩家每回合行动点（每点走一格）
+combat,,playerWeapon,wp_sword,玩家初始武器 id
+combat,,enemyHp,10,小怪生命
+combat,,enemyAttack,2,小怪攻击
+combat,,enemyDefense,0,小怪防御
+combat,,enemyMove,1,小怪移速（格/回合）
+combat,,enemyGold,2,小怪掉落金币
+combat,,enemyChargeTurns,1,敌人蓄力经过的环境阶段数
+combat,,bossHp,24,Boss 生命（单位未覆写时使用）
+combat,,bossAttack,4,Boss 攻击（单位未覆写时使用）
+combat,,bodyLength,2,初始蛇身长度（含蛇头）
+combat,,segmentHp,8,每节身体的独立生命
+combat,,regenPerTurn,0.5,每回合身体回血量
+unit,unit_sword,weapon,wp_sword,使用的武器 id
+unit,unit_sword,moveSpeed,0.5,移速（格/回合）
+unit,unit_sword,recovery,2,出手后后摇的环境阶段数
+unit,unit_bow,weapon,wp_bow,使用的武器 id
+unit,unit_bow,moveSpeed,0.5,移速（格/回合）
+unit,unit_bow,recovery,1,出手后后摇的环境阶段数
+unit,unit_boss_a5,hp,24,生命覆写值（仅特殊单位）
+unit,unit_boss_a5,attack,4,攻击覆写值（仅特殊单位）
+unit,unit_boss_a5,weapon,wp_sword,使用的武器 id
+unit,unit_boss_a5,size,2,占格尺寸（2 表示 2x2）
+unit,unit_boss_a5,moveSpeed,1.0,移速（格/回合）
+unit,unit_boss_a5,recovery,3,出手后后摇的环境阶段数
+unit,unit_boss_b5,hp,24,生命覆写值（仅特殊单位）
+unit,unit_boss_b5,attack,4,攻击覆写值（仅特殊单位）
+unit,unit_boss_b5,weapon,wp_sword,使用的武器 id
+unit,unit_boss_b5,size,2,占格尺寸（2 表示 2x2）
+unit,unit_boss_b5,moveSpeed,1.0,移速（格/回合）
+unit,unit_boss_b5,recovery,3,出手后后摇的环境阶段数
+weapon,wp_sword,damage,2,单次伤害
+weapon,wp_sword,cooldown,0,冷却回合数
+weapon,wp_sword,range,1,射程（格）
+weapon,wp_bow,damage,2,单次伤害
+weapon,wp_bow,cooldown,1,冷却回合数
+weapon,wp_bow,range,6,射程（格）
+weapon,wp_bow,bulletCount,1,每次发射的子弹数
+weapon,wp_bow,pierce,0,穿透次数
+weapon,wp_bow,playerCellsPerTurn,10,玩家子弹每回合推进格数
+item,item.apple,amount,5,数值（治疗量或增长节数）
+item,item.banana,durationTurns,5,持续回合数
+item,item.strawberry,amount,1,数值（治疗量或增长节数）
+equipment,eq_spikes,attack,1,攻击加成
+equipment,eq_spikes,defense,0,防御加成
+equipment,eq_plate,attack,0,攻击加成
+equipment,eq_plate,defense,2,防御加成
+progression,hp,perLevel,2,每级提升量
+progression,hp,levelsPerStep,1,每多少级算一步
+progression,hp,maxLevel,10,最高等级
+progression,hp,price1,10,第 1 级价格（金币）
+progression,hp,price2,15,第 2 级价格（金币）
+progression,hp,price3,20,第 3 级价格（金币）
+progression,hp,price4,25,第 4 级价格（金币）
+progression,hp,price5,30,第 5 级价格（金币）
+progression,hp,price6,35,第 6 级价格（金币）
+progression,hp,price7,40,第 7 级价格（金币）
+progression,hp,price8,45,第 8 级价格（金币）
+progression,hp,price9,50,第 9 级价格（金币）
+progression,hp,price10,60,第 10 级价格（金币）
+progression,atk,perLevel,1,每级提升量
+progression,atk,levelsPerStep,2,每多少级算一步
+progression,atk,maxLevel,6,最高等级
+progression,atk,price1,15,第 1 级价格（金币）
+progression,atk,price2,25,第 2 级价格（金币）
+progression,atk,price3,35,第 3 级价格（金币）
+progression,atk,price4,45,第 4 级价格（金币）
+progression,atk,price5,55,第 5 级价格（金币）
+progression,atk,price6,65,第 6 级价格（金币）
+progression,def,perLevel,1,每级提升量
+progression,def,levelsPerStep,3,每多少级算一步
+progression,def,maxLevel,3,最高等级
+progression,def,price1,20,第 1 级价格（金币）
+progression,def,price2,40,第 2 级价格（金币）
+progression,def,price3,60,第 3 级价格（金币）
+progression,bodyLength,perLevel,1,每级提升量
+progression,bodyLength,levelsPerStep,1,每多少级算一步
+progression,bodyLength,maxLevel,3,最高等级
+progression,bodyLength,price1,25,第 1 级价格（金币）
+progression,bodyLength,price2,50,第 2 级价格（金币）
+progression,bodyLength,price3,75,第 3 级价格（金币）
+progression,attackRange,perLevel,1,每级提升量
+progression,attackRange,levelsPerStep,2,每多少级算一步
+progression,attackRange,maxLevel,2,最高等级
+progression,attackRange,price1,30,第 1 级价格（金币）
+progression,attackRange,price2,60,第 2 级价格（金币）
+unlock,wp_bow,price,50,解锁价格（金币）

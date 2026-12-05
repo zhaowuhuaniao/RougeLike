@@ -12,7 +12,7 @@
 | `Assets/Scenes/` | 场景资源（`Game.unity` 为主场景，`SampleScene.unity` 为模板残留）。 |
 | `Assets/Settings/` | URP、Input System 等工程级资源。 |
 | `Packages/com.rougelike.core/` | 自研共享层（UPM 本地包）：存档、多语言、音频、对话、成就/云存档、调试接口、平台接口。游戏代码只调用它，不在游戏里复制一份。 |
-| `Content/data/` | 所有数值 JSON。改数值只改这里。 |
+| `Content/data/` | 所有数值 JSON 与统一数值表 `tuning.csv`。改数值只改这里（见「数值总表」）。 |
 | `Content/i18n/ui.csv` | 所有界面文案，中英两列；代码里不写死文案。 |
 | `Content/keys.json` | 音效/特效/贴图等资源 key 的集中登记。 |
 | `Documents/gdd/` | 设计真相与专题文档（GDD）；`concept.md` 是设计真相，说明书只放链接。 |
@@ -35,6 +35,53 @@
 11. **文件按功能拆**：一个文件超过约 400 行或需要翻页才能找到东西，就拆。需要手工登记源文件的工程，写脚本自动登记，不手改。
 12. **共享层固定版本**：`Packages/com.rougelike.core` 以本地包形式引入并锁定；在游戏仓库里不顺手改共享层，改动先落在共享层自己的提交里。
 13. **代码改动必须走子 agent，主程只做验收**：后续所有代码/数据/脚本改动由子 agent 执行；主 agent（主程）负责拆任务、写验收标准、审查 diff、跑验证、把关分层与耦合，不直接改实现代码。验收不通过时退回子 agent 并给出具体问题，而不是主程代改。
+
+## 数值总表
+
+`Content/data/tuning.csv` 是可调数值的唯一编辑入口，JSON 仍是运行时数据。CSV 为 UTF-8 带 BOM、Excel 可直接打开的长表，表头固定：
+
+```csv
+category,id,field,value,note
+```
+
+- `category`：`combat` / `unit` / `weapon` / `item` / `equipment` / `progression` / `unlock`。
+- `id`：`combat` 留空；其余填对应 JSON 里的 id；`progression` 填升级 id；`unlock` 填 `unlockPrices` 里的武器 id。
+- `field`：JSON 字段名；`progression` 的价格写成 `price1`、`price2`……，必须从 1 开始连续，条数等于 `maxLevel`。
+- `value`：数字或字符串（如 `wp_sword`）；字符串字段只有 `combat.playerWeapon` 与 `unit.weapon`。
+- `note`：中文说明，可空；`-Export` 会保留已存在的 note。
+
+### 用法
+
+```powershell
+# 从当前 JSON 生成/覆盖 CSV（已有 note 尽量保留）
+.\tools\tuning.ps1 -Export
+
+# 改完 CSV 后写回 JSON，并自动跑 .\tools\run-game.ps1 --check
+.\tools\tuning.ps1 -Apply
+
+# 只比较 CSV 与 JSON；不一致时逐行打印 MISMATCH 并退出 1
+.\tools\tuning.ps1 -Verify
+```
+
+不带参数等价于 `-Verify`。`run-game.ps1 --check` 会先跑 `tuning.ps1 -Verify`，所以手改 JSON 表内数值会被直接抓出来（`--check` 退出 1，不再编译/跑内容检查）。
+
+### 编辑流程
+
+1. 改 `Content/data/tuning.csv`（Excel 或文本编辑器均可）。
+2. `.\tools\tuning.ps1 -Apply`，它会写回 `game.json / units.json / weapons.json / items.json / equipment.json / progression.json` 并跑 `--check`。
+3. 数值跑 `.\tools\run-game.ps1 --check`；看行为跑 `--simulate`（或 `--play`）。
+
+**禁止直接手改 JSON 表内数值字段**：只改 CSV，再 `-Apply`。新增/删除实体，或改 `nameKey / behavior / kind / firePattern / bulletType / stat` 等非数值结构字段时，仍直接改 JSON，然后运行 `-Export` 把新行补进 CSV。
+
+### 不在表里的字段
+
+- `game.json`：`locale`、`board.*`（棋盘与生成参数）。
+- `units.json`：`nameKey`、`behavior`。
+- `weapons.json`：`nameKey`、`kind`、`firePattern`、`bulletType`、`speed`（子弹表现速度）。
+- `items.json`：`nameKey`、`kind`。
+- `equipment.json`：`nameKey`。
+- `progression.json`：`stat`。
+- `levels.json`、`chapters.json`、`behaviors.json`、`palette.json` 整份都不是数值总表，保持原样。
 
 ## 回合五阶段（2026-12-05 统一）
 
@@ -183,3 +230,4 @@
 | 40 | 文档统一：回合五阶段口径（concept / combat-bullets / requirements-summary / AGENTS / verification） | 完成 |
 | 41 | 代码按五阶段拆分：RunStart/Player/Monster/Environment/Settlement（行为与模拟结果不变） | 完成 |
 | 42 | 玩家初始武器改为近战 wp_sword（game.json 一行数据） | 完成 |
+| 43 | 统一数值表 `tuning.csv` + `tuning.ps1` 双向同步/漂移检查（90 行；`--check` 先验表） | 完成 |

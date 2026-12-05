@@ -1,4 +1,4 @@
-<#
+﻿<#
   run-game.ps1 - one entry point for every automated check.
 
   --check                 validate content data, i18n columns and key references
@@ -45,6 +45,19 @@ for ($i = 0; $i -lt $args.Count; $i++) {
         '--shot'     { $i++; $shotScreen = [string]$args[$i]; if ($i + 1 -lt $args.Count) { $i++; $shotPath = [string]$args[$i] } }
         '-h' { Write-Host 'usage: run-game.ps1 [--check] [--selftest] [--simulate --runs N] [--play --turns N] [--shot board|hover out\board.png]'; exit 0 }
         default { Write-Error "unknown argument '$($args[$i])'"; exit 2 }
+    }
+}
+
+# 数值总表漂移检查放在最前：CSV 与 JSON 不一致时直接退出，不编译、不跑 dotnet。
+# tuning.csv 不存在时跳过，保持旧流程可用。
+if ($check) {
+    $tuningCsv = Join-Path $root 'Content\data\tuning.csv'
+    if (Test-Path -LiteralPath $tuningCsv) {
+        & (Join-Path $PSScriptRoot 'tuning.ps1') -Verify
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host 'FAIL: tuning.csv 与 JSON 不一致；先改 CSV 再运行 .\tools\tuning.ps1 -Apply'
+            exit 1
+        }
     }
 }
 

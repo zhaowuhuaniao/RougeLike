@@ -1245,3 +1245,120 @@ SELFTEST PASSED 108
 - 文案：新增 20 条 `ui.debug.*`（中英齐全），`--check` 现在 75 个 key。
 
 验证：compile 0 / check OK（75 key）/ selftest 108 / test-checks 19 / simulate 两次一致 / `--shot hover` OK / smoke OK。截图：`out\hover.png`。
+
+## 47. 统一数值表 + 同步脚本（2026-12-05）
+
+新增 `Content/data/tuning.csv`（UTF-8 BOM 长表）与 `tools/tuning.ps1`；JSON 仍是运行时数据，`--check` 先校验 CSV 与 JSON 一致。未改 Model / 关卡 / 行为树。
+
+### 47.1 文件与表结构
+
+| 文件 | 说明 |
+|---|---|
+| `Content/data/tuning.csv` | 90 行数据（含表头 91 行）；`combat 16 / unit 18 / weapon 9 / item 3 / equipment 4 / progression 39 / unlock 1` |
+| `tools/tuning.ps1` | `-Export` / `-Apply` / `-Verify`（默认）；校验失败退出 1，用法错误退出 2 |
+| `tools/lib/tuning-common.ps1` | 表结构、默认中文 note、通用校验小工具 |
+| `tools/lib/tuning-json.ps1` | JSON 读写（2 空格缩进、UTF-8、中文不转义、保留 CSV 未覆盖字段） |
+| `tools/lib/tuning-csv.ps1` | CSV 导出、读取与逐行校验 |
+| `tools/run-game.ps1` | `--check` 最前面调用 `tuning.ps1 -Verify`（CSV 存在时） |
+| `AGENTS.md` | 新增「数值总表」小节（用法、编辑流程、表外字段） |
+
+表头固定 `category,id,field,value,note`。`unit_sword` / `unit_bow` 没有 `hp` / `attack` 覆写，表里也没有这两行；武器只导出实际存在的字段（`wp_sword` 没有 `bulletCount / pierce / playerCellsPerTurn`）。`progression` 的价格是 `price1..priceN`，条数必须等于 `maxLevel`。
+
+### 47.2 `-Export` 与 BOM
+
+```
+.\tools\tuning.ps1 -Export
+tuning: exported 90 rows to Content\data\tuning.csv
+```
+
+- `tuning.csv` 前 3 字节：`EF BB BF`（UTF-8 BOM，Excel 打开中文不乱码）。
+- `Get-Content`：`lines=91 data=90`；`Import-Csv`：`imported=90`。
+- `note` 全部有中文；把 `combat//playerHp` 的 note 改成 `自定义说明，含逗号` 后再 `-Export`，note 原样保留，`-Verify` 仍 `TUNING OK (90 rows)`。
+
+### 47.3 `-Apply` 与逐字段一致性
+
+```
+.\tools\tuning.ps1 -Apply
+tuning: applied 90 rows; running --check...
+TUNING OK (90 rows)
+check: 75 ui keys, languages: zh, en
+CHECK OK
+tuning: APPLY OK (90 rows)
+```
+
+写回前后对 `game.json / units.json / weapons.json / items.json / equipment.json / progression.json` 做递归逐字段比较，无任何差异；只有 `units.json` 的 4 空格缩进变成 2 空格（允许的格式重排）。`game.json` 文本未变，`prices` 标量数组保持单行。另用临时对象调用同一写盘函数验证：中文原样输出（`"nameKey": "剑士"`，无 `\uXXXX`），缩进 2 空格。
+
+失败传播也验过：CSV 把 `playerHp` 改成 `1000` → `-Apply` 输出 `combat.playerHp must be 1..999 (got 1000)` / `CHECK FAILED (1 errors)`，APPLY 退出 1；改回 `26` 再 `-Apply` 恢复 `CHECK OK`。
+
+### 47.4 改一个值
+
+CSV 里 `combat,,playerHp,26` 改成 `27` → `-Apply`：
+
+```
+tuning: applied 90 rows; running --check...
+TUNING OK (90 rows)
+CHECK OK
+tuning: APPLY OK (90 rows)
+game.json: "playerHp": 27
+```
+
+改回 `26` 再 `-Apply`：`"playerHp": 26`，同样 `TUNING OK` / `CHECK OK`。
+
+### 47.5 手改 JSON 必须被抓到
+
+不跑 `-Apply`，直接把 `game.json` 的 `playerHp` 改成 `28`：
+
+```
+.\tools\tuning.ps1 -Verify
+MISMATCH combat//playerHp: csv=26 json=28
+TUNING FAILED (1 mismatches)
+exit=1
+
+.\tools\run-game.ps1 --check
+MISMATCH combat//playerHp: csv=26 json=28
+TUNING FAILED (1 mismatches)
+FAIL: tuning.csv 与 JSON 不一致；先改 CSV 再运行 .\tools\tuning.ps1 -Apply
+exit=1
+```
+
+`--check` 在编译/跑 dotnet 之前就退出。改回 `26` 后 `TUNING OK (90 rows)`、exit 0。
+
+### 47.6 反向用例（故意改坏 → 报错 → 改回）
+
+每例只改 CSV 一行，跑 `.\tools\tuning.ps1 -Verify`，断言退出 1，然后恢复原 CSV。
+
+| 改坏 | 报错 | 退出码 |
+|---|---|---|
+| `combat` → `combatx` | `ERROR: 未知 category 'combatx'（合法值：combat, unit, weapon, item, equipment, progression, unlock）` | 1 |
+| `unit_sword` → `unit_nope` | `ERROR: 未知 id unit/unit_nope` | 1 |
+| `playerHp` → `playerHpX` | `ERROR: 未知字段 combat//playerHpX` | 1 |
+| `26` → `abc` | `ERROR: 字段 combat//playerHp 需要数字，CSV 里是 'abc'` | 1 |
+| `26` → `26.5` | `ERROR: 字段 combat//playerHp 必须是整数，CSV 里是 '26.5'` | 1 |
+| `price2` → `price12` | `ERROR: progression/hp: 价格编号不连续（第 2 个是 price3）` | 1 |
+
+恢复后全部回到 `TUNING OK (90 rows)`。
+
+另外验证 `maxLevel` 与价格数组联动：`hp.maxLevel` 10→11、补 `price11,65` → `-Apply` 写回 91 行，`hp.maxLevel=11 prices=11 last=65`，`CHECK OK`；恢复后回到 90 行、`maxLevel=10 prices=10 last=60`。
+
+### 47.7 全量验收
+
+```
+.\tools\run-game.ps1 --check
+TUNING OK (90 rows)
+check: 75 ui keys, languages: zh, en
+CHECK OK
+
+.\tools\run-game.ps1 --selftest
+SELFTEST PASSED 108
+
+.\tools\run-game.ps1 --simulate --runs 10（跑两次）
+simulate: 10 runs, seed 12345..12354
+  avg levels: 7.00 / 10   max level: 7
+  skill skill.move: 840
+  skill skill.charge: 370
+  bt substream base seed: 12345
+  avg kills: 13.00   avg turns: 133.00
+  deaths: 10   total kills: 130
+```
+
+两次模拟输出文件 SHA256 均为 `F7F8776C43BAC368AA5E34783D9218F12F36BD3772802EFC151F872B8B42EBB8`，逐字一致；数值与改动前基线一致。
