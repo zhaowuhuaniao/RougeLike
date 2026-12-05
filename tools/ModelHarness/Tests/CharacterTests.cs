@@ -178,13 +178,13 @@ namespace Rougelike.ModelHarness
 
                 // 用现有 progression.json 的真实条目：hp +6、def +0（等级不够一步）、
                 // bodyLength +2、attackRange 跳过；atk 不再生成角色属性 modifier，
-                // 而是写进 combat.weaponAttackBonus（4 级 / 每 2 级一步 = +2）。
+                // 而是写进 combat.weaponAttackBonus（2 级 × 每级 +1 = +2）。
                 var meta = MetaProgression.FromJson(new JsonObject
                 {
                     ["upgrades"] = new JsonObject
                     {
                         ["hp"] = 3,
-                        ["atk"] = 4,
+                        ["atk"] = 2,
                         ["def"] = 2,
                         ["bodyLength"] = 2,
                         ["attackRange"] = 2

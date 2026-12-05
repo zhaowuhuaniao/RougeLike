@@ -1826,7 +1826,7 @@ HUD/调试：HP 沿用 `HpText` 的 `0.#`；攻击/防御目前没有 HUD 文本
 | 检查 | 断言 |
 |---|---|
 | `weapon.player-attack-comes-from-weapon` | 初始长剑 damage 2、无局外/装备时玩家攻击与近战伤害都是 2 |
-| `weapon.meta-attack-adds-to-weapon` | atk 两档（4 级）+2 → 武器攻击 4；`CharacterStats` 无 Attack 字段、`CharacterStat` 无 Attack 枚举 |
+| `weapon.meta-attack-adds-to-weapon` | atk 2 级 +2 → 武器攻击 4；`CharacterStats` 无 Attack 字段、`CharacterStat` 无 Attack 枚举 |
 | `weapon.equipment-attack-adds` | 武器 2 + 局外 2 + 装备 1 → 有效攻击 5 |
 | `weapon.ranged-uses-effective-attack` | 弓 damage 2 + 装备 1 → 子弹实际伤害 3，不是裸 weapon.Damage 2 |
 | `character.percent-rounding-and-damage` | 由旧 `character.attack-percent-rounding` 按新语义改写：百分比仍用 float 属性验证，伤害取整单独用 `Actor.Attack` 验证 |

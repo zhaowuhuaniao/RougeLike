@@ -36,10 +36,10 @@ namespace Rougelike.ModelHarness
                 var content = ContentBundle.Load(_contentRootForTests, out var error);
                 if (content == null) return error;
 
-                // progression.json 的 atk 每 2 级 +1；升到 4 级 = 两档 = +2。
+                // progression.json 的 atk 每级 +1；升 2 级 = +2。
                 var meta = MetaProgression.FromJson(new JsonObject
                 {
-                    ["upgrades"] = new JsonObject { ["atk"] = 4 }
+                    ["upgrades"] = new JsonObject { ["atk"] = 2 }
                 });
                 var boosted = MetaBoosts.Apply(content.Config, meta, content.Progression);
                 if (Math.Abs(boosted.Combat.WeaponAttackBonus - 2f) > 0.0001f)
@@ -66,7 +66,7 @@ namespace Rougelike.ModelHarness
 
                 var meta = MetaProgression.FromJson(new JsonObject
                 {
-                    ["upgrades"] = new JsonObject { ["atk"] = 4 }
+                    ["upgrades"] = new JsonObject { ["atk"] = 2 }
                 });
                 var boosted = MetaBoosts.Apply(content.Config, meta, content.Progression);
                 var run = DuelRun(content, boosted, content.Weapons, content.Equipment);

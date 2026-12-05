@@ -98,8 +98,8 @@ private static void ShopTests()
                 });
                 var boosted = MetaBoosts.Apply(content.Config, meta, content.Progression);
                 if (boosted.Combat.PlayerHp != 30) return $"hp {boosted.Combat.PlayerHp}";
-                // atk 2 级 / 每 2 级一步 = +1：加在武器攻击上，不再是角色属性。
-                return Math.Abs(boosted.Combat.WeaponAttackBonus - 1f) < 0.0001f
+                // atk 2 级 / 每级 +1 = +2：加在武器攻击上，不再是角色属性。
+                return Math.Abs(boosted.Combat.WeaponAttackBonus - 2f) < 0.0001f
                     ? null
                     : $"weaponAttackBonus {boosted.Combat.WeaponAttackBonus}";
             });

@@ -12,7 +12,7 @@
       "id": "atk",
       "stat": "weaponAttack",
       "perLevel": 1,
-      "levelsPerStep": 2,
+      "levelsPerStep": 1,
       "maxLevel": 6,
       "prices": [15, 25, 35, 45, 55, 65]
     },
