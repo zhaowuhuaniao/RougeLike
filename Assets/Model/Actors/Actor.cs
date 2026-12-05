@@ -139,6 +139,15 @@ public bool IsBoss => Size > 1;
             }
         }
 
+        /// <summary>
+        /// 只转向、不移动：玩家按下方向后先转头，撞墙或攻击时也生效，
+        /// 这样表现层和侧向武器在动作没发生位移时也能拿到新朝向。
+        /// </summary>
+        public void Face(Direction direction)
+        {
+            Facing = direction;
+        }
+
         /// <summary>移动蛇头并让后面的身体节跟随；没有蛇身的单位直接移动。</summary>
         public void MoveTo(Cell next, Direction facing)
         {

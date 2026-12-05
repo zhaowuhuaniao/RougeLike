@@ -1989,3 +1989,136 @@ SHOT OK E:\Unity\Project01\Roge\Rougelike\out\board.png 960x720 seed=12345 level
 - 文档：`AGENTS.md`、`Documents/gdd/{concept,gdd-tables,gdd-progression,requirements-summary,combat-bullets}.md`、`Documents/engineering/architecture.md`。
 
 未改：关卡、行为树、UI 布局、苹果回血、商店回血。
+
+## 54. 撞墙/攻击转向 + 身体节死亡当次立即补位（2026-12-06）
+
+两个 Model 层 bug：玩家按下方向但撞墙/攻击时不转头；身体节死亡后只 `RemoveAt`，后续节的位置要等下一次 `Move` 才前移。修复后朝向在判定动作前写入，死亡节在 `RemoveDead` 当次按旧位置数组重排。
+
+### 54.1 改动
+
+- `Actor.Face(Direction)`：新增「只转向、不移动」入口；`Facing` 仍是私有 setter，移动仍走 `MoveTo`。
+- `TurnEngine.TryPlayerAction`：先 `_run.Player.Face(direction)`，再判定墙 / 敌人 / 移动。撞墙只转向，仍不扣行动点、不推进回合；攻击转向后照常扣行动点并结算伤害；移动/拾取仍由 `MoveTo` 写朝向。
+- `SnakeBody.RemoveDead`：先拍下移除前的 `oldPositions`；存活节按顺序落到 `oldPositions[i]`（死亡节空出的格子由后一节补上，尾部多出的格子丢弃）；位置发生变化的节用原 `FacingBetween(旧位置, 新位置)` 更新朝向；掉落物仍按死亡节死亡前的原格子记录。多节同时死亡在一次调用里按同一基准重排。
+- 文档：`AGENTS.md` 拍板记录、`concept.md`、`combat-bullets.md` §7.2/§7.3/§7.4/§7.6、`requirements-summary.md` 3.6/3.9 与变更记录、`open-questions.md` #3/#6。
+
+### 54.2 检查调整（126 → 130）
+
+| 操作 | 检查 | 说明 |
+|---|---|---|
+| 新增 | `player.facing-turns-on-wall-bump` | 朝右按上撞墙：`Facing == Up`，行动点不变、回合不推进 |
+| 新增 | `player.facing-turns-on-attack` | 敌人在下方、头朝右按下攻击：`Facing == Down`，敌人掉血 |
+| 新增 | `body.compacts-immediately-on-death` | 3 节杀中间一节：剩余两节位置连续、无空洞、Count 3 → 2，旧尾格不再占用 |
+| 新增 | `body.compaction-multiple-deaths` | 连续两节同时死亡：剩余 3 节仍连续，两件装备按死亡前原格掉落 |
+| 更新 | `snake.segment-death-splices` | 旧断言按 `RemoveAt` 语义期望 seg0 落到 (3,5)；改为立即补位后的 (4,5)，并补 seg1=(3,5) |
+
+原有 `player.body-dies-after-eight-damage`、`enemy.body-death-drops-equipment` 仍通过（见 54.5）。
+
+### 54.3 反向验证（故意改坏 → 报错 → 改回 → 通过）
+
+1）注释掉 `_run.Player.Face(direction)`：
+
+```
+FAIL player.facing-turns-on-wall-bump: facing Right, expected Up after a wall bump
+FAIL player.facing-turns-on-attack: facing Right, expected Down after attacking
+SELFTEST FAILED 2 (passed 128)
+```
+
+改回后两条都 PASS。
+
+2）`RemoveDead` 退回只 `RemoveAt` 的旧实现：
+
+```
+FAIL snake.segment-death-splices: seg0 at 3,5
+FAIL body.compacts-immediately-on-death: seg1 at 2,5, expected 3,5
+FAIL body.compaction-multiple-deaths: seg1 at 2,5, expected 4,5
+SELFTEST FAILED 3 (passed 127)
+```
+
+改回后 `SELFTEST PASSED 130`。
+
+### 54.4 表现层：身体精灵稳定 id（2026-12-06 补充）
+
+原实现按列表下标用 `body{i}` 作精灵 id：补位后第 i 个存活节的目标格正好等于 `Capture` 时 `body{i}` 的旧格，补间距离为 0；列表变短只会让最末精灵隐藏，所以看不到「后面滑上来」。
+
+改动（只动 Screens）：
+
+- `ActorAnimator`：新增 `Dictionary<Segment,string> _segmentIds` 与 `_nextBodyId`；`BodyVisualId(Segment)` 给同一个 `Segment` 实例固定 id（`body0`、`body1`…），新长出的节分配新 id，死亡节映射保留但不再复用；`Capture` / `Render` 的身体循环改用稳定 id。`VisualOffset`、攻击突进、受击闪白仍按 `body` 前缀匹配，稳定 id 天然兼容。
+- `ActorHealthBar`：身体血条 key 与 `VisualId` 改为 `"player." + 稳定 id`；补位时同一节的血条/数字跟着精灵补间，不再按下标瞬间换目标；`Bar` 增加 `Layer` 缓存，补位导致离头序号变化时重写血条/数字的 `sortingOrder`。
+
+临时 Editor 脚本（已删除）构造 3 节身体 `(3,2) (2,2) (1,2)`，杀死中间节；剩余第 3 节（稳定 id `body2`）应从 `(1,2)` 补到 `(2,2)`。实测：
+
+```
+BODY-COMPACT id=body2 old=1,2 new=2,2 before=(1.00,2.00) middle=(1.50,2.00) target=(2.00,2.00) distance=0.500
+BODY-COMPACT later=(1.75,2.00)
+BODY-COMPACT OK E:\Unity\Project01\Roge\Rougelike\out\body-compact.png id=body2 old=1,2 new=2,2 tween=(1.50,2.00)
+```
+
+`before` 是 Render 后、Tick 前的位置（旧格），`middle` 是 Tick 0.08s 后的半程位置，`later` 是再 Tick 0.04s 后的位置——距离非 0 且连续推进，证明不是瞬间换格。截图 `out/body-compact.png` 取半程帧：身体在 `(3,2)` 与 `(1.5,2)`，能看出后节正在向空出的 `(2,2)` 滑动。
+
+### 54.5 全量验收
+
+```
+dotnet build tools\ModelHarness\ModelHarness.csproj -v q --nologo
+已成功生成。
+    0 个警告
+    0 个错误
+
+.\tools\run-game.ps1 --check
+progression: format OK (catalog not wired yet)
+TUNING OK (7 tables, 14 rows)
+check: 88 ui keys, languages: zh, en
+CHECK OK
+
+.\tools\run-game.ps1 --selftest
+SELFTEST PASSED 130
+
+dotnet ... --simulate --runs 10（跑两次，逐字一致）
+simulate: 10 runs, seed 12345..12354
+  avg levels: 7.00 / 10   max level: 7
+  skill skill.move: 840
+  skill skill.charge: 370
+  bt substream base seed: 12345
+  avg kills: 13.00   avg turns: 133.00
+  deaths: 10   total kills: 130
+SIMULATE IDENTICAL
+
+cmd /c tools\test-checks.cmd
+TEST-CHECKS OK (19 cases)
+```
+
+Unity 编译 + 截图：`.\tools\run-game.ps1 --shot board out\board.png` 第一次被本机已打开的 Unity 编辑器（Unity Hub 起的 GUI 工程）占用项目锁，batchmode 无法打开同一工程；关闭编辑器后重跑：
+
+```
+.\tools\run-game.ps1 --shot board out\board.png
+SHOT OK E:\Unity\Project01\Roge\Rougelike\out\board.png 960x720 seed=12345 level=A-A1 screen=board
+日志无 `error CS` / 编译失败。
+
+Unity batchmode PlaySmoke（真实 Game 场景进播放模式）：
+SMOKE OK level=A-A1 turn=2 hp=26/26 enemies=1 test=True saves=E:\Unity\Project01\Roge\Rougelike\Temp\TestSaves
+日志里 ScriptAssemblies 编译 ExitCode: 0、无 `error CS` / `Compilation failed`。
+```
+
+临时 Editor 脚本删除后，按最终工作树又跑了一次 `--shot board` 与 PlaySmoke，结果同上（SHOT OK / SMOKE OK，编译 0 error）。
+
+### 54.6 模拟前后对比
+
+| 指标 | 改前基线 | 改后（10 局，seed 12345..12354） |
+|---|---|---|
+| avg levels | 7.00 / 10 | 7.00 / 10 |
+| max level | 7 | 7 |
+| avg kills | 13.00 | 13.00 |
+| avg turns | 133.00 | 133.00 |
+| deaths | 10 | 10 |
+| total kills | 130 | 130 |
+| skill.move / skill.charge | 840 / 370 | 840 / 370 |
+
+两次 `--simulate --runs 10` 输出逐字一致，且与改前基线相同。模拟器的方向决策只读蛇头与敌人位置，身体节只作为承伤目标；这 10 局里补位没有改变「通关层数 / 击杀 / 回合 / 死亡」的聚合结果。若要看补位对战斗数值的影响，应另做身体节承伤专项统计，而不是用这四个聚合值。
+
+### 54.7 文件
+
+- Model：`Assets/Model/Actors/Actor.cs`、`Assets/Model/Actors/SnakeBody.cs`、`Assets/Model/Levels/PlayerPhase.cs`。
+- Screens：`Assets/Screens/ActorAnimator.cs`、`Assets/Screens/ActorHealthBar.cs`（仅表现层；无布局改动）。
+- 检查：`tools/ModelHarness/Tests/RulesTests.cs`。
+- 文档：`AGENTS.md`、`Documents/gdd/{concept,combat-bullets,requirements-summary,open-questions}.md`、`Documents/engineering/verification.md`。
+- 证据：`out/body-compact.png`（临时 Editor 脚本生成，脚本已在验收后删除）。
+- 未改：关卡、行为树、数值表、UI 布局、Model 规则（本轮 Screens 修改只涉及精灵 id 与血条跟随）。

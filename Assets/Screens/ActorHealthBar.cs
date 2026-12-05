@@ -16,8 +16,11 @@ namespace Rougelike.Screens
         /// <summary>一个角色的血条与数字；血条根节点和数字根节点各自独立定位。</summary>
         private sealed class Bar
         {
-            /// <summary>动画层里的精灵 id（蛇头是 "head"，身体节是 "body0"...）。</summary>
+            /// <summary>动画层里的精灵 id（蛇头是 "head"，身体节是稳定 id 如 "body3"）。</summary>
             public string VisualId;
+
+            /// <summary>当前排序层；身体节补位后离蛇头的序号会变，层数要跟着更新。</summary>
+            public int Layer = int.MinValue;
 
             public GameObject Root;
             public SpriteRenderer Border;
@@ -109,7 +112,10 @@ namespace Rougelike.Screens
                 if (!segment.IsAlive) continue;
                 // 第 0 节贴着蛇头，层数仅次于蛇头；越靠尾层数越低。
                 var layer = Mathf.Max(0, PlayerLayerCount - 2 - i);
-                Apply("player.body" + i, "body" + i, segment.Position, 1,
+                // 身体精灵用 Segment 的稳定 id：补位时血条/数字跟着同一节滑到新格，
+                // 不再按列表下标换目标（否则第 i 条血条会瞬间跳到另一节身上）。
+                var visualId = _actors.BodyVisualId(segment);
+                Apply("player." + visualId, visualId, segment.Position, 1,
                     segment.Hp, segment.MaxHp, layer);
             }
         }
@@ -129,7 +135,13 @@ namespace Rougelike.Screens
         private void Apply(string key, string visualId, Cell cell, int size, float hp, float maxHp, int layer)
         {
             var bar = Ensure(key, visualId, layer);
-            // 身体节可能死亡后又被草莓长回来（同一个池槽位复用），这里显式恢复显示。
+            // 身体节补位后离蛇头的序号会变（层数跟着变），这里只在变化时重写 sortingOrder。
+            if (bar.Layer != layer)
+            {
+                ApplyLayer(bar, layer);
+                bar.Layer = layer;
+            }
+            // 同一稳定 id 的血条每次 Render 都显式恢复显示，避免上一帧隐藏后残留。
             bar.Root.SetActive(true);
             bar.LabelRoot.SetActive(true);
             var footprint = Mathf.Max(1, size);
@@ -217,6 +229,21 @@ namespace Rougelike.Screens
         }
 
         private static string FormatHp(float value) => HpText.Format(value);
+
+        /// <summary>身体节换位后重写血条与数字的 sortingOrder，保证越靠头的节压在越上面。</summary>
+        private static void ApplyLayer(Bar bar, int layer)
+        {
+            bar.Border.sortingOrder = BorderOrder + layer;
+            bar.Background.sortingOrder = BackgroundOrder + layer;
+            bar.Fill.sortingOrder = FillOrder + layer;
+            for (var i = 0; i < bar.Shadows.Length; i++)
+            {
+                var renderer = bar.Shadows[i].GetComponent<MeshRenderer>();
+                if (renderer != null) renderer.sortingOrder = ShadowOrder + layer;
+            }
+            var textRenderer = bar.Text.GetComponent<MeshRenderer>();
+            if (textRenderer != null) textRenderer.sortingOrder = TextOrder + layer;
+        }
 
         private Bar Ensure(string key, string visualId, int layer)
         {

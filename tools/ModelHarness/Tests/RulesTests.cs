@@ -124,7 +124,70 @@ private static void SnakeBodyTests()
                 body.DamageAt(new Cell(4, 5), 8, area: false);
                 body.RemoveDead();
                 if (body.Count != 2) return $"count {body.Count}";
-                return body.Segments[0].Position == new Cell(3, 5) ? null : "segments did not splice";
+                // 死亡的第 0 节留下的格子由后一节立即补上，序列整体前移一格。
+                if (body.Segments[0].Position != new Cell(4, 5)) return $"seg0 at {body.Segments[0].Position}";
+                return body.Segments[1].Position == new Cell(3, 5) ? null : "segments did not splice";
+            });
+
+            Check("body.compacts-immediately-on-death", () =>
+            {
+                // 3 节连续身体杀死中间一节：两节剩余身体必须当次补成连续两格，
+                // 尾部空出的 (2,5) 不再保留，总长度 3 -> 2。
+                var body = new SnakeBody(new[]
+                {
+                    new Segment(new Cell(4, 5), Direction.Right, 8),
+                    new Segment(new Cell(3, 5), Direction.Left, 8),
+                    new Segment(new Cell(2, 5), Direction.Left, 8)
+                });
+                body.DamageAt(new Cell(3, 5), 8, area: false);
+                body.RemoveDead();
+                if (body.Count != 2) return $"count {body.Count}, expected 2";
+                if (body.Segments[0].Position != new Cell(4, 5))
+                    return $"seg0 at {body.Segments[0].Position}, expected 4,5";
+                if (body.Segments[1].Position != new Cell(3, 5))
+                    return $"seg1 at {body.Segments[1].Position}, expected 3,5";
+                var gap = Math.Abs(body.Segments[0].Position.X - body.Segments[1].Position.X) +
+                          Math.Abs(body.Segments[0].Position.Y - body.Segments[1].Position.Y);
+                if (gap != 1) return $"segments are {gap} cells apart (hole in the body)";
+                foreach (var cell in body.OccupiedCells())
+                    if (cell == new Cell(2, 5)) return "old tail cell is still occupied";
+                return null;
+            });
+
+            Check("body.compaction-multiple-deaths", () =>
+            {
+                // 连续两节同时死亡：一次按旧位置数组重排，剩余 3 节仍连续，
+                // 两件装备都掉在死亡前的原格子上，不能随着补位丢失。
+                var body = new SnakeBody(new[]
+                {
+                    new Segment(new Cell(5, 5), Direction.Right, 8),
+                    new Segment(new Cell(4, 5), Direction.Right, 8, "eq_a"),
+                    new Segment(new Cell(3, 5), Direction.Right, 8, "eq_b"),
+                    new Segment(new Cell(2, 5), Direction.Right, 8),
+                    new Segment(new Cell(1, 5), Direction.Right, 8)
+                });
+                body.DamageAt(new Cell(4, 5), 8, area: true);
+                body.DamageAt(new Cell(3, 5), 8, area: true);
+                var drops = body.RemoveDead();
+
+                if (body.Count != 3) return $"count {body.Count}, expected 3";
+                var expected = new[] { new Cell(5, 5), new Cell(4, 5), new Cell(3, 5) };
+                for (var i = 0; i < expected.Length; i++)
+                    if (body.Segments[i].Position != expected[i])
+                        return $"seg{i} at {body.Segments[i].Position}, expected {expected[i]}";
+                for (var i = 1; i < body.Count; i++)
+                {
+                    var gap = Math.Abs(body.Segments[i].Position.X - body.Segments[i - 1].Position.X) +
+                              Math.Abs(body.Segments[i].Position.Y - body.Segments[i - 1].Position.Y);
+                    if (gap != 1) return $"seg{i - 1}->seg{i} is {gap} cells apart (hole in the body)";
+                }
+
+                if (drops.Count != 2) return $"drops {drops.Count}, expected 2";
+                if (drops[0].EquipmentId != "eq_a" || drops[0].Position != new Cell(4, 5))
+                    return $"drop0 {drops[0].EquipmentId}@{drops[0].Position}, expected eq_a@4,5";
+                return drops[1].EquipmentId == "eq_b" && drops[1].Position == new Cell(3, 5)
+                    ? null
+                    : $"drop1 {drops[1].EquipmentId}@{drops[1].Position}, expected eq_b@3,5";
             });
         }
 
@@ -530,6 +593,38 @@ private static void CombatTests()
                 if (result.DamageToEnemy != 2) return $"damage {result.DamageToEnemy}, expected 2";
                 if (run.Enemies[0].Hp != 3) return $"enemy hp {run.Enemies[0].Hp}";
                 return null;
+            });
+
+            Check("player.facing-turns-on-wall-bump", () =>
+            {
+                // 蛇头朝右，上方是墙：按上撞墙只转头，不扣行动点、不推进回合。
+                var run = SkirmishRun(new Cell(2, 2), new Cell(6, 5), playerHp: 10,
+                    walls: new[] { new Cell(2, 3) });
+                var actionsBefore = run.ActionsLeft;
+                var turnBefore = run.Turn;
+
+                var result = new TurnEngine(run).Move(Direction.Up);
+
+                if (run.Player.Facing != Direction.Up)
+                    return $"facing {run.Player.Facing}, expected Up after a wall bump";
+                if (result.Moved || result.Attacked) return "wall bump reported an action";
+                if (run.ActionsLeft != actionsBefore)
+                    return $"actions {run.ActionsLeft}, expected unchanged {actionsBefore}";
+                return run.Turn == turnBefore ? null : $"turn {run.Turn}, expected unchanged {turnBefore}";
+            });
+
+            Check("player.facing-turns-on-attack", () =>
+            {
+                // 敌人站在蛇头下方、蛇头朝右：按下攻击要转头向下，并照常结算伤害。
+                var run = SkirmishRun(new Cell(2, 2), new Cell(2, 1), playerHp: 10, enemyHp: 5);
+                if (run.Player.Facing != Direction.Right) return $"initial facing {run.Player.Facing}";
+
+                var result = new TurnEngine(run).Move(Direction.Down);
+
+                if (!result.Attacked) return "bump did not attack";
+                if (run.Player.Facing != Direction.Down)
+                    return $"facing {run.Player.Facing}, expected Down after attacking";
+                return run.Enemies[0].Hp == 3 ? null : $"enemy hp {run.Enemies[0].Hp}, expected 3";
             });
 
             Check("combat.death-only-once", () =>

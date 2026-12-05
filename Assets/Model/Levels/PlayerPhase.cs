@@ -44,6 +44,8 @@ namespace Rougelike.Model
         /// <summary>玩家的移动 / 撞击 / 拾取；返回本回合玩家动作的结果。</summary>
         private (bool Moved, bool Attacked, bool Killed, int Damage) TryPlayerAction(Direction direction)
         {
+            // 先转头再判定动作：撞墙与攻击都不移动，但蛇头必须朝向按下的方向。
+            _run.Player.Face(direction);
             var target = _run.Player.Position + direction.Delta();
             if (_run.Board.IsWall(target)) return (false, false, false, 0);
 

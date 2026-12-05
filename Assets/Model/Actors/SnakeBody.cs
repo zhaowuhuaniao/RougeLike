@@ -73,16 +73,43 @@ namespace Rougelike.Model
             return applied;
         }
 
-        /// <summary>移除死亡的身体节（其余各节重新拼接），并返回它们掉落的装备。</summary>
+        /// <summary>
+        /// 移除死亡的身体节并立即重新拼接：以移除前的旧位置数组为基准，
+        /// 第 i 个存活节落到 oldPositions[i]（死亡节空出的格子由后一节补上），
+        /// 尾部多出的格子直接丢掉，总长度减少。多节同时死亡也按同一基准一次重排。
+        /// 掉落物仍记录在死亡节死亡前的原格子上。
+        /// </summary>
         public List<DroppedItem> RemoveDead()
         {
             var drops = new List<DroppedItem>();
-            for (var i = _segments.Count - 1; i >= 0; i--)
+            var oldPositions = new Cell[_segments.Count];
+            for (var i = 0; i < _segments.Count; i++) oldPositions[i] = _segments[i].Position;
+
+            var survivors = new List<Segment>(_segments.Count);
+            for (var i = 0; i < _segments.Count; i++)
             {
-                if (_segments[i].IsAlive) continue;
-                if (!string.IsNullOrEmpty(_segments[i].EquipmentId))
-                    drops.Add(new DroppedItem(_segments[i].EquipmentId, _segments[i].Position));
-                _segments.RemoveAt(i);
+                var segment = _segments[i];
+                if (segment.IsAlive)
+                {
+                    survivors.Add(segment);
+                    continue;
+                }
+
+                if (!string.IsNullOrEmpty(segment.EquipmentId))
+                    drops.Add(new DroppedItem(segment.EquipmentId, oldPositions[i]));
+            }
+
+            if (survivors.Count == _segments.Count) return drops;
+
+            _segments.Clear();
+            for (var i = 0; i < survivors.Count; i++)
+            {
+                var segment = survivors[i];
+                var from = segment.Position;
+                var to = oldPositions[i];
+                if (from != to) segment.Facing = FacingBetween(from, to);
+                segment.Position = to;
+                _segments.Add(segment);
             }
             return drops;
         }

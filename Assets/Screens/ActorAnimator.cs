@@ -38,6 +38,11 @@ namespace Rougelike.Screens
         private readonly Dictionary<string, Vector3> _previous = new Dictionary<string, Vector3>(StringComparer.Ordinal);
         private readonly List<string> _seen = new List<string>();
 
+        // 身体节按 Segment 实例分配稳定精灵 id：补位时同一个对象从旧格补间到新格，
+        // 死亡节的 id 不再出现在 _seen 里，精灵按现有逻辑隐藏；映射保留但不再复用。
+        private readonly Dictionary<Segment, string> _segmentIds = new Dictionary<Segment, string>();
+        private int _nextBodyId;
+
         private Sprite _white;
         private Sprite _arrow;
         private Palette _palette;
@@ -75,9 +80,26 @@ namespace Rougelike.Screens
             Record("head", run.Player.Position);
             if (run.Player.Body != null)
                 for (var i = 0; i < run.Player.Body.Count; i++)
-                    Record($"body{i}", run.Player.Body.Segments[i].Position);
+                {
+                    var segment = run.Player.Body.Segments[i];
+                    Record(BodyVisualId(segment), segment.Position);
+                }
             foreach (var enemy in run.Enemies)
                 if (enemy.IsAlive) Record(enemy.Id, enemy.Position);
+        }
+
+        /// <summary>
+        /// 身体节的稳定精灵 id：同一个 Segment 实例永远返回同一个 id（如 body3）。
+        /// 新长出的节分配新 id；死亡节的映射保留，精灵由 Render 的 _seen 逻辑隐藏。
+        /// 血条等表现层对象用同一个 id 跟随精灵的补间偏移。
+        /// </summary>
+        public string BodyVisualId(Segment segment)
+        {
+            if (segment == null) return string.Empty;
+            if (_segmentIds.TryGetValue(segment, out var id)) return id;
+            id = "body" + _nextBodyId++;
+            _segmentIds[segment] = id;
+            return id;
         }
 
         private void Record(string id, Cell cell)
@@ -103,7 +125,7 @@ namespace Rougelike.Screens
                     var segment = run.Player.Body.Segments[i];
                     // 身体贴图默认朝右，按该节自己的 Facing 旋转；模型在移动时
                     // 已写好新朝向，这里在同一帧立刻旋转，补间只负责位置，不会错位。
-                    Place($"body{i}", segment.Position, _palette.SnakeBody, 0.95f, bodySprite,
+                    Place(BodyVisualId(segment), segment.Position, _palette.SnakeBody, 0.95f, bodySprite,
                         angle: FacingAngle(segment.Facing));
                 }
             }
