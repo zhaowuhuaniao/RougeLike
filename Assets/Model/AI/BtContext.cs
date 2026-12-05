@@ -5,6 +5,7 @@ namespace Rougelike.Model.Ai
     /// <summary>
     /// 交给行为树、恰好用于一次 Tick 的不可变快照。各节点只能读取它；
     /// 行为树需要的一切都提前算好，因此求值始终保持为纯函数。
+    /// 与玩家相关的量全部按“最近的玩家占位格（含身体节）”计算。
     /// </summary>
     public sealed class BtContext
     {
@@ -16,15 +17,19 @@ namespace Rougelike.Model.Ai
             Turn = turn;
             EnemyPosition = enemy.Position;
             PlayerPosition = run.Player.Position;
-            Distance = DistanceBetween(enemy, run.Player.Position);
-            Adjacent = enemy.IsAdjacentTo(run.Player.Position);
+
+            var hasTarget = EnemyTargeting.TryFindNearestPlayerCell(run, enemy, out var target, out var distance);
+            TargetCell = hasTarget ? target : run.Player.Position;
+            Distance = hasTarget ? distance : 0;
+            Adjacent = EnemyTargeting.IsAdjacentToPlayer(run, enemy);
             HpPercent = enemy.MaxHp <= 0 ? 0 : enemy.Hp / (double)enemy.MaxHp;
             WeaponReady = enemy.Weapon != null && enemy.Weapon.Ready;
             IsCharging = enemy.IsCharging;
             ChargeRemaining = enemy.ChargeRemaining;
             LastIntent = enemy.Intent;
-            CanCharge = CanChargeNow(run, enemy);
-            LineOfSight = HasLineOfSight(run, enemy);
+            CanCharge = EnemyTargeting.CanHitPlayer(run, enemy);
+            LineOfSight = enemy.Weapon != null && enemy.Weapon.Def.Kind == WeaponKind.Ranged &&
+                          EnemyTargeting.TryFindRangedTarget(run, enemy, out _);
             Random = new RandomSource(SubstreamSeed(run.Seed, enemy.Id, turn));
         }
 
@@ -33,8 +38,16 @@ namespace Rougelike.Model.Ai
         public Actor Player { get; }
         public int Turn { get; }
         public Cell EnemyPosition { get; }
+
+        /// <summary>蛇头所在格；索敌相关请优先用 TargetCell。</summary>
         public Cell PlayerPosition { get; }
+
+        /// <summary>本回合选中的玩家占位格（最近的一截蛇身，含头）。</summary>
+        public Cell TargetCell { get; }
+
+        /// <summary>到最近玩家占位格的 BFS 步数。</summary>
         public int Distance { get; }
+
         public bool Adjacent { get; }
         public double HpPercent { get; }
         public bool WeaponReady { get; }
@@ -52,45 +65,6 @@ namespace Rougelike.Model.Ai
 
         public int Consecutive(string skillId)
             => Enemy.SkillConsecutive.TryGetValue(skillId ?? string.Empty, out var value) ? value : 0;
-
-        private static int DistanceBetween(Actor enemy, Cell target)
-        {
-            var best = int.MaxValue;
-            foreach (var cell in enemy.Cells)
-            {
-                var distance = Math.Abs(cell.X - target.X) + Math.Abs(cell.Y - target.Y);
-                if (distance < best) best = distance;
-            }
-            return best == int.MaxValue ? 0 : best;
-        }
-
-        private static bool CanChargeNow(RunState run, Actor enemy)
-        {
-            if (enemy.Weapon == null || !enemy.Weapon.Ready) return false;
-            if (enemy.IsAdjacentTo(run.Player.Position)) return true;
-            return enemy.Weapon.Def.Kind == WeaponKind.Ranged &&
-                   DirectionalLine(run, enemy) is { } direction &&
-                   BulletResolver.Trace(run.Board, enemy.Position, direction, enemy.Weapon.Def.Range)
-                       .Contains(run.Player.Position);
-        }
-
-        private static bool HasLineOfSight(RunState run, Actor enemy)
-        {
-            if (enemy.Weapon == null || enemy.Weapon.Def.Kind != WeaponKind.Ranged) return false;
-            var direction = DirectionalLine(run, enemy);
-            if (direction == null) return false;
-            return BulletResolver.Trace(run.Board, enemy.Position, direction.Value, enemy.Weapon.Def.Range)
-                .Contains(run.Player.Position);
-        }
-
-        private static Direction? DirectionalLine(RunState run, Actor enemy)
-        {
-            var from = enemy.Position;
-            var to = run.Player.Position;
-            if (from.X == to.X) return to.Y > from.Y ? Direction.Up : Direction.Down;
-            if (from.Y == to.Y) return to.X > from.X ? Direction.Right : Direction.Left;
-            return null;
-        }
 
         private static int SubstreamSeed(int runSeed, string enemyId, int turn)
         {

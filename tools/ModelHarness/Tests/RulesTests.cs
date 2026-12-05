@@ -56,6 +56,22 @@ private static void PathfinderTests()
             });
         }
 
+        private static void ActorTests()
+        {
+            Check("actor.facing-follows-move", () =>
+            {
+                var actor = new Actor("player", ActorKind.Player, new Cell(2, 2), 10, 2, 0);
+                foreach (var direction in new[] { Direction.Right, Direction.Up, Direction.Left, Direction.Down })
+                {
+                    var next = actor.Position + direction.Delta();
+                    actor.MoveTo(next, direction);
+                    if (actor.Position != next) return $"position {actor.Position} after moving {direction}";
+                    if (actor.Facing != direction) return $"facing {actor.Facing} after moving {direction}";
+                }
+                return null;
+            });
+        }
+
 private static void SnakeBodyTests()
         {
             Check("snake.body-follows-head", () =>
@@ -283,7 +299,8 @@ private static void EnemyTests()
                 if (run.EnemyBullets.Count != 0) return "fired during the warning turns";
 
                 engine.Move(Direction.Right);
-                if (run.Enemies[0].ChargeRemaining != 0) return "charge not cleared after firing";
+                if (run.Enemies[0].ChargeRemaining != 2) return $"charge not restarted after firing ({run.Enemies[0].ChargeRemaining})";
+                if (run.Enemies[0].Intent != EnemyIntent.Charge) return $"intent {run.Enemies[0].Intent} after firing";
                 if (run.EnemyBullets.Count != 1) return $"bullets {run.EnemyBullets.Count} after E2";
                 return run.Player.Hp == 10 ? null : $"player took damage too early (hp {run.Player.Hp})";
             });

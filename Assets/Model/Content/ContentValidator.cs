@@ -136,7 +136,9 @@ namespace Rougelike.Model.Content
                 else if (!weapons.Contains(def.Weapon))
                     errors.Add($"units.json: unit '{id}' references unknown weapon '{def.Weapon}'");
 
-                if (!string.IsNullOrEmpty(def.BehaviorId) && !behaviors.Contains(def.BehaviorId))
+                if (string.IsNullOrEmpty(def.BehaviorId))
+                    errors.Add($"units.json: unit '{id}' needs 'behavior'");
+                else if (!behaviors.Contains(def.BehaviorId))
                     errors.Add($"units.json: unit '{id}' references unknown behavior '{def.BehaviorId}'");
             }
 

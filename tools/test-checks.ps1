@@ -44,6 +44,7 @@ $cases = @(
         & $replace (Join-Path $dir 'data/units.json') '"id"\s*:\s*"unit_boss_b5"' '"id": "unit_boss_a5"'
     } 'duplicate unit id'),
     (New-Case 'unknown-behavior-ref' 'data/units.json' { param($dir) & $replace (Join-Path $dir 'data/units.json') '"behavior"\s*:\s*"tree\.boss_basic"' '"behavior": "tree.missing"' } 'unknown behavior'),
+    (New-Case 'unit-missing-behavior' 'data/units.json' { param($dir) & $replace (Join-Path $dir 'data/units.json') ',\s*"behavior"\s*:\s*"tree\.enemy_basic"' '' } "needs 'behavior'"),
     (New-Case 'level-references-missing-unit' 'data/levels.json' { param($dir) & $replace (Join-Path $dir 'data/levels.json') '"unit"\s*:\s*"unit_boss_a5"' '"unit": "unit_missing"' } 'references unknown unit'),
     (New-Case 'inline-enemy-fields-rejected' 'data/levels.json' { param($dir) & $replace (Join-Path $dir 'data/levels.json') '"unit"\s*:\s*"unit_sword"' '"unit": "unit_sword", "weapon": "wp_sword"' } "inline 'weapon'"),
     (New-Case 'enemy-missing-unit' 'data/levels.json' { param($dir) & $replace (Join-Path $dir 'data/levels.json') ',\s*"unit"\s*:\s*"unit_sword"' '' } "missing 'unit'"),

@@ -96,6 +96,33 @@ public List<Pickup> Pickups { get; } = new List<Pickup>();
             if (ActionsLeft > 0) ActionsLeft--;
         }
 
+        /// <summary>
+        /// 玩家的全部占位格：活着的蛇头，加上所有存活身体节。
+        /// 只读，按固定顺序枚举：头在最前，身体节从头到尾；同一格可能重复出现。
+        /// </summary>
+        public IEnumerable<Cell> PlayerCells
+        {
+            get
+            {
+                if (Player.IsAlive) yield return Player.Position;
+                var body = Player.Body;
+                if (body == null) yield break;
+                foreach (var segment in body.Segments)
+                    if (segment.IsAlive) yield return segment.Position;
+            }
+        }
+
+        /// <summary>该格是否属于玩家占位：蛇头或任意一个存活身体节。</summary>
+        public bool IsPlayerCell(Cell cell)
+        {
+            if (Player.IsAlive && Player.Position == cell) return true;
+            var body = Player.Body;
+            if (body == null) return false;
+            foreach (var segment in body.Segments)
+                if (segment.IsAlive && segment.Position == cell) return true;
+            return false;
+        }
+
         public Actor ActorAt(Cell cell)
         {
             if (Player.IsAlive && Player.Position == cell) return Player;

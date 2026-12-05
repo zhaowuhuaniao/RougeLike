@@ -8,7 +8,8 @@ namespace Rougelike.Model
     {
         /// <summary>
         /// E0：开始蓄力（不移动、不造成伤害）。E1：继续蓄力。E2：开火，命中或落空。
-        /// 本回合无法近身或蓄力的敌人会朝玩家沿 BFS 走一步。
+        /// 出手后立刻重新判断，仍能打到就无缝接上下一轮蓄力；
+        /// 打不到玩家的敌人才会朝最近的一格玩家占位走一步。
         /// </summary>
         private int ResolveEnvironment()
         {
@@ -23,7 +24,17 @@ namespace Rougelike.Model
                 {
                     enemy.Intent = enemy.ChargeRemaining == 1 ? EnemyIntent.Attack : EnemyIntent.Charge;
                     enemy.ChargeRemaining--;
-                    if (enemy.ChargeRemaining == 0) damageToPlayer += FireEnemyWeapon(enemy);
+                    if (enemy.ChargeRemaining == 0)
+                    {
+                        damageToPlayer += FireEnemyWeapon(enemy);
+
+                        // 打完仍在射程/贴身范围内就立即重新蓄力，避免空走一回合。
+                        if (EnemyTargeting.CanHitPlayer(_run, enemy))
+                        {
+                            enemy.ChargeRemaining = 2;
+                            enemy.Intent = EnemyIntent.Charge;
+                        }
+                    }
                     continue;
                 }
 
@@ -37,25 +48,9 @@ namespace Rougelike.Model
             return damageToPlayer;
         }
 
-        /// <summary>Boss 只有在其 size x size 足迹全部空闲时才能移动。</summary>
-        private bool CanPlaceEnemy(Actor enemy, Cell anchor)
-        {
-            for (var dy = 0; dy < enemy.Size; dy++)
-            {
-                for (var dx = 0; dx < enemy.Size; dx++)
-                {
-                    var cell = new Cell(anchor.X + dx, anchor.Y + dy);
-                    if (!_run.Board.IsOpen(cell)) return false;
-                    if (cell == _run.Player.Position) return false;
-                    foreach (var other in _run.Enemies)
-                        if (!ReferenceEquals(other, enemy) && other.IsAlive && other.Occupies(cell)) return false;
-                }
-            }
-            return true;
-        }
         /// <summary>引入 AI 之前的旧规则：能蓄力就准备两回合蓄力，否则走一步。</summary>
         private Intent LegacyIntent(Actor enemy)
-            => CanStartCharge(enemy) ? Intent.Charge() : Intent.Move();
+            => EnemyTargeting.CanHitPlayer(_run, enemy) ? Intent.Charge() : Intent.Move();
 
         /// <summary>决策转化为游戏状态变更的唯一位置。</summary>
         private int ApplyIntent(Actor enemy, Intent intent)
@@ -63,7 +58,7 @@ namespace Rougelike.Model
             switch (intent.Kind)
             {
                 case EnemyIntent.Charge:
-                    if (!CanStartCharge(enemy)) { enemy.Intent = EnemyIntent.Idle; return 0; }
+                    if (!EnemyTargeting.CanHitPlayer(_run, enemy)) { enemy.Intent = EnemyIntent.Idle; return 0; }
                     enemy.ChargeRemaining = 2;
                     enemy.Intent = EnemyIntent.Charge;
                     RecordSkill(enemy, intent);
@@ -90,9 +85,8 @@ namespace Rougelike.Model
 
         private void MoveEnemy(Actor enemy)
         {
-            var step = Pathfinder.NextStep(_run.Board, enemy.Position, _run.Player.Position,
-                cell => _run.IsOccupied(cell) && !enemy.Occupies(cell));
-            if (step.HasValue && CanPlaceEnemy(enemy, step.Value)) enemy.Position = step.Value;
+            var step = EnemyTargeting.NextStepTowardPlayer(_run, enemy);
+            if (step.HasValue && EnemyTargeting.CanPlace(_run, enemy, step.Value)) enemy.Position = step.Value;
         }
 
         private void RecordSkill(Actor enemy, Intent intent)
@@ -110,33 +104,34 @@ namespace Rougelike.Model
             _run.SkillUses.TryGetValue(id, out var count);
             _run.SkillUses[id] = count + 1;
         }
-        private bool CanStartCharge(Actor enemy)
-        {
-            if (enemy.Weapon == null || !enemy.Weapon.Ready) return false;
-            if (enemy.IsAdjacentTo(_run.Player.Position)) return true;
-            return enemy.Weapon.Def.Kind == WeaponKind.Ranged && HasLine(enemy);
-        }
 
-        private bool HasLine(Actor enemy)
-        {
-            var direction = DirectionToward(enemy.Position, _run.Player.Position);
-            if (direction == null) return false;
-            var trace = BulletResolver.Trace(_run.Board, enemy.Position, direction.Value, enemy.Weapon.Def.Range);
-            return trace.Contains(_run.Player.Position);
-        }
-
+        /// <summary>
+        /// 敌人出手：贴身就按近战结算（打身体走 SnakeBody，打蛇头走 Actor），
+        /// 否则朝目标玩家格发射一颗每回合前进一格的敌弹。
+        /// </summary>
         private int FireEnemyWeapon(Actor enemy)
         {
             var weapon = enemy.Weapon;
             if (weapon == null) return 0;
 
             weapon.Consume();
-            if (enemy.IsAdjacentTo(_run.Player.Position))
-                return _run.Player.TakeDamage(enemy.DamageAgainst(_run.Player));
+            if (!EnemyTargeting.TryFindAttackTarget(_run, enemy, out var target)) return 0;
 
-            var direction = DirectionToward(enemy.Position, _run.Player.Position);
+            if (EnemyTargeting.IsCellAdjacentToEnemy(enemy, target))
+            {
+                if (target == _run.Player.Position)
+                    return _run.Player.TakeDamage(enemy.DamageAgainst(_run.Player));
+
+                var body = _run.Player.Body;
+                if (body == null) return 0;
+                var applied = body.DamageAt(target, enemy.DamageAgainst(_run.Player), area: false);
+                if (applied <= 0) return 0;
+                _run.Drops.AddRange(body.RemoveDead());
+                return (int)Math.Round(applied);
+            }
+
+            var direction = EnemyTargeting.AxisDirection(enemy.Position, target);
             if (direction == null) return 0;
-
             _run.EnemyBullets.Add(new EnemyBullet(enemy.Position, direction.Value, weapon.Def.Damage, weapon.Def.Range));
             return 0;
         }
@@ -162,11 +157,12 @@ namespace Rougelike.Model
                 }
 
                 var body = _run.Player.Body;
-                if (body != null && body.DamageAt(bullet.Position, bullet.Damage, area: false) > 0)
-                {
-                    _run.Drops.AddRange(body.RemoveDead());
-                    _run.EnemyBullets.RemoveAt(i);
-                }
+                if (body == null) continue;
+                var applied = body.DamageAt(bullet.Position, bullet.Damage, area: false);
+                if (applied <= 0) continue;
+                damageToPlayer += (int)Math.Round(applied);
+                _run.Drops.AddRange(body.RemoveDead());
+                _run.EnemyBullets.RemoveAt(i);
             }
             return damageToPlayer;
         }

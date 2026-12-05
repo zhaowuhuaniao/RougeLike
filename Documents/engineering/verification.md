@@ -595,3 +595,64 @@ TEST-CHECKS OK (10 cases)
 **5. 收口与命名**：`RunStatus`、`EnemyIntent` 拆到同名文件；模拟器回血改用 `Shop.HealSmallPrice/HealSmallAmount`，不再复制定价；`ContentValidator` 顶部注明旧校验尚未搬家。
 
 验证：`--check` OK（51 key）/ `--selftest` 79 / `test-checks` 11 / Unity compile 0 / board、start、iris、boss 截图 OK / smoke OK。
+## 36. 敌人索敌蛇身 + 小怪行为树 + 蓄力续接（2026-12-05）
+
+问题：`RunState.ActorAt` 只把蛇头当玩家占位，身体节不参与索敌/占位；敌人贴身时只打头；小怪没有行为树；出手后还要空走一回合才会重新蓄力。
+
+修复：
+
+- `RunState.PlayerCells` / `IsPlayerCell`：头 + 所有存活身体节，固定顺序（头 → 身体节）。
+- `Assets/Model/AI/EnemyTargeting.cs`（新）：BFS 最近可达玩家格；近战按足迹相邻判定、远程按 `BulletResolver.Trace` 判直线；`CanPlace` 把每个玩家格都当阻挡（Boss 整块足迹）；`NextStepTowardPlayer` 朝最近格走一步。
+- `EnvironmentPhase.FireEnemyWeapon`：目标是身体格时用 `SnakeBody.DamageAt(cell, damage, area:false)`，死亡掉落进 `RunState.Drops`；目标仍是蛇头时走 `Player.TakeDamage`；伤害返回给环境阶段累计。
+- 蓄力节奏：E0 置 `ChargeRemaining = 2`；E1 倒计时到 1；E2 归零出手；出手后只要 `CanHitPlayer` 仍为真就立刻重新置 2、意图 Charge，不再空走。
+- `BtContext` 的 `Distance / Adjacent / CanCharge / LineOfSight` 全部改为基于最近玩家格。
+- 数据：`behaviors.json` 新增 `tree.enemy_basic`（与 Boss 基础树同构）；`units.json` 的 `unit_sword` / `unit_bow` 配上它；`UnitDatabase` 与 `ContentValidator` 要求每个 unit 必须有 `behavior`。
+- `test-checks` 增加反向用例 `unit-missing-behavior`。
+
+`--selftest` 新增 5 条（4 条验收要求 + 远程打身体），并替换旧的 `ai.legacy-enemy-stays-legacy` 为 `units.all-have-behavior-tree`，总数 85：
+
+```
+  PASS units.all-have-behavior-tree
+  PASS enemy.melee-hits-body-not-head
+  PASS enemy.body-death-drops-equipment
+  PASS enemy.ranged-targets-body-in-line
+  PASS enemy.never-steps-onto-player-body
+  PASS enemy.charge-rhythm-recharges-after-hit
+SELFTEST PASSED 85
+```
+
+反验（故意改坏 → 确认报错 → 改回）：
+
+| 改坏 | 报错 |
+|---|---|
+| 身体受击也走 `Player.TakeDamage` | `FAIL enemy.melee-hits-body-not-head: head took damage (hp 7)`；`FAIL enemy.body-death-drops-equipment: ...` |
+| 死亡掉落入不进 `Drops` | `FAIL enemy.body-death-drops-equipment: drops 0` |
+| `CanPlace` 只看蛇头 | `FAIL enemy.never-steps-onto-player-body: enemy overlaps player cell 1,2` |
+| 出手后不重新蓄力 | `FAIL enemy.charges-two-turns-then-fires: charge not restarted after firing (0)`；`FAIL enemy.charge-rhythm-recharges-after-hit: no immediate recharge: 0/Attack` |
+| 远程只索蛇头 | `FAIL enemy.ranged-targets-body-in-line: bullets 0, expected 1 in flight` |
+| `unit_sword` 删掉 behavior | `FAIL units.all-have-behavior-tree`、`FAIL content.loads-and-validates`（各 1 条） |
+
+验证命令：
+
+```
+dotnet build tools\ModelHarness\ModelHarness.csproj -v q --nologo
+  已成功生成。 0 个警告 0 个错误
+
+.\tools\run-game.ps1 --check
+  check: 51 ui keys, languages: zh, en
+  CHECK OK
+
+.\tools\run-game.ps1 --simulate --runs 10（跑两次输出完全一致）
+  simulate: 10 runs, seed 12345..12354
+    avg levels: 5.00 / 10   max level: 5
+    skill skill.move: 410
+    skill skill.charge: 100
+    deaths: 10   total kills: 70
+```
+
+假设：
+
+- 平手时先头、再按身体节从靠近头到尾的顺序；仍相同再按 Y/X。
+- 远程目标取“最近且能直线命中”的玩家格；若最近格不在横/竖线上，会顺延到下一个可直线命中的玩家格。
+- 近战在多个相邻玩家格中先打蛇头（头在枚举顺序最前），头不在旁边时打最近的身体节。
+- 蓄力续接不看武器冷却：冷却只在真正出手时 `Consume`，两回合蓄力足够让 `cooldown <= 1` 的武器就绪。

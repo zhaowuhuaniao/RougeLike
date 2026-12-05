@@ -165,15 +165,21 @@ private static void AiTests()
                 }
                 return null;
             });
-            Check("ai.legacy-enemy-stays-legacy", () =>
+            Check("units.all-have-behavior-tree", () =>
             {
                 var content = ContentBundle.Load(_contentRootForTests, out var error);
                 if (content == null) return error;
-                if (!content.Levels.TryGet("A1", out var level)) return "A1 missing";
-                var run = LevelBuilder.Create(level, content.Config, content.Weapons, 1, -1,
-                    content.Equipment, content.Items, content.Units);
-                foreach (var enemy in run.Enemies)
-                    if (enemy.Behavior != null) return "A1 enemy unexpectedly has a behavior tree";
+                foreach (var unit in content.Units.All)
+                {
+                    if (string.IsNullOrEmpty(unit.BehaviorId)) return $"unit '{unit.Id}' has no behavior id";
+                    if (unit.Behavior == null) return $"unit '{unit.Id}' has no behavior tree";
+                }
+                foreach (var id in new[] { "unit_sword", "unit_bow" })
+                {
+                    if (!content.Units.TryGet(id, out var unit)) return $"'{id}' missing";
+                    if (unit.BehaviorId != "tree.enemy_basic") return $"'{id}' is on '{unit.BehaviorId}'";
+                    if (unit.Behavior == null) return $"'{id}' has no parsed tree";
+                }
                 return null;
             });
         }

@@ -23,7 +23,8 @@ namespace Rougelike.Model
             if (string.IsNullOrEmpty(Id)) return "units.json: a unit is missing 'id'";
             if (Hp.HasValue && Hp.Value < 1) return $"units.json: '{Id}' hp must be >= 1";
             if (Attack.HasValue && Attack.Value < 0) return $"units.json: '{Id}' attack must be >= 0";
-            if (!string.IsNullOrEmpty(BehaviorId) && (behaviors == null || !behaviors.Contains(BehaviorId)))
+            if (string.IsNullOrEmpty(BehaviorId)) return $"units.json: '{Id}' needs 'behavior'";
+            if (behaviors == null || !behaviors.Contains(BehaviorId))
                 return $"units.json: '{Id}' references unknown behavior '{BehaviorId}'";
             return null;
         }

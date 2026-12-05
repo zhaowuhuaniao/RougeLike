@@ -3,12 +3,14 @@
                   {
                       "id":  "unit_sword",
                       "nameKey":  "unit.sword",
-                      "weapon":  "wp_sword"
+                      "weapon":  "wp_sword",
+                      "behavior":  "tree.enemy_basic"
                   },
                   {
                       "id":  "unit_bow",
                       "nameKey":  "unit.bow",
-                      "weapon":  "wp_bow"
+                      "weapon":  "wp_bow",
+                      "behavior":  "tree.enemy_basic"
                   },
                   {
                       "id":  "unit_boss_a5",

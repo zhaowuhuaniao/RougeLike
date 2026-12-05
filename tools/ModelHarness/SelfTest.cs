@@ -31,6 +31,7 @@ namespace Rougelike.ModelHarness
 
             RngTests();
             CombatTests();
+            ActorTests();
             SnakeBodyTests();
             WeaponTests();
             EnemyTests();
@@ -44,6 +45,7 @@ namespace Rougelike.ModelHarness
             PortalTests();
             BossTests();
             AiTests();
+            EnemyTargetingTests();
             PathfinderTests();
             SaveTests();
             LocalizationTests();

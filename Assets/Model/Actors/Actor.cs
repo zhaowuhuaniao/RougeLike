@@ -106,6 +106,8 @@ public bool IsBoss => Size > 1;
         {
             if (Body != null) Body.Move(Position, next, facing);
             Position = next;
+            // 蛇头自己的朝向也要跟着走，表现层据此选四向贴图、武器据此定侧向。
+            Facing = facing;
         }
 
 public bool IsAdjacentTo(Cell cell)

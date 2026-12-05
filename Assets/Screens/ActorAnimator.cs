@@ -64,13 +64,20 @@ namespace Rougelike.Screens
             _seen.Clear();
             if (run.PortalOpen) Place("portal", run.Portal.Value, _palette.Stairs, 0.9f, null);
             var headSprite = _library?.Get(SpriteLibrary.HeadKey(run.Player.Facing));
-            Place("head", run.Player.Position, _palette.SnakeHead, 1f, headSprite);
+            // 蛇头贴图本身已经区分四向，这里固定 0° 旋转，避免再被旋转一次。
+            Place("head", run.Player.Position, _palette.SnakeHead, 1f, headSprite, angle: 0f);
 
             if (run.Player.Body != null)
             {
                 var bodySprite = _library?.Get("sprites.snake_body");
                 for (var i = 0; i < run.Player.Body.Count; i++)
-                    Place($"body{i}", run.Player.Body.Segments[i].Position, _palette.SnakeBody, 0.95f, bodySprite);
+                {
+                    var segment = run.Player.Body.Segments[i];
+                    // 身体贴图默认朝右，按该节自己的 Facing 旋转；模型在移动时
+                    // 已写好新朝向，这里在同一帧立刻旋转，补间只负责位置，不会错位。
+                    Place($"body{i}", segment.Position, _palette.SnakeBody, 0.95f, bodySprite,
+                        angle: FacingAngle(segment.Facing));
+                }
             }
 
             for (var i = 0; i < run.Pickups.Count; i++)
@@ -146,7 +153,7 @@ namespace Rougelike.Screens
             _tweening = animate;
         }
 
-        private void Place(string id, Cell cell, Color color, float scale, Sprite sprite, float offset = 0f)
+        private void Place(string id, Cell cell, Color color, float scale, Sprite sprite, float offset = 0f, float angle = 0f)
         {
             if (!_entries.TryGetValue(id, out var entry))
             {
@@ -166,7 +173,21 @@ namespace Rougelike.Screens
             entry.To = new Vector3(cell.X + offset, cell.Y + offset, -0.1f);
             entry.Scale = Vector3.one * scale;
             entry.Renderer.transform.localScale = entry.Scale;
+            // 旋转立即写入（补间 Tick 只改位置与缩放），所以朝向和移动同帧生效。
+            entry.Renderer.transform.localRotation = Quaternion.Euler(0f, 0f, angle);
             _seen.Add(id);
+        }
+
+        /// <summary>身体贴图默认朝右，按朝向换算绕 Z 轴的旋转角。</summary>
+        private static float FacingAngle(Direction facing)
+        {
+            switch (facing)
+            {
+                case Direction.Up: return 90f;
+                case Direction.Left: return 180f;
+                case Direction.Down: return -90f;
+                default: return 0f;
+            }
         }
 
         private Transform _parent;

@@ -15,6 +15,22 @@
           { "type": "action", "skill": "skill.move" }
         ]
       }
+    },
+    {
+      "id": "tree.enemy_basic",
+      "root": {
+        "type": "selector",
+        "children": [
+          {
+            "type": "sequence",
+            "children": [
+              { "type": "condition", "predicate": "can-charge" },
+              { "type": "action", "skill": "skill.charge" }
+            ]
+          },
+          { "type": "action", "skill": "skill.move" }
+        ]
+      }
     }
   ]
 }
