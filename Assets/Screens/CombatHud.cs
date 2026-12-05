@@ -43,7 +43,8 @@ namespace Rougelike.Screens
                 _localization.T("ui.combat.level", $"{chapterId}-{levelId}"),
                 _localization.T("ui.combat.hp", run.Player.Hp, run.Player.MaxHp),
                 _localization.T("ui.combat.turn", run.Turn),
-                _localization.T("ui.combat.weapon", _localization.T(run.PlayerWeapon?.Def.NameKey ?? "-"), run.PlayerWeapon?.CooldownRemaining ?? 0));
+                _localization.T("ui.combat.weapon", _localization.T(run.PlayerWeapon?.Def.NameKey ?? "-"), run.PlayerWeapon?.CooldownRemaining ?? 0),
+                _localization.T("ui.combat.actions", run.ActionsLeft, 1 + (run.ExtraActionTurns > 0 ? 1 : 0)));
 
             var intents = "";
             foreach (var enemy in run.Enemies)

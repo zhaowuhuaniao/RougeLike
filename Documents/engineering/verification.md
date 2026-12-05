@@ -391,3 +391,31 @@ SELFTEST PASSED 56
 - 节死亡掉落：`AdvanceEnemyBullets` 击杀身体节时把 `DroppedItem` 放进 `RunState.Drops`（只在本关存在，进下一关由新 `RunState` 清空）。
 
 验证：compile 0 / check OK（43 key）/ shot OK / smoke OK（test 模式、隔离存档）。
+## 25. 美术素材与消耗品（2026-12-05）
+
+美术来自 `E:\Unity\Project01\Asset\贪吃蛇`，复制到 `Content/art/`（随 `pack.ps1` 进 StreamingAssets，运行时按 `Content/keys.json` 的 `sprites.*` 键加载）：
+
+- `up/down/left/right.png` → `snake_head_up/down/left/right.png`，按 `Actor.Facing` 选择；
+- `body.png` → 身体节/蛇尾；
+- `bg.png` → 地图背景（按棋盘尺寸拉伸，`sortingOrder=-2`）；
+- `apple.png` / `banana.png` → 地上的消耗品；
+- 墙、敌人、敌弹保持原来的色块。
+
+消耗品逻辑（`Content/data/items.json`）：
+
+- `item.apple`：吃到回 5 血（不超过上限）；
+- `item.banana`：获得 5 回合「每回合 2 动」，行动点用尽才进入环境阶段；
+- 十张地图各放了 2 个苹果 + 1 个香蕉（`items` 数组，随机种子固定）。
+
+`--selftest` 新增 5 条，总数 61：
+
+```
+  PASS items.database-loads
+  PASS pickup.apple-heals-five
+  PASS pickup.banana-grants-two-actions
+  PASS banana-expires-after-five-turns
+  PASS levels.items-are-placed
+SELFTEST PASSED 61
+```
+
+验证：compile 0 / check OK（46 key）/ shot OK（四向蛇头、苹果香蕉、bg 均可见）/ smoke OK / simulate 10 局平均 7 关、10 次死亡。

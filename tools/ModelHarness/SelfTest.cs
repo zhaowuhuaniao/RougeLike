@@ -38,6 +38,8 @@ namespace Rougelike.ModelHarness
             ShopTests();
             EquipmentTests();
             TravelAndPickupTests();
+            ItemTests();
+            ItemPlacementTests();
             PathfinderTests();
             SaveTests();
             LocalizationTests();
@@ -170,6 +172,93 @@ namespace Rougelike.ModelHarness
                 Damage = 1, Cooldown = 0, Range = 1
             });
             return new RunState(board, player, new[] { enemy }, 1);
+        }
+        private static void ItemPlacementTests()
+        {
+            Check("levels.items-are-placed", () =>
+            {
+                var content = ContentBundle.Load(_contentRootForTests, out var error);
+                if (content == null) return error;
+                if (!content.Levels.TryGet("A1", out var level)) return "A1 missing";
+                if (level.Items.Count == 0) return "A1 has no item spawns";
+                var run = LevelBuilder.Create(level, content.Config, content.Weapons, 1, -1, content.Equipment, content.Items);
+                return run.Pickups.Count == level.Items.Count ? null : $"pickups {run.Pickups.Count} vs spawns {level.Items.Count}";
+            });
+        }
+        private static void ItemTests()
+        {
+            Check("items.database-loads", () =>
+            {
+                var content = ContentBundle.Load(_contentRootForTests, out var error);
+                if (content == null) return error;
+                if (!content.Items.TryGet("item.apple", out var apple)) return "apple missing";
+                if (apple.Kind != ItemKind.Heal || apple.Amount != 5) return "apple is not heal 5";
+                if (!content.Items.TryGet("item.banana", out var banana)) return "banana missing";
+                return banana.Kind == ItemKind.ExtraAction && banana.DurationTurns == 5 ? null : "banana is not 5 turns";
+            });
+
+            Check("pickup.apple-heals-five", () =>
+            {
+                var content = ContentBundle.Load(_contentRootForTests, out var error);
+                if (content == null) return error;
+                var run = ItemsRun(content, new Cell(2, 2), new Cell(3, 2), "item.apple", damage: 6);
+                new TurnEngine(run).Move(Direction.Right);
+                if (run.Player.Hp != 25) return $"hp {run.Player.Hp}";
+                return run.Pickups.Count == 0 ? null : "pickup stayed on the floor";
+            });
+
+            Check("pickup.banana-grants-two-actions", () =>
+            {
+                var content = ContentBundle.Load(_contentRootForTests, out var error);
+                if (content == null) return error;
+                var run = ItemsRun(content, new Cell(2, 2), new Cell(3, 2), "item.banana");
+                var engine = new TurnEngine(run);
+
+                engine.Move(Direction.Right);
+                if (run.ActionsLeft != 2) return $"actions after pickup {run.ActionsLeft}";
+                var turn = run.Turn;
+
+                engine.Move(Direction.Up);
+                if (run.Turn != turn) return "turn advanced after the first action";
+                if (run.ActionsLeft != 1) return $"actions after first move {run.ActionsLeft}";
+
+                engine.Move(Direction.Down);
+                return run.Turn == turn + 1 ? null : "turn did not advance after the second action";
+            });
+
+            Check("banana-expires-after-five-turns", () =>
+            {
+                var content = ContentBundle.Load(_contentRootForTests, out var error);
+                if (content == null) return error;
+                var run = ItemsRun(content, new Cell(2, 2), new Cell(3, 2), "item.banana");
+                var engine = new TurnEngine(run);
+                engine.Move(Direction.Right);
+
+                for (var turn = 0; turn < 5; turn++)
+                {
+                    if (run.ActionsLeft != 2) return $"turn {turn} had {run.ActionsLeft} actions";
+                    engine.Move(Direction.Up);
+                    engine.Move(Direction.Down);
+                }
+
+                if (run.ExtraActionTurns != 0) return $"buff left {run.ExtraActionTurns}";
+                return run.ActionsLeft == 1 ? null : $"actions after expiry {run.ActionsLeft}";
+            });
+        }
+
+        private static RunState ItemsRun(ContentBundle content, Cell playerCell, Cell pickupCell, string itemId, int hp = 26, int damage = 0)
+        {
+            var board = new Board(8, 6);
+            var player = new Actor("player", ActorKind.Player, playerCell, hp, 2, 0, null, Direction.Right);
+            if (damage > 0) player.TakeDamage(damage);
+            var enemy = new Actor("enemy", ActorKind.Enemy, new Cell(7, 5), 6, 0, 0);
+            var run = new RunState(board, player, new[] { enemy }, 1, new CombatConfig(), null)
+            {
+                Items = content.Items
+            };
+            run.Pickups.Add(new Pickup(itemId, pickupCell));
+            run.BeginTurn();
+            return run;
         }
         private static void TravelAndPickupTests()
         {

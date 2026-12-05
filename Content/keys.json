@@ -9,6 +9,14 @@
     "music.board"
   ],
   "sprites": [
+    "sprites.bg",
+    "sprites.snake_head_up",
+    "sprites.snake_head_down",
+    "sprites.snake_head_left",
+    "sprites.snake_head_right",
+    "sprites.snake_body",
+    "sprites.apple",
+    "sprites.banana",
     "sprites.cell_white",
     "sprites.food",
     "sprites.stairs"

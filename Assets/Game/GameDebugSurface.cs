@@ -186,6 +186,13 @@ namespace Rougelike.Game
             state["maxHp"] = run.Player.MaxHp;
             state["head"] = CellJson(run.Player.Position);
             state["facing"] = run.Player.Facing.ToString().ToLowerInvariant();
+state["actionsLeft"] = run.ActionsLeft;
+            state["extraActionTurns"] = run.ExtraActionTurns;
+            var pickups = new JsonArray();
+            foreach (var pickup in run.Pickups)
+                pickups.Add(new JsonObject { ["id"] = pickup.ItemId, ["cell"] = CellJson(pickup.Position) });
+            state["pickups"] = pickups;
+
             state["weapon"] = run.PlayerWeapon?.Def.Id;
             state["weaponCooldown"] = run.PlayerWeapon?.CooldownRemaining ?? 0;
 

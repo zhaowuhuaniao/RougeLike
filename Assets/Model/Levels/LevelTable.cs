@@ -13,6 +13,13 @@ namespace Rougelike.Model
     }
 
     /// <summary>One authored map from Content/data/levels.json.</summary>
+    public sealed class PickupSpawn
+    {
+        public string ItemId;
+        public int X;
+        public int Y;
+    }
+
     public sealed class LevelDef
     {
         public string Id;
@@ -22,6 +29,7 @@ namespace Rougelike.Model
         public int PlayerX;
         public int PlayerY;
         public List<EnemySpawn> Enemies = new List<EnemySpawn>();
+        public List<PickupSpawn> Items = new List<PickupSpawn>();
 
         public int Width => Rows.Length == 0 ? 0 : Rows[0].Length;
         public int Height => Rows.Length;
@@ -49,6 +57,22 @@ namespace Rougelike.Model
             var player = root.GetObject("player");
             level.PlayerX = player?.GetInt("x", -1) ?? -1;
             level.PlayerY = player?.GetInt("y", -1) ?? -1;
+
+var items = root.GetArray("items");
+            if (items != null)
+            {
+                foreach (var entry in items)
+                {
+                    var spawn = entry as JsonObject;
+                    if (spawn == null) continue;
+                    level.Items.Add(new PickupSpawn
+                    {
+                        ItemId = spawn.GetString("id"),
+                        X = spawn.GetInt("x", -1),
+                        Y = spawn.GetInt("y", -1)
+                    });
+                }
+            }
 
             var enemies = root.GetArray("enemies");
             if (enemies != null)
@@ -84,6 +108,13 @@ namespace Rougelike.Model
             }
 
             if (!IsFloor(PlayerX, PlayerY)) return $"{Id}: player spawn ({PlayerX},{PlayerY}) is not floor";
+for (var i = 0; i < Items.Count; i++)
+            {
+                var item = Items[i];
+                if (!IsFloor(item.X, item.Y)) return $"{Id}: item {i} at ({item.X},{item.Y}) is not floor";
+                if (string.IsNullOrEmpty(item.ItemId)) return $"{Id}: item {i} needs an id";
+            }
+
             for (var i = 0; i < Enemies.Count; i++)
             {
                 var spawn = Enemies[i];

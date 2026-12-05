@@ -44,7 +44,38 @@ namespace Rougelike.Model
 
         public List<DroppedItem> Drops { get; } = new List<DroppedItem>();
 
-        public EquipmentDatabase Equipment { get; set; }
+public EquipmentDatabase Equipment { get; set; }
+
+        public ItemDatabase Items { get; set; }
+
+        public List<Pickup> Pickups { get; } = new List<Pickup>();
+
+        /// <summary>Player actions left this turn (1 normally, 2 while a banana buff is active).</summary>
+        public int ActionsLeft { get; private set; } = 1;
+
+        /// <summary>Turns left with the extra action (banana).</summary>
+        public int ExtraActionTurns { get; private set; }
+
+        private int _actionsAtTurnStart = 1;
+
+        public void GrantExtraActions(int turns)
+        {
+            if (turns > ExtraActionTurns) ExtraActionTurns = turns;
+        }
+
+        /// <summary>Called at the start of every turn: resets action points and ages the buff.</summary>
+        public void BeginTurn()
+        {
+            // Only a turn that actually used the extra action consumes one buff turn.
+            if (_actionsAtTurnStart > 1 && ExtraActionTurns > 0) ExtraActionTurns--;
+            _actionsAtTurnStart = 1 + (ExtraActionTurns > 0 ? 1 : 0);
+            ActionsLeft = _actionsAtTurnStart;
+        }
+
+        public void ConsumeAction()
+        {
+            if (ActionsLeft > 0) ActionsLeft--;
+        }
 
         public Actor ActorAt(Cell cell)
         {

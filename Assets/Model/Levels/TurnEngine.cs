@@ -46,7 +46,7 @@ namespace Rougelike.Model
 
         public CombatTurnResult Move(Direction direction)
         {
-            if (_run.Status != RunStatus.Playing)
+            if (_run.Status != RunStatus.Playing || _run.ActionsLeft <= 0)
                 return Snapshot(false, false, false, 0, 0, 0);
 
             var aliveBefore = CountAlive();
@@ -74,9 +74,11 @@ namespace Rougelike.Model
                 }
             }
 
+            if (moved || attacked) _run.ConsumeAction();
+
             var damageToPlayer = 0;
             var shotsFired = 0;
-            if (moved || attacked)
+            if ((moved || attacked) && _run.ActionsLeft <= 0)
             {
                 shotsFired = FirePlayerWeapon();
                 AdvancePlayerBullets();
@@ -87,6 +89,7 @@ namespace Rougelike.Model
                 _run.Player.Body?.Regenerate((float)(_run.Combat?.RegenPerTurn ?? 0));
                 var killedCount = aliveBefore - CountAlive();
                 if (killedCount > 0) _run.RunGold += killedCount * (_run.Combat?.EnemyGold ?? 0);
+                _run.BeginTurn();
             }
 
             if (!_run.Player.IsAlive) _run.End(RunStatus.Dead);
@@ -94,7 +97,6 @@ namespace Rougelike.Model
 
             return Snapshot(moved, attacked, killed, damageToEnemy, damageToPlayer, shotsFired);
         }
-
         /// <summary>Ranged weapon fires at the end of the player phase, from the head's two sides.</summary>
         private int FirePlayerWeapon()
         {
@@ -333,6 +335,34 @@ namespace Rougelike.Model
                 if (drop.Position != cell) continue;
                 if (!TryEquipToFreeSlot(drop.EquipmentId)) continue;
                 _run.Drops.RemoveAt(i);
+            }
+            PickUpItemsAt(cell);
+        }
+
+        private void PickUpItemsAt(Cell cell)
+        {
+            for (var i = _run.Pickups.Count - 1; i >= 0; i--)
+            {
+                var pickup = _run.Pickups[i];
+                if (pickup.Position != cell) continue;
+                if (!ApplyItem(pickup)) continue;
+                _run.Pickups.RemoveAt(i);
+            }
+        }
+
+        private bool ApplyItem(Pickup pickup)
+        {
+            if (_run.Items == null || !_run.Items.TryGet(pickup.ItemId, out var def)) return false;
+            switch (def.Kind)
+            {
+                case ItemKind.Heal:
+                    _run.Player.Heal(def.Amount);
+                    return true;
+                case ItemKind.ExtraAction:
+                    _run.GrantExtraActions(def.DurationTurns);
+                    return true;
+                default:
+                    return false;
             }
         }
 

@@ -1,0 +1,16 @@
+{
+  "items": [
+    {
+      "id": "item.apple",
+      "nameKey": "item.apple.name",
+      "kind": "heal",
+      "amount": 5
+    },
+    {
+      "id": "item.banana",
+      "nameKey": "item.banana.name",
+      "kind": "extraAction",
+      "durationTurns": 5
+    }
+  ]
+}

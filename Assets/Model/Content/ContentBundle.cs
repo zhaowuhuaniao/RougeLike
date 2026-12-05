@@ -19,6 +19,7 @@ namespace Rougelike.Model.Content
         public ChapterTable Chapters;
         public ProgressionConfig Progression;
         public EquipmentDatabase Equipment;
+        public ItemDatabase Items;
 
         public static ContentBundle Load(string contentRoot, out string error)
         {
@@ -87,6 +88,19 @@ var equipmentPath = Path.Combine(contentRoot, "data", "equipment.json");
             if (bundle.Equipment == null)
             {
                 error = equipmentError;
+                return null;
+            }
+
+var itemsPath = Path.Combine(contentRoot, "data", "items.json");
+            if (!File.Exists(itemsPath))
+            {
+                error = $"missing content file: {itemsPath}";
+                return null;
+            }
+            bundle.Items = ItemDatabase.Load(File.ReadAllText(itemsPath), out var itemsError);
+            if (bundle.Items == null)
+            {
+                error = itemsError;
                 return null;
             }
 

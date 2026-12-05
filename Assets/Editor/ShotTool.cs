@@ -52,7 +52,8 @@ namespace Rougelike.EditorTools
 
                 var meta = MetaProgression.FromJson(new Rougelike.Core.Json.JsonObject());
                 var session = new CombatSession(content, meta, seed);
-                var view = CombatView.Create(null, session.Run, palette);
+                var sprites = new SpriteLibrary(Path.Combine(Rougelike.Core.Unity.ContentPaths.Root, "art"));
+                var view = CombatView.Create(null, session.Run, palette, sprites);
                 view.ConfigureCamera(camera);
                 var hud = CombatHud.Create(null, localization, session.Run.Board.Rows, palette);
 hud.Render(session.Run, session.ChapterId, session.LevelId);

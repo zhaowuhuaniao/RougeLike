@@ -19,7 +19,8 @@
       "bulletCount": 1,
       "bulletType": "projectile",
       "pierce": 0,
-      "speed": 500,`r`n      "playerCellsPerTurn": 10
+      "speed": 500,
+      "playerCellsPerTurn": 10
     }
   ]
 }

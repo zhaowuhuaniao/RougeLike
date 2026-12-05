@@ -64,7 +64,7 @@ namespace Rougelike.Model
                 for (var index = 0; index < order.Count; index++)
                 {
                     if (!content.Levels.TryGet(order[index].Level, out var level)) break;
-                    var run = LevelBuilder.Create(level, content.Config, content.Weapons, seed + index, hp, content.Equipment);
+                    var run = LevelBuilder.Create(level, content.Config, content.Weapons, seed + index, hp, content.Equipment, content.Items);
                     var engine = new TurnEngine(run);
                     var guard = 0;
 

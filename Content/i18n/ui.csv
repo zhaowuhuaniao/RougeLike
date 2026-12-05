@@ -42,3 +42,6 @@ ui.ending.stats,击杀 {0}  通关 {1} 关,Kills {0}  levels {1}
 ui.ending.hint,按 Enter 开始新的一局,Press Enter for a new run
 equip.spikes,尖刺甲,Spike Plate
 equip.plate,铁板,Iron Plate
+ui.combat.actions,行动 {0}/{1},Actions {0}/{1}
+item.apple.name,苹果,Apple
+item.banana.name,香蕉,Banana

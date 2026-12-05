@@ -25,7 +25,24 @@
                                            "y":  4,
                                            "weapon":  "wp_sword"
                                        }
-                                   ]
+                                   ],
+                       "items":  [
+                                     {
+                                         "id":  "item.apple",
+                                         "x":  11,
+                                         "y":  2
+                                     },
+                                     {
+                                         "id":  "item.apple",
+                                         "x":  7,
+                                         "y":  4
+                                     },
+                                     {
+                                         "id":  "item.banana",
+                                         "x":  5,
+                                         "y":  6
+                                     }
+                                 ]
                    },
                    {
                        "id":  "A2",
@@ -57,7 +74,24 @@
                                            "y":  6,
                                            "weapon":  "wp_sword"
                                        }
-                                   ]
+                                   ],
+                       "items":  [
+                                     {
+                                         "id":  "item.apple",
+                                         "x":  12,
+                                         "y":  2
+                                     },
+                                     {
+                                         "id":  "item.apple",
+                                         "x":  8,
+                                         "y":  4
+                                     },
+                                     {
+                                         "id":  "item.banana",
+                                         "x":  3,
+                                         "y":  6
+                                     }
+                                 ]
                    },
                    {
                        "id":  "A3",
@@ -84,7 +118,24 @@
                                            "y":  2,
                                            "weapon":  "wp_bow"
                                        }
-                                   ]
+                                   ],
+                       "items":  [
+                                     {
+                                         "id":  "item.apple",
+                                         "x":  9,
+                                         "y":  2
+                                     },
+                                     {
+                                         "id":  "item.apple",
+                                         "x":  10,
+                                         "y":  4
+                                     },
+                                     {
+                                         "id":  "item.banana",
+                                         "x":  6,
+                                         "y":  6
+                                     }
+                                 ]
                    },
                    {
                        "id":  "A4",
@@ -116,7 +167,24 @@
                                            "y":  7,
                                            "weapon":  "wp_sword"
                                        }
-                                   ]
+                                   ],
+                       "items":  [
+                                     {
+                                         "id":  "item.apple",
+                                         "x":  10,
+                                         "y":  2
+                                     },
+                                     {
+                                         "id":  "item.apple",
+                                         "x":  7,
+                                         "y":  4
+                                     },
+                                     {
+                                         "id":  "item.banana",
+                                         "x":  4,
+                                         "y":  6
+                                     }
+                                 ]
                    },
                    {
                        "id":  "A5",
@@ -148,7 +216,24 @@
                                            "y":  2,
                                            "weapon":  "wp_bow"
                                        }
-                                   ]
+                                   ],
+                       "items":  [
+                                     {
+                                         "id":  "item.apple",
+                                         "x":  12,
+                                         "y":  2
+                                     },
+                                     {
+                                         "id":  "item.apple",
+                                         "x":  8,
+                                         "y":  4
+                                     },
+                                     {
+                                         "id":  "item.banana",
+                                         "x":  5,
+                                         "y":  6
+                                     }
+                                 ]
                    },
                    {
                        "id":  "B1",
@@ -180,7 +265,24 @@
                                            "y":  6,
                                            "weapon":  "wp_sword"
                                        }
-                                   ]
+                                   ],
+                       "items":  [
+                                     {
+                                         "id":  "item.apple",
+                                         "x":  12,
+                                         "y":  2
+                                     },
+                                     {
+                                         "id":  "item.apple",
+                                         "x":  8,
+                                         "y":  4
+                                     },
+                                     {
+                                         "id":  "item.banana",
+                                         "x":  3,
+                                         "y":  6
+                                     }
+                                 ]
                    },
                    {
                        "id":  "B2",
@@ -217,7 +319,24 @@
                                            "y":  6,
                                            "weapon":  "wp_bow"
                                        }
-                                   ]
+                                   ],
+                       "items":  [
+                                     {
+                                         "id":  "item.apple",
+                                         "x":  9,
+                                         "y":  2
+                                     },
+                                     {
+                                         "id":  "item.apple",
+                                         "x":  7,
+                                         "y":  4
+                                     },
+                                     {
+                                         "id":  "item.banana",
+                                         "x":  4,
+                                         "y":  6
+                                     }
+                                 ]
                    },
                    {
                        "id":  "B3",
@@ -249,7 +368,24 @@
                                            "y":  7,
                                            "weapon":  "wp_sword"
                                        }
-                                   ]
+                                   ],
+                       "items":  [
+                                     {
+                                         "id":  "item.apple",
+                                         "x":  11,
+                                         "y":  2
+                                     },
+                                     {
+                                         "id":  "item.apple",
+                                         "x":  8,
+                                         "y":  4
+                                     },
+                                     {
+                                         "id":  "item.banana",
+                                         "x":  4,
+                                         "y":  6
+                                     }
+                                 ]
                    },
                    {
                        "id":  "B4",
@@ -286,7 +422,24 @@
                                            "y":  7,
                                            "weapon":  "wp_sword"
                                        }
-                                   ]
+                                   ],
+                       "items":  [
+                                     {
+                                         "id":  "item.apple",
+                                         "x":  12,
+                                         "y":  2
+                                     },
+                                     {
+                                         "id":  "item.apple",
+                                         "x":  7,
+                                         "y":  4
+                                     },
+                                     {
+                                         "id":  "item.banana",
+                                         "x":  4,
+                                         "y":  6
+                                     }
+                                 ]
                    },
                    {
                        "id":  "B5",
@@ -323,7 +476,24 @@
                                            "y":  6,
                                            "weapon":  "wp_sword"
                                        }
-                                   ]
+                                   ],
+                       "items":  [
+                                     {
+                                         "id":  "item.apple",
+                                         "x":  13,
+                                         "y":  2
+                                     },
+                                     {
+                                         "id":  "item.apple",
+                                         "x":  8,
+                                         "y":  4
+                                     },
+                                     {
+                                         "id":  "item.banana",
+                                         "x":  2,
+                                         "y":  6
+                                     }
+                                 ]
                    }
                ]
 }

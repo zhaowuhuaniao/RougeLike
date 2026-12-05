@@ -26,6 +26,7 @@ namespace Rougelike.Game
         private CombatView _view;
         private CombatHud _hud;
         private CombatOverlay _overlay;
+        private SpriteLibrary _sprites;
         private string _overlayMode = string.Empty;
         private UnityAudioService _audio;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -109,7 +110,8 @@ namespace Rougelike.Game
             if (_view != null) Destroy(_view.gameObject);
             if (_hud != null) Destroy(_hud.gameObject);
 
-            _view = CombatView.Create(transform, Session.Run, Palette);
+            if (_sprites == null) _sprites = new SpriteLibrary(Path.Combine(ContentPaths.Root, "art"));
+            _view = CombatView.Create(transform, Session.Run, Palette, _sprites);
             _view.ConfigureCamera(ViewCamera);
             _hud = CombatHud.Create(transform, Localization, Session.Run.Board.Rows, Palette);
             _overlay = CombatOverlay.Create(transform, Session.Run.Board.Rows, Palette);
