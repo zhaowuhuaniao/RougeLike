@@ -1,0 +1,444 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using Rougelike.Core.Assets;
+using Rougelike.Core.I18n;
+using Rougelike.Core.Json;
+using Rougelike.Core.Save;
+using Rougelike.Model;
+using Rougelike.Model.Ai;
+using Rougelike.Model.Content;
+using J = Rougelike.Core.Json.Json;
+
+namespace Rougelike.ModelHarness
+{
+    public static partial class SelfTest
+    {private static RunState MultiEnemyRun(Cell playerCell, Cell[] enemyCells)
+        {
+            var board = new Board(8, 6);
+            var player = new Actor("player", ActorKind.Player, playerCell, 10, 2, 0);
+            var enemies = new List<Actor>();
+            for (var i = 0; i < enemyCells.Length; i++)
+                enemies.Add(new Actor($"enemy_{i}", ActorKind.Enemy, enemyCells[i], 5, 1, 0));
+            return new RunState(board, player, enemies, 1);
+        }
+
+private static Board MazeBoard()
+        {
+            var board = new Board(9, 7);
+            for (var y = 0; y < 7; y++)
+                if (y != 5) board.SetWall(new Cell(4, y), true);
+            return board;
+        }
+
+private static void PathfinderTests()
+        {
+            Check("pathfinder.detours-around-wall", () =>
+            {
+                var board = MazeBoard();
+                var path = Pathfinder.FindPath(board, new Cell(7, 3), new Cell(1, 3));
+                if (path == null) return "no path through the gap";
+                if (path.Count - 1 <= 6) return $"path of {path.Count - 1} steps is not a detour";
+                return path.Contains(new Cell(4, 5)) ? null : "path did not use the gap at (4,5)";
+            });
+
+            Check("pathfinder.unreachable", () =>
+            {
+                var board = MazeBoard();
+                board.SetWall(new Cell(0, 3), true);
+                board.SetWall(new Cell(1, 2), true);
+                board.SetWall(new Cell(1, 4), true);
+                board.SetWall(new Cell(2, 3), true);
+                return Pathfinder.NextStep(board, new Cell(7, 3), new Cell(1, 3)) == null
+                    ? null
+                    : "found a path into a sealed cell";
+            });
+        }
+
+private static void SnakeBodyTests()
+        {
+            Check("snake.body-follows-head", () =>
+            {
+                var body = new SnakeBody(new[]
+                {
+                    new Segment(new Cell(4, 5), Direction.Right, 8),
+                    new Segment(new Cell(3, 5), Direction.Right, 8)
+                });
+                body.Move(new Cell(5, 5), new Cell(6, 5), Direction.Right);
+                if (body.Segments[0].Position != new Cell(5, 5)) return $"seg0 at {body.Segments[0].Position}";
+                if (body.Segments[1].Position != new Cell(4, 5)) return $"seg1 at {body.Segments[1].Position}";
+                return body.Segments[0].Facing == Direction.Right ? null : "seg0 facing not updated";
+            });
+
+            Check("snake.body-overlap-allowed", () =>
+            {
+                var body = new SnakeBody(new[]
+                {
+                    new Segment(new Cell(4, 5), Direction.Right, 8),
+                    new Segment(new Cell(3, 5), Direction.Right, 8)
+                });
+                body.Move(new Cell(5, 5), new Cell(6, 5), Direction.Right);
+                body.Move(new Cell(6, 5), new Cell(5, 5), Direction.Left);
+                return body.Segments[1].Position == new Cell(5, 5) ? null : "reverse turn did not overlap";
+            });
+
+            Check("snake.segment-damage-nearest", () =>
+            {
+                var body = new SnakeBody(new[]
+                {
+                    new Segment(new Cell(4, 5), Direction.Right, 8),
+                    new Segment(new Cell(4, 5), Direction.Right, 8)
+                });
+                var applied = body.DamageAt(new Cell(4, 5), 3, area: false);
+                if (applied != 3) return $"applied {applied}";
+                if (body.Segments[0].Hp != 5) return $"nearest hp {body.Segments[0].Hp}";
+                return body.Segments[1].Hp == 8 ? null : "second segment should be untouched";
+            });
+
+            Check("snake.segment-death-splices", () =>
+            {
+                var body = new SnakeBody(new[]
+                {
+                    new Segment(new Cell(4, 5), Direction.Right, 8),
+                    new Segment(new Cell(3, 5), Direction.Right, 8),
+                    new Segment(new Cell(2, 5), Direction.Right, 8)
+                });
+                body.DamageAt(new Cell(4, 5), 8, area: false);
+                body.RemoveDead();
+                if (body.Count != 2) return $"count {body.Count}";
+                return body.Segments[0].Position == new Cell(3, 5) ? null : "segments did not splice";
+            });
+
+            Check("snake.regenerate-caps-at-max", () =>
+            {
+                var segment = new Segment(new Cell(4, 5), Direction.Right, 8);
+                segment.TakeDamage(3);
+                segment.Regenerate(0.5f);
+                if (Math.Abs(segment.Hp - 5.5f) > 0.001f) return $"hp {segment.Hp}";
+                segment.Regenerate(100);
+                return Math.Abs(segment.Hp - 8f) < 0.001f ? null : $"hp {segment.Hp} above max";
+            });
+        }
+
+private static RunState WeaponRun(Cell playerCell, Cell[] enemyCells, WeaponDef weapon)
+        {
+            var board = new Board(8, 6);
+            var player = new Actor("player", ActorKind.Player, playerCell, 10, 2, 0, null, Direction.Right);
+            var enemies = new List<Actor>();
+            for (var i = 0; i < enemyCells.Length; i++)
+                enemies.Add(new Actor($"enemy_{i}", ActorKind.Enemy, enemyCells[i], 6, 1, 0));
+            return new RunState(board, player, enemies, 1, new CombatConfig(), new WeaponState(weapon));
+        }
+
+private static WeaponDef TestBow(int pierce = 0)
+        {
+            return new WeaponDef
+            {
+                Id = "test_bow",
+                NameKey = "weapon.bow",
+                Kind = WeaponKind.Ranged,
+                Damage = 2,
+                Cooldown = 1,
+                Range = 6,
+                Pierce = pierce,
+                BulletCount = 1
+            };
+        }
+
+private static void WeaponTests()
+        {
+            Check("weapon.database-loads", () =>
+            {
+                var database = WeaponDatabase.LoadFromFile(
+                    Path.Combine(_contentRootForTests, "data", "weapons.json"), out var error);
+                if (database == null) return error;
+                if (!database.TryGet("wp_bow", out var bow)) return "wp_bow missing";
+                if (bow.Kind != WeaponKind.Ranged) return "wp_bow is not ranged";
+                if (bow.Range != 6) return $"range {bow.Range}";
+                return bow.Damage == 2 ? null : $"damage {bow.Damage}";
+            });
+
+            Check("weapon.cooldown-cycle", () =>
+            {
+                var state = new WeaponState(TestBow());
+                if (!state.Ready) return "weapon starts on cooldown";
+                state.Consume();
+                if (state.Ready) return "consume did not start cooldown";
+                state.Tick();
+                return state.Ready ? null : "cooldown 1 did not expire after one tick";
+            });
+
+            Check("bullet.hits-and-pierces", () =>
+            {
+                var run = WeaponRun(new Cell(2, 2), new[] { new Cell(2, 1), new Cell(2, 0) }, TestBow(pierce: 1));
+                var hits = BulletResolver.Fire(run, new Cell(2, 2), Direction.Down, TestBow(pierce: 1));
+                if (hits != 2) return $"hits {hits}";
+                if (run.Enemies[0].Hp != 4 || run.Enemies[1].Hp != 4)
+                    return $"hp {run.Enemies[0].Hp}/{run.Enemies[1].Hp}";
+                return null;
+            });
+
+            Check("bullet.stops-at-wall", () =>
+            {
+                var run = WeaponRun(new Cell(2, 2), new[] { new Cell(2, 0) }, TestBow(pierce: 1));
+                run.Board.SetWall(new Cell(2, 1), true);
+                var hits = BulletResolver.Fire(run, new Cell(2, 2), Direction.Down, TestBow(pierce: 1));
+                if (hits != 0) return $"hits {hits}";
+                return run.Enemies[0].Hp == 6 ? null : "enemy behind a wall was damaged";
+            });
+
+            Check("turn.fires-from-head-sides", () =>
+            {
+                var run = WeaponRun(new Cell(2, 2), new[] { new Cell(3, 0) }, TestBow(pierce: 0));
+                var result = new TurnEngine(run).Move(Direction.Right);
+                if (result.ShotsFired == 0) return "weapon did not fire";
+                return run.Enemies[0].Hp == 4 ? null : $"enemy hp {run.Enemies[0].Hp} head={run.Player.Position} facing={run.Player.Facing} enemy={run.Enemies[0].Position} shots={result.ShotsFired}";
+            });
+
+            Check("turn.no-enemies-no-fire", () =>
+            {
+                var run = WeaponRun(new Cell(2, 2), new Cell[0], TestBow(pierce: 0));
+                var result = new TurnEngine(run).Move(Direction.Right);
+                return result.ShotsFired == 0 ? null : $"fired {result.ShotsFired} shots with no enemies";
+            });
+
+            Check("bullet.laser-hits-everyone-in-line", () =>
+            {
+                var weapon = TestBow();
+                weapon.Bullet = BulletType.Laser;
+                weapon.Damage = 1;
+                var run = WeaponRun(new Cell(2, 2), new[] { new Cell(2, 3), new Cell(2, 4), new Cell(2, 5) }, weapon);
+                var hits = BulletResolver.FireVector(run, new Cell(2, 2), 90, weapon);
+                if (hits != 3) return $"hits {hits}";
+                foreach (var enemy in run.Enemies)
+                    if (enemy.Hp != 5) return $"enemy hp {enemy.Hp}";
+                return null;
+            });
+
+            Check("bullet.chain-jumps-to-neighbour", () =>
+            {
+                var weapon = TestBow();
+                weapon.Bullet = BulletType.Chain;
+                weapon.ChainCount = 2;
+                weapon.ChainRadius = 2;
+                weapon.Damage = 1;
+                var run = WeaponRun(new Cell(2, 2), new[] { new Cell(2, 3), new Cell(3, 3) }, weapon);
+                var hits = BulletResolver.FireVector(run, new Cell(2, 2), 90, weapon);
+                if (hits != 2) return $"hits {hits}";
+                return run.Enemies[0].Hp == 5 && run.Enemies[1].Hp == 5 ? null : "chain did not damage both";
+            });
+
+            Check("weapon.spread-fires-a-fan", () =>
+            {
+                var weapon = TestBow();
+                weapon.Pattern = FirePattern.Spread;
+                weapon.BulletCount = 3;
+                var run = WeaponRun(new Cell(2, 2), new[] { new Cell(2, 5) }, weapon);
+                var result = new TurnEngine(run).Move(Direction.Right);
+                return result.ShotsFired == 6 ? null : $"shots {result.ShotsFired}";
+            });
+
+            Check("weapon.radial-ignores-facing", () =>
+            {
+                var weapon = TestBow();
+                weapon.Pattern = FirePattern.Radial;
+                weapon.BulletCount = 4;
+                var run = WeaponRun(new Cell(2, 2), new[] { new Cell(2, 5) }, weapon);
+                var result = new TurnEngine(run).Move(Direction.Left);
+                return result.ShotsFired == 4 ? null : $"shots {result.ShotsFired}";
+            });
+        }
+
+private static RunState EnemyRun(Cell playerCell, Cell enemyCell, SnakeBody body = null)
+        {
+            var board = new Board(8, 6);
+            var player = new Actor("player", ActorKind.Player, playerCell, 10, 2, 0, body, Direction.Right);
+            var enemy = new Actor("enemy", ActorKind.Enemy, enemyCell, 6, 2, 0);
+            enemy.Weapon = new WeaponState(new WeaponDef
+            {
+                Id = "enemy_bow",
+                NameKey = "weapon.bow",
+                Kind = WeaponKind.Ranged,
+                Damage = 3,
+                Cooldown = 1,
+                Range = 6
+            });
+            return new RunState(board, player, new[] { enemy }, 1, new CombatConfig(), null);
+        }
+
+private static void EnemyTests()
+        {
+            Check("enemy.charges-two-turns-then-fires", () =>
+            {
+                var run = EnemyRun(new Cell(2, 2), new Cell(6, 2));
+                var engine = new TurnEngine(run);
+
+                engine.Move(Direction.Right);
+                if (run.Enemies[0].ChargeRemaining != 2) return $"charge {run.Enemies[0].ChargeRemaining} after E0";
+                if (run.Enemies[0].Intent != EnemyIntent.Charge) return $"intent {run.Enemies[0].Intent} at E0";
+
+                engine.Move(Direction.Left);
+                if (run.Enemies[0].ChargeRemaining != 1) return $"charge {run.Enemies[0].ChargeRemaining} after E1";
+                if (run.EnemyBullets.Count != 0) return "fired during the warning turns";
+
+                engine.Move(Direction.Right);
+                if (run.Enemies[0].ChargeRemaining != 0) return "charge not cleared after firing";
+                if (run.EnemyBullets.Count != 1) return $"bullets {run.EnemyBullets.Count} after E2";
+                return run.Player.Hp == 10 ? null : $"player took damage too early (hp {run.Player.Hp})";
+            });
+
+            Check("enemy.bullet-moves-one-cell-per-turn", () =>
+            {
+                var run = EnemyRun(new Cell(2, 2), new Cell(6, 2));
+                var engine = new TurnEngine(run);
+                engine.Move(Direction.Right);
+                engine.Move(Direction.Left);
+                engine.Move(Direction.Right);
+                var bullet = run.EnemyBullets[0];
+                if (bullet.Position != new Cell(5, 2)) return $"bullet at {bullet.Position} after firing";
+
+                engine.Move(Direction.Left);
+                return bullet.Position == new Cell(4, 2) ? null : $"bullet at {bullet.Position} after one turn";
+            });
+
+            Check("enemy.body-absorbs-bullet", () =>
+            {
+                var body = new SnakeBody(new[] { new Segment(new Cell(3, 2), Direction.Left, 8) });
+                var run = EnemyRun(new Cell(2, 2), new Cell(6, 2), body);
+                run.EnemyBullets.Add(new EnemyBullet(new Cell(4, 2), Direction.Left, 3, 5));
+                new TurnEngine(run).AdvanceEnemyBullets();
+                if (run.Player.Hp != 10) return $"head took damage (hp {run.Player.Hp})";
+                return Math.Abs(body.Segments[0].Hp - 5f) < 0.001f ? null : $"segment hp {body.Segments[0].Hp}";
+            });
+
+            Check("enemy.head-takes-bullet-without-body", () =>
+            {
+                var run = EnemyRun(new Cell(2, 2), new Cell(6, 2));
+                run.EnemyBullets.Add(new EnemyBullet(new Cell(3, 2), Direction.Left, 3, 5));
+                new TurnEngine(run).AdvanceEnemyBullets();
+                return run.Player.Hp == 7 ? null : $"head hp {run.Player.Hp}";
+            });
+        }
+
+private static RunState SkirmishRun(Cell playerCell, Cell enemyCell, int playerHp = 10,
+            int enemyHp = 5, int playerAttack = 2, int enemyAttack = 1, IEnumerable<Cell> walls = null)
+        {
+            var config = SmallConfig();
+            var board = new Board(config.Columns, config.Rows);
+            if (walls != null)
+                foreach (var wall in walls) board.SetWall(wall, true);
+            var player = new Actor("player", ActorKind.Player, playerCell, playerHp, playerAttack, 0);
+            var enemy = new Actor("enemy", ActorKind.Enemy, enemyCell, enemyHp, enemyAttack, 0);
+            enemy.Weapon = new WeaponState(new WeaponDef
+            {
+                Id = "enemy_melee", NameKey = "weapon.sword", Kind = WeaponKind.Melee,
+                Damage = 1, Cooldown = 0, Range = 1
+            });
+            return new RunState(board, player, new[] { enemy }, 1);
+        }
+
+private static void CombatTests()
+        {
+            Check("combat.player-acts-then-enemy", () =>
+            {
+                var run = SkirmishRun(new Cell(2, 2), new Cell(6, 2), playerHp: 10);
+                var engine = new TurnEngine(run);
+                var result = engine.Move(Direction.Right);
+                if (!result.Moved) return "player did not move";
+                if (run.Player.Position != new Cell(3, 2)) return $"player at {run.Player.Position}";
+                if (run.Enemies[0].Position != new Cell(5, 2)) return $"enemy at {run.Enemies[0].Position}";
+                return run.Turn == 1 ? null : $"turn {run.Turn}";
+            });
+
+            Check("combat.enemy-avoids-wall", () =>
+            {
+                var run = SkirmishRun(new Cell(2, 2), new Cell(5, 2), playerHp: 10,
+                    walls: new[] { new Cell(4, 2) });
+                var engine = new TurnEngine(run);
+                engine.Move(Direction.Right);
+                var enemy = run.Enemies[0];
+                if (run.Board.IsWall(enemy.Position)) return "enemy stepped into a wall";
+                return enemy.Position == run.Player.Position ? "enemy overlapped the player" : null;
+            });
+
+            Check("combat.bump-attacks-instead-of-moving", () =>
+            {
+                var run = SkirmishRun(new Cell(2, 2), new Cell(3, 2), playerHp: 10, enemyHp: 5);
+                var result = new TurnEngine(run).Move(Direction.Right);
+                if (!result.Attacked) return "bump did not attack";
+                if (result.Moved) return "bump moved the player";
+                if (run.Player.Position != new Cell(2, 2)) return "player left its cell";
+                if (result.DamageToEnemy != 2) return $"damage {result.DamageToEnemy}, expected 2";
+                if (run.Enemies[0].Hp != 3) return $"enemy hp {run.Enemies[0].Hp}";
+                return null;
+            });
+
+            Check("combat.death-only-once", () =>
+            {
+                var run = SkirmishRun(new Cell(2, 2), new Cell(3, 2), playerHp: 1, enemyHp: 10, enemyAttack: 5);
+                var engine = new TurnEngine(run);
+                engine.Move(Direction.Right); // 玩家攻击；敌人开始蓄力
+                engine.Move(Direction.Right); // 敌人继续蓄力
+                var third = engine.Move(Direction.Right); // 敌人开火并击杀玩家
+                if (third.Status != RunStatus.Dead) return $"status {third.Status}, expected Dead";
+                if (run.Turn != 3) return $"turn {run.Turn}";
+                var fourth = engine.Move(Direction.Left);
+                if (fourth.Moved || fourth.Attacked) return "a dead run accepted another action";
+                return run.Turn == 3 ? null : "turn advanced after death";
+            });
+
+            Check("combat.level-deterministic", () =>
+            {
+                var config = SmallConfig();
+                var a = SkirmishLevel.Create(config, 5);
+                var b = SkirmishLevel.Create(config, 5);
+                if (BoardSignature(a.Board) != BoardSignature(b.Board)) return "boards differ";
+                if (a.Player.Position != b.Player.Position) return "player spawn differs";
+                return a.Enemies[0].Position == b.Enemies[0].Position ? null : "enemy spawn differs";
+            });
+
+            Check("combat.multi-enemy-both-act", () =>
+            {
+                var run = MultiEnemyRun(new Cell(2, 2), new[] { new Cell(6, 2), new Cell(6, 4) });
+                new TurnEngine(run).Move(Direction.Right);
+                if (run.Enemies[0].Position != new Cell(5, 2)) return $"first enemy at {run.Enemies[0].Position}";
+                if (run.Enemies[1].Position == new Cell(6, 4)) return "second enemy did not act";
+                return run.Turn == 1 ? null : $"turn {run.Turn}";
+            });
+
+            Check("combat.enemy-detours-around-wall", () =>
+            {
+                var board = MazeBoard();
+                var player = new Actor("player", ActorKind.Player, new Cell(2, 3), 10, 2, 0);
+                var enemy = new Actor("enemy", ActorKind.Enemy, new Cell(6, 3), 5, 1, 0);
+                var run = new RunState(board, player, new[] { enemy }, 1);
+                var before = enemy.Position;
+                new TurnEngine(run).Move(Direction.Right);
+                if (enemy.Position == before) return "enemy stayed in front of the wall";
+                return board.IsWall(enemy.Position) ? "enemy is inside a wall" : null;
+            });
+        }
+
+private static void RngTests()
+        {
+            Check("rng.same-seed-same-sequence", () =>
+            {
+                var a = new RandomSource(1337);
+                var b = new RandomSource(1337);
+                for (var i = 0; i < 100; i++)
+                    if (a.NextUInt() != b.NextUInt()) return $"differs at draw {i}";
+                return null;
+            });
+
+            Check("rng.different-seed-differs", () =>
+            {
+                var a = new RandomSource(1);
+                var b = new RandomSource(2);
+                var same = 0;
+                for (var i = 0; i < 20; i++) if (a.NextUInt() == b.NextUInt()) same++;
+                return same == 20 ? "two seeds produced identical streams" : null;
+            });
+        }
+    }
+}

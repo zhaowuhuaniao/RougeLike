@@ -18,6 +18,7 @@
     <Compile Include="../../Assets/Model/**/*.cs" LinkBase="Model" />
     <Compile Include="../../Packages/com.rougelike.core/Runtime/**/*.cs" LinkBase="Core" />
     <Compile Include="*.cs" />
+    <Compile Include="Tests/**/*.cs" LinkBase="Tests" />
   </ItemGroup>
 
 </Project>

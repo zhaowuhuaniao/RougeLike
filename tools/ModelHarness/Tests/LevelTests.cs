@@ -1,0 +1,318 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using Rougelike.Core.Assets;
+using Rougelike.Core.I18n;
+using Rougelike.Core.Json;
+using Rougelike.Core.Save;
+using Rougelike.Model;
+using Rougelike.Model.Ai;
+using Rougelike.Model.Content;
+using J = Rougelike.Core.Json.Json;
+
+namespace Rougelike.ModelHarness
+{
+    public static partial class SelfTest
+    {private static void LevelDataTests()
+        {
+            Check("levels.load-ten-unique", () =>
+            {
+                var table = LevelTable.Load(File.ReadAllText(Path.Combine(_contentRootForTests, "data", "levels.json")), out var error);
+                if (table == null) return error;
+                if (table.Count != 10) return $"loaded {table.Count} levels";
+                var ids = new HashSet<string>();
+                foreach (var level in table.All)
+                    if (!ids.Add(level.Id)) return $"duplicate '{level.Id}'";
+                return null;
+            });
+
+            Check("levels.boss-flags", () =>
+            {
+                var table = LevelTable.Load(File.ReadAllText(Path.Combine(_contentRootForTests, "data", "levels.json")), out var error);
+                if (table == null) return error;
+                foreach (var id in new[] { "A5", "B5" })
+                {
+                    if (!table.TryGet(id, out var boss) || !boss.Boss) return $"{id} is not a boss level";
+                }
+                return table.TryGet("A1", out var normal) && !normal.Boss ? null : "A1 should not be a boss level";
+            });
+
+            Check("chapters.chain", () =>
+            {
+                var table = ChapterTable.Load(File.ReadAllText(Path.Combine(_contentRootForTests, "data", "chapters.json")), out var error);
+                if (table == null) return error;
+                if (!table.TryGet("A", out var a)) return "chapter A missing";
+                if (a.Next.Count != 1 || a.Next[0] != "B") return "A.next should be [B]";
+                if (!table.TryGet("B", out var b)) return "chapter B missing";
+                if (!b.IsFinal) return "B should be final";
+                return b.EndingKey == "ending.b" ? null : $"ending key {b.EndingKey}";
+            });
+
+            Check("level.builds-runnable-run", () =>
+            {
+                var bundle = ContentBundle.Load(_contentRootForTests, out var error);
+                if (bundle == null) return error;
+                if (!bundle.Levels.TryGet("A1", out var level)) return "A1 missing";
+                var run = LevelBuilder.Create(level, bundle.Config, bundle.Weapons, 42);
+                if (run.Player.Position != new Cell(2, 4)) return $"player at {run.Player.Position}";
+                if (run.Enemies.Count != 1) return $"enemies {run.Enemies.Count}";
+                if (!run.Board.IsWall(new Cell(4, 2))) return "authored wall missing";
+                return run.PlayerWeapon != null ? null : "player weapon was not equipped";
+            });
+
+            Check("levels.duplicate-id-detected", () =>
+            {
+                const string json = "{\"levels\":[{\"id\":\"X1\",\"chapter\":\"X\",\"rows\":[\"###\",\"#.#\",\"###\"],\"player\":{\"x\":1,\"y\":1},\"enemies\":[]},{\"id\":\"X1\",\"chapter\":\"X\",\"rows\":[\"###\",\"#.#\",\"###\"],\"player\":{\"x\":1,\"y\":1},\"enemies\":[]}]}";
+                var table = LevelTable.Load(json, out var error);
+                return table == null && error != null && error.Contains("duplicate")
+                    ? null
+                    : "duplicate level ids were accepted";
+            });
+        }
+
+private static void TravelAndPickupTests()
+        {
+            Check("bullet.player-bullet-travels-ten-cells", () =>
+            {
+                var board = new Board(16, 9);
+                var player = new Actor("player", ActorKind.Player, new Cell(1, 3), 10, 2, 0, null, Direction.Up);
+                var enemy = new Actor("enemy", ActorKind.Enemy, new Cell(14, 4), 6, 0, 0);
+                var weapon = new WeaponDef
+                {
+                    Id = "travel_bow", NameKey = "weapon.bow", Kind = WeaponKind.Ranged,
+                    Damage = 2, Cooldown = 5, Range = 20, PlayerCellsPerTurn = 10
+                };
+                var run = new RunState(board, player, new[] { enemy }, 1, new CombatConfig(), new WeaponState(weapon));
+                var engine = new TurnEngine(run);
+
+                engine.Move(Direction.Up);
+                if (enemy.Hp != 6) return $"hp after turn 1 was {enemy.Hp} (bullet should still be flying)";
+                engine.Move(Direction.Down);
+                return enemy.Hp == 4 ? null : $"hp after turn 2 was {enemy.Hp}";
+            });
+
+            Check("equipment.pickup-on-head-step", () =>
+            {
+                var content = ContentBundle.Load(_contentRootForTests, out var error);
+                if (content == null) return error;
+                var board = new Board(8, 6);
+                var segment = new Segment(new Cell(1, 2), Direction.Right, 8);
+                var player = new Actor("player", ActorKind.Player, new Cell(2, 2), 10, 2, 0,
+                    new SnakeBody(new[] { segment }), Direction.Right);
+                var run = new RunState(board, player, new Actor[0], 1, new CombatConfig(), null)
+                {
+                    Equipment = content.Equipment
+                };
+                run.Drops.Add(new DroppedItem("eq_spikes", new Cell(3, 2)));
+
+                new TurnEngine(run).Move(Direction.Right);
+                if (run.Drops.Count != 0) return "drop was not consumed";
+                if (segment.EquipmentId != "eq_spikes") return "segment slot was not filled";
+                return player.BonusAttack == 1 ? null : $"bonus attack {player.BonusAttack}";
+            });
+
+            Check("equipment.segment-death-drops-to-floor", () =>
+            {
+                var content = ContentBundle.Load(_contentRootForTests, out var error);
+                if (content == null) return error;
+                var board = new Board(8, 6);
+                var segment = new Segment(new Cell(3, 2), Direction.Right, 8, "eq_spikes");
+                var player = new Actor("player", ActorKind.Player, new Cell(2, 2), 10, 2, 0,
+                    new SnakeBody(new[] { segment }), Direction.Right);
+                var run = new RunState(board, player, new Actor[0], 1, new CombatConfig(), null)
+                {
+                    Equipment = content.Equipment
+                };
+                run.EnemyBullets.Add(new EnemyBullet(new Cell(4, 2), Direction.Left, 8, 5));
+                new TurnEngine(run).AdvanceEnemyBullets();
+
+                if (player.Body.Count != 0) return $"body count {player.Body.Count}";
+                if (run.Drops.Count != 1) return $"drops {run.Drops.Count}";
+                return run.Drops[0].EquipmentId == "eq_spikes" && run.Drops[0].Position == new Cell(3, 2)
+                    ? null
+                    : "drop has wrong id or cell";
+            });
+        }
+
+private static RunState ItemsRun(ContentBundle content, Cell playerCell, Cell pickupCell, string itemId, int hp = 26, int damage = 0)
+        {
+            var board = new Board(8, 6);
+            var player = new Actor("player", ActorKind.Player, playerCell, hp, 2, 0, null, Direction.Right);
+            if (damage > 0) player.TakeDamage(damage);
+            var enemy = new Actor("enemy", ActorKind.Enemy, new Cell(7, 5), 6, 0, 0);
+            var run = new RunState(board, player, new[] { enemy }, 1, new CombatConfig(), null)
+            {
+                Items = content.Items
+            };
+            run.Pickups.Add(new Pickup(itemId, pickupCell));
+            run.BeginTurn();
+            return run;
+        }
+
+private static void ItemTests()
+        {
+            Check("items.database-loads", () =>
+            {
+                var content = ContentBundle.Load(_contentRootForTests, out var error);
+                if (content == null) return error;
+                if (!content.Items.TryGet("item.apple", out var apple)) return "apple missing";
+                if (apple.Kind != ItemKind.Heal || apple.Amount != 5) return "apple is not heal 5";
+                if (!content.Items.TryGet("item.banana", out var banana)) return "banana missing";
+                return banana.Kind == ItemKind.ExtraAction && banana.DurationTurns == 5 ? null : "banana is not 5 turns";
+            });
+
+            Check("pickup.apple-heals-five", () =>
+            {
+                var content = ContentBundle.Load(_contentRootForTests, out var error);
+                if (content == null) return error;
+                var run = ItemsRun(content, new Cell(2, 2), new Cell(3, 2), "item.apple", damage: 6);
+                new TurnEngine(run).Move(Direction.Right);
+                if (run.Player.Hp != 25) return $"hp {run.Player.Hp}";
+                return run.Pickups.Count == 0 ? null : "pickup stayed on the floor";
+            });
+
+            Check("pickup.banana-grants-two-actions", () =>
+            {
+                var content = ContentBundle.Load(_contentRootForTests, out var error);
+                if (content == null) return error;
+                var run = ItemsRun(content, new Cell(2, 2), new Cell(3, 2), "item.banana");
+                var engine = new TurnEngine(run);
+
+                engine.Move(Direction.Right);
+                if (run.ActionsLeft != 2) return $"actions after pickup {run.ActionsLeft}";
+                var turn = run.Turn;
+
+                engine.Move(Direction.Up);
+                if (run.Turn != turn) return "turn advanced after the first action";
+                if (run.ActionsLeft != 1) return $"actions after first move {run.ActionsLeft}";
+
+                engine.Move(Direction.Down);
+                return run.Turn == turn + 1 ? null : "turn did not advance after the second action";
+            });
+
+            Check("banana-expires-after-five-turns", () =>
+            {
+                var content = ContentBundle.Load(_contentRootForTests, out var error);
+                if (content == null) return error;
+                var run = ItemsRun(content, new Cell(2, 2), new Cell(3, 2), "item.banana");
+                var engine = new TurnEngine(run);
+                engine.Move(Direction.Right);
+
+                for (var turn = 0; turn < 5; turn++)
+                {
+                    if (run.ActionsLeft != 2) return $"turn {turn} had {run.ActionsLeft} actions";
+                    engine.Move(Direction.Up);
+                    engine.Move(Direction.Down);
+                }
+
+                if (run.ExtraActionTurns != 0) return $"buff left {run.ExtraActionTurns}";
+                return run.ActionsLeft == 1 ? null : $"actions after expiry {run.ActionsLeft}";
+            });
+        }
+
+private static void ItemPlacementTests()
+        {
+            Check("levels.items-are-placed", () =>
+            {
+                var content = ContentBundle.Load(_contentRootForTests, out var error);
+                if (content == null) return error;
+                if (!content.Levels.TryGet("A1", out var level)) return "A1 missing";
+                if (level.Items.Count == 0) return "A1 has no item spawns";
+                var run = LevelBuilder.Create(level, content.Config, content.Weapons, 1, -1, content.Equipment, content.Items);
+                return run.Pickups.Count == level.Items.Count ? null : $"pickups {run.Pickups.Count} vs spawns {level.Items.Count}";
+            });
+        }
+
+private static void PortalTests()
+        {
+            Check("portal.closed-until-clear", () =>
+            {
+                var run = SkirmishRun(new Cell(2, 2), new Cell(6, 2));
+                return run.PortalOpen ? "portal open before clearing" : null;
+            });
+
+            Check("portal.opens-far-from-spawn", () =>
+            {
+                var run = SkirmishRun(new Cell(2, 2), new Cell(3, 2), enemyHp: 1);
+                var result = new TurnEngine(run).Move(Direction.Right);
+                if (!result.EnemyKilled) return "enemy survived";
+                if (!run.PortalOpen) return "portal did not open";
+                var portal = run.Portal.Value;
+                if (portal == run.Player.Position) return "portal spawned on the player";
+                if (!run.Board.IsOpen(portal)) return "portal is inside a wall";
+                var distance = Math.Abs(portal.X - run.SpawnCell.X) + Math.Abs(portal.Y - run.SpawnCell.Y);
+                if (distance < 4) return $"portal only {distance} cells from spawn";
+                var farthest = 0;
+                foreach (var cell in run.Board.Cells())
+                    if (run.Board.IsOpen(cell))
+                        farthest = Math.Max(farthest, Math.Abs(cell.X - run.SpawnCell.X) + Math.Abs(cell.Y - run.SpawnCell.Y));
+                return distance == farthest ? null : $"portal {distance} from spawn, farthest {farthest}";
+            });
+
+            Check("portal.entry-completes-level", () =>
+            {
+                var run = SkirmishRun(new Cell(2, 2), new Cell(3, 2), enemyHp: 1);
+                var engine = new TurnEngine(run);
+                engine.Move(Direction.Right); // 击杀，传送门在远处开启
+                if (!run.PortalOpen) return "portal did not open";
+
+                run.OpenPortal(new Cell(2, 2));
+                engine.Move(Direction.Up);
+                engine.Move(Direction.Down);
+                return run.PortalEntered ? null : "stepping on the portal did not complete the level";
+            });
+        }
+
+private static void BossTests()
+        {
+            Check("boss.loads-size-and-stats-from-data", () =>
+            {
+                var content = ContentBundle.Load(_contentRootForTests, out var error);
+                if (content == null) return error;
+                if (!content.Levels.TryGet("A5", out var level)) return "A5 missing";
+                if (level.Enemies.Count == 0) return "A5 has no enemies";
+                if (!level.Enemies[0].Boss || level.Enemies[0].Size != 2) return "A5 boss is not 2x2";
+                var run = LevelBuilder.Create(level, content.Config, content.Weapons, 1, -1, content.Equipment, content.Items);
+                var boss = run.Enemies[0];
+                if (boss.Size != 2) return $"built size {boss.Size}";
+                return boss.Hp == content.Config.Combat.BossHp ? null : $"boss hp {boss.Hp}";
+            });
+
+            Check("boss.occupies-its-footprint", () =>
+            {
+                var board = new Board(8, 6);
+                var player = new Actor("player", ActorKind.Player, new Cell(1, 1), 10, 2, 0);
+                var boss = new Actor("boss", ActorKind.Enemy, new Cell(3, 3), 40, 6, 0) { Size = 2 };
+                var run = new RunState(board, player, new[] { boss }, 1, new CombatConfig(), null);
+                if (run.ActorAt(new Cell(3, 3)) != boss) return "anchor cell not occupied";
+                if (run.ActorAt(new Cell(4, 4)) != boss) return "far corner not occupied";
+                return run.ActorAt(new Cell(5, 3)) == null ? null : "cell outside footprint is occupied";
+            });
+
+            Check("boss.footprint-blocks-player-step", () =>
+            {
+                var board = new Board(8, 6);
+                var player = new Actor("player", ActorKind.Player, new Cell(2, 3), 10, 2, 0, null, Direction.Right);
+                var boss = new Actor("boss", ActorKind.Enemy, new Cell(3, 3), 40, 6, 0) { Size = 2 };
+                var run = new RunState(board, player, new[] { boss }, 1, new CombatConfig(), null);
+                var result = new TurnEngine(run).Move(Direction.Right);
+                if (!result.Attacked) return "player did not bump the boss";
+                if (player.Position != new Cell(2, 3)) return "player walked into the boss";
+                return result.DamageToEnemy > 0 ? null : "boss took no damage";
+            });
+
+            Check("boss.footprint-outside-floor-fails-check", () =>
+            {
+                var content = ContentBundle.Load(_contentRootForTests, out var error);
+                if (content == null) return error;
+                if (!content.Levels.TryGet("A5", out var level)) return "A5 missing";
+                var original = level.Enemies[0].X;
+                level.Enemies[0].X = 0;
+                var invalid = level.Validate();
+                level.Enemies[0].X = original;
+                return invalid != null && invalid.Contains("not floor") ? null : $"validation said '{invalid}'";
+            });
+        }
+    }
+}
