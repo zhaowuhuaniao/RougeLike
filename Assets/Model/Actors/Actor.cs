@@ -2,6 +2,14 @@ using System;
 
 namespace Rougelike.Model
 {
+    public enum EnemyIntent
+    {
+        Idle,
+        Move,
+        Charge,
+        Attack
+    }
+
     public enum ActorKind
     {
         Player,
@@ -39,6 +47,14 @@ namespace Rougelike.Model
         public int Defense { get; }
 
         public SnakeBody Body { get; }
+
+        public WeaponState Weapon { get; set; }
+
+        public int ChargeRemaining { get; set; }
+
+        public EnemyIntent Intent { get; set; } = EnemyIntent.Idle;
+
+        public bool IsCharging => ChargeRemaining > 0;
 
         public Direction Facing { get; private set; }
 

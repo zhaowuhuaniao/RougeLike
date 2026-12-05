@@ -197,3 +197,18 @@ SELFTEST PASSED 35
 ### 反验（又抓到一个真 bug）
 
 第一次跑 `turn.fires-from-head-sides` 失败，输出 `head=3,2 facing=Up enemy=3,1 shots=2`：`Actor` 构造函数**没有给 `Body` / `Facing` 赋值**，`Facing` 一直是枚举默认值 `Up`，所以子弹朝上打空。修复后该检查通过；同一提交里保留了这条检查，防止回归。
+## 13. 敌人两回合蓄力 + 敌弹（2026-12-05）
+
+`--selftest` 新增 4 条，总数 39：
+
+```
+  PASS enemy.charges-two-turns-then-fires
+  PASS enemy.bullet-moves-one-cell-per-turn
+  PASS enemy.body-absorbs-bullet
+  PASS enemy.head-takes-bullet-without-body
+SELFTEST PASSED 39
+```
+
+时序按 GDD 钉死：E0 起手（charge=2，不动、不伤害）→ E1 继续（2→1）→ E2 出手（1→0），命中与否在出手那一刻判定；落空也清蓄力并进冷却。敌人子弹每回合 1 格，命中时**身体节先挡**，没有身体才打头。
+
+回归更新：`combat.death-only-once` 原先假设「相邻立刻挨打」，改为按两回合预警走三步后才死亡，否则这条检查会与 GDD 冲突。

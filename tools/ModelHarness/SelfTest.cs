@@ -34,6 +34,7 @@ namespace Rougelike.ModelHarness
             CombatTests();
             SnakeBodyTests();
             WeaponTests();
+            EnemyTests();
             PathfinderTests();
             SaveTests();
             LocalizationTests();
@@ -169,12 +170,14 @@ namespace Rougelike.ModelHarness
             {
                 var run = SkirmishRun(new Cell(2, 2), new Cell(3, 2), playerHp: 1, enemyHp: 10, enemyAttack: 5);
                 var engine = new TurnEngine(run);
-                var first = engine.Move(Direction.Right);
-                if (first.Status != RunStatus.Dead) return $"status {first.Status}, expected Dead";
-                if (run.Turn != 1) return $"turn {run.Turn}";
-                var second = engine.Move(Direction.Left);
-                if (second.Moved || second.Attacked) return "a dead run accepted another action";
-                return run.Turn == 1 ? null : "turn advanced after death";
+                engine.Move(Direction.Right); // player hits; enemy starts charging
+                engine.Move(Direction.Right); // enemy keeps charging
+                var third = engine.Move(Direction.Right); // enemy fires and kills
+                if (third.Status != RunStatus.Dead) return $"status {third.Status}, expected Dead";
+                if (run.Turn != 3) return $"turn {run.Turn}";
+                var fourth = engine.Move(Direction.Left);
+                if (fourth.Moved || fourth.Attacked) return "a dead run accepted another action";
+                return run.Turn == 3 ? null : "turn advanced after death";
             });
 
             Check("combat.level-deterministic", () =>
@@ -218,7 +221,82 @@ namespace Rougelike.ModelHarness
                 foreach (var wall in walls) board.SetWall(wall, true);
             var player = new Actor("player", ActorKind.Player, playerCell, playerHp, playerAttack, 0);
             var enemy = new Actor("enemy", ActorKind.Enemy, enemyCell, enemyHp, enemyAttack, 0);
+            enemy.Weapon = new WeaponState(new WeaponDef
+            {
+                Id = "enemy_melee", NameKey = "weapon.sword", Kind = WeaponKind.Melee,
+                Damage = 1, Cooldown = 0, Range = 1
+            });
             return new RunState(board, player, new[] { enemy }, 1);
+        }
+        private static void EnemyTests()
+        {
+            Check("enemy.charges-two-turns-then-fires", () =>
+            {
+                var run = EnemyRun(new Cell(2, 2), new Cell(6, 2));
+                var engine = new TurnEngine(run);
+
+                engine.Move(Direction.Right);
+                if (run.Enemies[0].ChargeRemaining != 2) return $"charge {run.Enemies[0].ChargeRemaining} after E0";
+                if (run.Enemies[0].Intent != EnemyIntent.Charge) return $"intent {run.Enemies[0].Intent} at E0";
+
+                engine.Move(Direction.Left);
+                if (run.Enemies[0].ChargeRemaining != 1) return $"charge {run.Enemies[0].ChargeRemaining} after E1";
+                if (run.EnemyBullets.Count != 0) return "fired during the warning turns";
+
+                engine.Move(Direction.Right);
+                if (run.Enemies[0].ChargeRemaining != 0) return "charge not cleared after firing";
+                if (run.EnemyBullets.Count != 1) return $"bullets {run.EnemyBullets.Count} after E2";
+                return run.Player.Hp == 10 ? null : $"player took damage too early (hp {run.Player.Hp})";
+            });
+
+            Check("enemy.bullet-moves-one-cell-per-turn", () =>
+            {
+                var run = EnemyRun(new Cell(2, 2), new Cell(6, 2));
+                var engine = new TurnEngine(run);
+                engine.Move(Direction.Right);
+                engine.Move(Direction.Left);
+                engine.Move(Direction.Right);
+                var bullet = run.EnemyBullets[0];
+                if (bullet.Position != new Cell(5, 2)) return $"bullet at {bullet.Position} after firing";
+
+                engine.Move(Direction.Left);
+                return bullet.Position == new Cell(4, 2) ? null : $"bullet at {bullet.Position} after one turn";
+            });
+
+            Check("enemy.body-absorbs-bullet", () =>
+            {
+                var body = new SnakeBody(new[] { new Segment(new Cell(3, 2), Direction.Left, 8) });
+                var run = EnemyRun(new Cell(2, 2), new Cell(6, 2), body);
+                run.EnemyBullets.Add(new EnemyBullet(new Cell(4, 2), Direction.Left, 3, 5));
+                new TurnEngine(run).AdvanceEnemyBullets();
+                if (run.Player.Hp != 10) return $"head took damage (hp {run.Player.Hp})";
+                return Math.Abs(body.Segments[0].Hp - 5f) < 0.001f ? null : $"segment hp {body.Segments[0].Hp}";
+            });
+
+            Check("enemy.head-takes-bullet-without-body", () =>
+            {
+                var run = EnemyRun(new Cell(2, 2), new Cell(6, 2));
+                run.EnemyBullets.Add(new EnemyBullet(new Cell(3, 2), Direction.Left, 3, 5));
+                new TurnEngine(run).AdvanceEnemyBullets();
+                return run.Player.Hp == 7 ? null : $"head hp {run.Player.Hp}";
+            });
+        }
+
+        private static RunState EnemyRun(Cell playerCell, Cell enemyCell, SnakeBody body = null)
+        {
+            var board = new Board(8, 6);
+            var player = new Actor("player", ActorKind.Player, playerCell, 10, 2, 0, body, Direction.Right);
+            var enemy = new Actor("enemy", ActorKind.Enemy, enemyCell, 6, 2, 0);
+            enemy.Weapon = new WeaponState(new WeaponDef
+            {
+                Id = "enemy_bow",
+                NameKey = "weapon.bow",
+                Kind = WeaponKind.Ranged,
+                Damage = 3,
+                Cooldown = 1,
+                Range = 6
+            });
+            return new RunState(board, player, new[] { enemy }, 1, new CombatConfig(), null);
         }
         private static void WeaponTests()
         {

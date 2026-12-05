@@ -10,9 +10,9 @@ namespace Rougelike.Model
         public readonly bool EnemyKilled;
         public readonly int DamageToEnemy;
         public readonly int DamageToPlayer;
-        public readonly int ShotsFired;
         public readonly int Turn;
         public readonly RunStatus Status;
+        public readonly int ShotsFired;
 
         public CombatTurnResult(bool moved, bool attacked, bool enemyKilled, int damageToEnemy,
             int damageToPlayer, int turn, RunStatus status, int shotsFired = 0)
@@ -22,16 +22,16 @@ namespace Rougelike.Model
             EnemyKilled = enemyKilled;
             DamageToEnemy = damageToEnemy;
             DamageToPlayer = damageToPlayer;
-            ShotsFired = shotsFired;
             Turn = turn;
             Status = status;
+            ShotsFired = shotsFired;
         }
     }
 
     /// <summary>
-    /// The new turn loop, fixed order: player phase first, environment phase second.
-    /// A blocked move (wall) consumes nothing; every accepted action advances the turn
-    /// exactly once after the environment has acted.
+    /// Fixed turn order: player phase, then the player's ranged weapon, then the
+    /// environment (all enemies, then enemy bullets). Every accepted action advances the
+    /// turn once; enemies charge for two turns before they hit (GDD combat-bullets §1).
     /// </summary>
     public sealed class TurnEngine
     {
@@ -80,6 +80,7 @@ namespace Rougelike.Model
                 damageToPlayer = ResolveEnvironment();
                 _run.AdvanceTurn();
                 _run.PlayerWeapon?.Tick();
+                foreach (var enemy in _run.Enemies) enemy.Weapon?.Tick();
                 _run.Player.Body?.Regenerate((float)(_run.Combat?.RegenPerTurn ?? 0));
             }
 
@@ -87,23 +88,6 @@ namespace Rougelike.Model
             else if (!HasLivingEnemies()) _run.End(RunStatus.Cleared);
 
             return Snapshot(moved, attacked, killed, damageToEnemy, damageToPlayer, shotsFired);
-        }
-
-        private CombatTurnResult Snapshot(bool moved, bool attacked, bool killed, int damageToEnemy, int damageToPlayer, int shotsFired)
-            => new CombatTurnResult(moved, attacked, killed, damageToEnemy, damageToPlayer, _run.Turn, _run.Status, shotsFired);
-
-        private Actor EnemyAt(Cell cell)
-        {
-            foreach (var enemy in _run.Enemies)
-                if (enemy.IsAlive && enemy.Position == cell) return enemy;
-            return null;
-        }
-
-        private bool HasLivingEnemies()
-        {
-            foreach (var enemy in _run.Enemies)
-                if (enemy.IsAlive) return true;
-            return false;
         }
 
         /// <summary>Ranged weapon fires at the end of the player phase, from the head's two sides.</summary>
@@ -138,7 +122,28 @@ namespace Rougelike.Model
             }
         }
 
-        /// <summary>Enemies act in list order; each one attacks if adjacent, otherwise steps one cell.</summary>
+        private CombatTurnResult Snapshot(bool moved, bool attacked, bool killed, int damageToEnemy,
+            int damageToPlayer, int shotsFired)
+            => new CombatTurnResult(moved, attacked, killed, damageToEnemy, damageToPlayer, _run.Turn, _run.Status, shotsFired);
+
+        private Actor EnemyAt(Cell cell)
+        {
+            foreach (var enemy in _run.Enemies)
+                if (enemy.IsAlive && enemy.Position == cell) return enemy;
+            return null;
+        }
+
+        private bool HasLivingEnemies()
+        {
+            foreach (var enemy in _run.Enemies)
+                if (enemy.IsAlive) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// E0: start charging (no move, no damage). E1: keep charging. E2: fire, hit or miss.
+        /// An enemy that cannot reach or charge this turn walks one BFS step toward the player.
+        /// </summary>
         private int ResolveEnvironment()
         {
             var damageToPlayer = 0;
@@ -146,21 +151,97 @@ namespace Rougelike.Model
             {
                 if (!enemy.IsAlive) continue;
 
-                if (enemy.IsAdjacentTo(_run.Player.Position))
+                if (enemy.IsCharging)
                 {
-                    var dealt = enemy.DamageAgainst(_run.Player);
-                    damageToPlayer += _run.Player.TakeDamage(dealt);
-                    if (!_run.Player.IsAlive) break;
+                    enemy.Intent = enemy.ChargeRemaining == 1 ? EnemyIntent.Attack : EnemyIntent.Charge;
+                    enemy.ChargeRemaining--;
+                    if (enemy.ChargeRemaining == 0) damageToPlayer += FireEnemyWeapon(enemy);
                     continue;
                 }
 
+                if (CanStartCharge(enemy))
+                {
+                    enemy.ChargeRemaining = 2;
+                    enemy.Intent = EnemyIntent.Charge;
+                    continue;
+                }
+
+                enemy.Intent = EnemyIntent.Move;
                 var step = Pathfinder.NextStep(_run.Board, enemy.Position, _run.Player.Position,
                     cell => _run.IsOccupied(cell) && cell != enemy.Position);
                 if (step.HasValue) enemy.Position = step.Value;
             }
+
+            damageToPlayer += AdvanceEnemyBullets();
             return damageToPlayer;
         }
 
-        
+        private bool CanStartCharge(Actor enemy)
+        {
+            if (enemy.Weapon == null || !enemy.Weapon.Ready) return false;
+            if (enemy.IsAdjacentTo(_run.Player.Position)) return true;
+            return enemy.Weapon.Def.Kind == WeaponKind.Ranged && HasLine(enemy);
+        }
+
+        private bool HasLine(Actor enemy)
+        {
+            var direction = DirectionToward(enemy.Position, _run.Player.Position);
+            if (direction == null) return false;
+            var trace = BulletResolver.Trace(_run.Board, enemy.Position, direction.Value, enemy.Weapon.Def.Range);
+            return trace.Contains(_run.Player.Position);
+        }
+
+        private int FireEnemyWeapon(Actor enemy)
+        {
+            var weapon = enemy.Weapon;
+            if (weapon == null) return 0;
+
+            weapon.Consume();
+            if (enemy.IsAdjacentTo(_run.Player.Position))
+                return _run.Player.TakeDamage(enemy.DamageAgainst(_run.Player));
+
+            var direction = DirectionToward(enemy.Position, _run.Player.Position);
+            if (direction == null) return 0;
+
+            _run.EnemyBullets.Add(new EnemyBullet(enemy.Position, direction.Value, weapon.Def.Damage, weapon.Def.Range));
+            return 0;
+        }
+
+        /// <summary>Enemy bullets fly one cell per turn; a body segment absorbs a hit before the head.</summary>
+        public int AdvanceEnemyBullets()
+        {
+            var damageToPlayer = 0;
+            for (var i = _run.EnemyBullets.Count - 1; i >= 0; i--)
+            {
+                var bullet = _run.EnemyBullets[i];
+                if (bullet.Advance(_run.Board))
+                {
+                    _run.EnemyBullets.RemoveAt(i);
+                    continue;
+                }
+
+                if (bullet.Position == _run.Player.Position)
+                {
+                    damageToPlayer += _run.Player.TakeDamage(bullet.Damage);
+                    _run.EnemyBullets.RemoveAt(i);
+                    continue;
+                }
+
+                var body = _run.Player.Body;
+                if (body != null && body.DamageAt(bullet.Position, bullet.Damage, area: false) > 0)
+                {
+                    body.RemoveDead();
+                    _run.EnemyBullets.RemoveAt(i);
+                }
+            }
+            return damageToPlayer;
+        }
+
+        private static Direction? DirectionToward(Cell from, Cell to)
+        {
+            if (from.Y == to.Y && from.X != to.X) return to.X > from.X ? Direction.Right : Direction.Left;
+            if (from.X == to.X && from.Y != to.Y) return to.Y > from.Y ? Direction.Up : Direction.Down;
+            return null;
+        }
     }
 }
