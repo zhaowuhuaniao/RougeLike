@@ -225,7 +225,7 @@ namespace Rougelike.ModelHarness
                 return 1;
             }
 
-            var report = RunSimulator.Simulate(content.Config, _runs, _seed);
+            var report = CombatSimulator.Run(content, _seed, _runs);
             if (_json)
             {
                 Console.WriteLine(Rougelike.Core.Json.Json.StringifyPretty(report.ToJson()));
@@ -233,10 +233,9 @@ namespace Rougelike.ModelHarness
             else
             {
                 Console.WriteLine($"simulate: {report.Runs} runs, seed {report.SeedBase}..{report.SeedBase + report.Runs - 1}");
-                Console.WriteLine($"  avg turns: {report.AvgTurns:F2}   avg food: {report.AvgFood:F2}   max turns: {report.MaxTurns}   max food: {report.MaxFood}");
-                Console.WriteLine($"  clears: {report.Clears}   stalled: {report.Stalled}");
-                foreach (var pair in report.Deaths.OrderBy(p => p.Key))
-                    Console.WriteLine($"  deaths/{pair.Key.ToString().ToLowerInvariant()}: {pair.Value}");
+                Console.WriteLine($"  avg levels: {report.AvgLevels:F2} / {CombatSimulator.BuildOrder(content.Chapters).Count}   max level: {report.MaxLevel}");
+                Console.WriteLine($"  avg kills: {report.AvgKills:F2}   avg turns: {report.AvgTurns:F2}");
+                Console.WriteLine($"  deaths: {report.Deaths}   total kills: {report.Kills}");
             }
 
             return 0;
@@ -251,23 +250,35 @@ namespace Rougelike.ModelHarness
                 return 1;
             }
 
-            var run = LevelGenerator.CreateRun(content.Config, _seed);
-            var rng = new RandomSource(_seed ^ 0x5F3759DF);
-            Console.WriteLine($"play: seed={_seed} level=1 turns={_turns}");
+            var order = CombatSimulator.BuildOrder(content.Chapters);
+            if (order.Count == 0)
+            {
+                Console.Error.WriteLine("play: no levels");
+                return 1;
+            }
+
+            var level = order[0];
+            if (!content.Levels.TryGet(level.Level, out var definition))
+            {
+                Console.Error.WriteLine($"play: missing level {level.Level}");
+                return 1;
+            }
+
+            var run = LevelBuilder.Create(definition, content.Config, content.Weapons, _seed);
+            var engine = new TurnEngine(run);
+            Console.WriteLine($"play: seed={_seed} level={level.Chapter}-{level.Level} turns={_turns}");
 
             for (var turn = 0; turn < _turns && run.Status == RunStatus.Playing; turn++)
             {
-                var dir = RunSimulator.ChooseDirection(run, rng);
-                var result = run.Step(dir);
-                Console.WriteLine($"  t{result.Turn,3} {dir,-5} head=({result.Head.X},{result.Head.Y}) " +
-                                  $"len={run.Body.Count} food={run.FoodEaten} status={run.Status}" +
-                                  (result.Died ? $" cause={run.Cause}" : string.Empty));
+                var direction = CombatSimulator.ChooseDirection(run);
+                var result = engine.Move(direction);
+                Console.WriteLine($"  t{result.Turn,3} {direction,-5} head=({run.Player.Position.X},{run.Player.Position.Y}) hp={run.Player.Hp}/{run.Player.MaxHp} " +
+                                  $"enemies={run.Enemies.Count} status={run.Status}" + (result.EnemyKilled ? " kill" : string.Empty));
             }
 
-            Console.WriteLine($"play: final status={run.Status} cause={run.Cause} turns={run.TurnCount} food={run.FoodEaten}");
+            Console.WriteLine($"play: final status={run.Status} turns={run.Turn} hp={run.Player.Hp}/{run.Player.MaxHp}");
             return 0;
         }
-
         private static void PrintUsage()
         {
             Console.WriteLine("usage: Rougelike.ModelHarness [--check | --selftest | --simulate | --play] [options]");

@@ -3,6 +3,12 @@ using System.Collections.Generic;
 
 namespace Rougelike.Model
 {
+    public enum RunStatus
+    {
+        Playing,
+        Dead,
+        Cleared
+    }
     /// <summary>
     /// Everything one run owns: the board, the player, the enemies, the turn counter
     /// and the run status. Systems take this object; they do not reach into each other.

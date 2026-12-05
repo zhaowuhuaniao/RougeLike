@@ -263,3 +263,28 @@ SHOT OK ... seed=12345 level=A-A1
 - `/state` 现在暴露 `chapter/level/hp/body/enemies(intent,charge)/bullets/stats/profile`；`/action` 支持 `move/advance/restart/profile`。
 
 旧的 `SnakeRun/BoardView/HudView/GameSession` 仍然编译通过但已不被场景使用，等 `--simulate/--play` 切到新内核后删除。
+## 17. 旧原型退役 + simulate/play 切新内核（2026-12-05）
+
+删除：`SnakeRun`、`LevelGenerator`、旧 `RunSimulator`、旧 `GameSession`、`BoardView`、`HudView`，以及依赖它们的 `snake.*` 检查。`RunStatus` 枚举迁到 `RunState.cs`。
+
+`--simulate`（新内核）：
+
+```
+simulate: 20 runs, seed 12345..12364
+  avg levels: 10.00 / 10   max level: 10
+  avg kills: 19.00   avg turns: 115.00
+  deaths: 0   total kills: 380
+```
+
+`--play`（新内核，A1）：
+
+```
+play: seed=12345 level=A-A1 turns=6
+  t  1 Right head=(3,4) hp=26/26 enemies=1 status=Playing
+  ...
+play: final status=Playing turns=6 hp=25/26
+```
+
+`--selftest` 剩余 42 条（删掉的 6 条属于旧吃豆蛇规则），`--check` 与 `--shot` 全绿。
+
+> 平衡注记：自动玩家 20 局全通 10 关，说明当前敌人强度偏低，属于占位数值，等试玩后再调 `units/enemy` 数值与地图布置。

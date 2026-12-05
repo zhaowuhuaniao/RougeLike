@@ -29,8 +29,6 @@ namespace Rougelike.ModelHarness
             Console.WriteLine("selftest: rules, save, i18n, json, content");
 
             RngTests();
-            LevelTests();
-            SnakeRuleTests();
             CombatTests();
             SnakeBodyTests();
             WeaponTests();
@@ -69,66 +67,6 @@ namespace Rougelike.ModelHarness
                 var same = 0;
                 for (var i = 0; i < 20; i++) if (a.NextUInt() == b.NextUInt()) same++;
                 return same == 20 ? "two seeds produced identical streams" : null;
-            });
-        }
-
-        private static void LevelTests()
-        {
-            Check("level.same-seed-same-board", () =>
-            {
-                var config = SmallConfig();
-                var a = LevelGenerator.CreateRun(config, 7);
-                var b = LevelGenerator.CreateRun(config, 7);
-                return $"{BoardSignature(a.Board)}|{RunSignature(a)}" == $"{BoardSignature(b.Board)}|{RunSignature(b)}"
-                    ? null
-                    : "same seed produced different levels";
-            });
-        }
-
-        private static void SnakeRuleTests()
-        {
-            Check("snake.eat-grows", () =>
-            {
-                var run = MakeRun(new[] { new Cell(3, 3), new Cell(2, 3) }, Direction.Right, new Cell(4, 3));
-                var result = run.Step(Direction.Right);
-                if (!result.Ate) return "did not eat";
-                if (run.Body.Count != 3) return $"length {run.Body.Count}, expected 3";
-                if (run.FoodEaten != 1) return $"food {run.FoodEaten}, expected 1";
-                return null;
-            });
-
-            Check("snake.wall-kills", () =>
-            {
-                var run = MakeRun(new[] { new Cell(0, 3), new Cell(1, 3) }, Direction.Left, new Cell(5, 5));
-                var result = run.Step(Direction.Left);
-                return result.Died && result.Cause == DeathCause.Wall ? null : $"died={result.Died} cause={result.Cause}";
-            });
-
-            Check("snake.self-kills", () =>
-            {
-                var body = new[] { new Cell(2, 2), new Cell(2, 1), new Cell(3, 1), new Cell(3, 2), new Cell(4, 2) };
-                var run = MakeRun(body, Direction.Right, new Cell(7, 5));
-                var result = run.Step(Direction.Right);
-                return result.Died && result.Cause == DeathCause.Self ? null : $"died={result.Died} cause={result.Cause}";
-            });
-
-            Check("snake.reverse-ignored", () =>
-            {
-                var run = MakeRun(new[] { new Cell(5, 5), new Cell(4, 5) }, Direction.Right, new Cell(7, 1));
-                var result = run.Step(Direction.Left);
-                if (result.Moved) return "reverse was accepted";
-                return run.TurnCount == 0 ? null : $"turn consumed ({run.TurnCount})";
-            });
-
-            Check("snake.stairs-open-after-quota", () =>
-            {
-                var config = SmallConfig();
-                config.FoodToDescend = 1;
-                var run = MakeRun(new[] { new Cell(3, 3), new Cell(2, 3) }, Direction.Right, new Cell(4, 3), config);
-                run.Step(Direction.Right);
-                if (!run.StairsOpen) return "stairs did not open";
-                if (run.Stairs == run.Food) return "stairs placed on food";
-                return null;
             });
         }
 
@@ -738,25 +676,11 @@ namespace Rougelike.ModelHarness
             };
         }
 
-        private static SnakeRun MakeRun(IEnumerable<Cell> body, Direction facing, Cell food, GameConfig config = null)
-        {
-            config ??= SmallConfig();
-            var board = new Board(config.Columns, config.Rows);
-            return new SnakeRun(board, config, body, facing, food, new RandomSource(123)) { Seed = 123 };
-        }
-
         private static string BoardSignature(Board board)
         {
             var sb = new StringBuilder();
             foreach (var cell in board.Cells()) sb.Append(board.IsWall(cell) ? '#' : '.');
             return sb.ToString();
-        }
-
-        private static string RunSignature(SnakeRun run)
-        {
-            var sb = new StringBuilder();
-            foreach (var part in run.Body) sb.Append(part).Append(';');
-            return $"{sb}|{run.Food}";
         }
 
         private sealed class V1ToV2 : ISaveMigration
