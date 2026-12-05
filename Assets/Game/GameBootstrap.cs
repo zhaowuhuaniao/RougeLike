@@ -48,6 +48,7 @@ namespace Rougelike.Game
         private bool _transitioning;
         private bool _introPending;
         private bool _introDone;
+        private Direction? _bufferedDirection;
 
         private void Awake() => Build();
 
@@ -57,6 +58,7 @@ namespace Rougelike.Game
             _debug?.Pump();
 #endif
             ReadInput();
+            FlushBufferedMove();
         }
 
         private void OnDestroy()
@@ -109,6 +111,7 @@ namespace Rougelike.Game
         public void StartRun(int runSeed)
         {
             Session = new CombatSession(Content, Meta, runSeed);
+            _bufferedDirection = null;
             RunRecorded = false;
 
             if (_view != null) Destroy(_view.gameObject);
@@ -162,6 +165,7 @@ namespace Rougelike.Game
         {
             if (_transitioning || Session == null || Session.Run.Status != RunStatus.Cleared || !Session.HasNextLevel) return false;
             _transitioning = true;
+            _bufferedDirection = null;
             _view?.FadeOut(() =>
             {
                 Session.TryAdvance();
@@ -215,6 +219,27 @@ public void ShowShop()
             return ok;
         }
 
+/// <summary>During a move animation only one direction is kept; it fires when the tween ends.</summary>
+        private void RequestMove(Direction direction)
+        {
+            if (_transitioning || _introPending || Session == null) return;
+            if (_view != null && _view.IsAnimating)
+            {
+                _bufferedDirection = direction;
+                return;
+            }
+            Step(direction);
+        }
+
+        private void FlushBufferedMove()
+        {
+            if (!_bufferedDirection.HasValue || _transitioning || _introPending) return;
+            if (_view != null && _view.IsAnimating) return;
+            var direction = _bufferedDirection.Value;
+            _bufferedDirection = null;
+            Step(direction);
+        }
+
         private void ReadInput()
         {
                         if (Session == null) return;
@@ -234,15 +259,15 @@ if (_introPending)
                 return;
             }
 
-            if (keyboard.upArrowKey.wasPressedThisFrame || keyboard.wKey.wasPressedThisFrame) Step(Direction.Up);
-            else if (keyboard.downArrowKey.wasPressedThisFrame || keyboard.sKey.wasPressedThisFrame) Step(Direction.Down);
-            else if (keyboard.leftArrowKey.wasPressedThisFrame || keyboard.aKey.wasPressedThisFrame) Step(Direction.Left);
-            else if (keyboard.rightArrowKey.wasPressedThisFrame || keyboard.dKey.wasPressedThisFrame) Step(Direction.Right);
+            if (keyboard.upArrowKey.wasPressedThisFrame || keyboard.wKey.wasPressedThisFrame) RequestMove(Direction.Up);
+            else if (keyboard.downArrowKey.wasPressedThisFrame || keyboard.sKey.wasPressedThisFrame) RequestMove(Direction.Down);
+            else if (keyboard.leftArrowKey.wasPressedThisFrame || keyboard.aKey.wasPressedThisFrame) RequestMove(Direction.Left);
+            else if (keyboard.rightArrowKey.wasPressedThisFrame || keyboard.dKey.wasPressedThisFrame) RequestMove(Direction.Right);
 
 if ((keyboard.enterKey.wasPressedThisFrame || keyboard.nKey.wasPressedThisFrame) && Session.IsAtEnding)
                 StartRun(Session.Seed + 1);
 if (keyboard.rKey.wasPressedThisFrame) StartRun(seed++);
-            if (keyboard.sKey.wasPressedThisFrame) { if (_overlayMode == "shop") HideOverlay(); else ShowShop(); }
+            if (keyboard.tabKey.wasPressedThisFrame) { if (_overlayMode == "shop") HideOverlay(); else ShowShop(); }
             if (keyboard.mKey.wasPressedThisFrame) { if (_overlayMode == "meta") HideOverlay(); else ShowMeta(); }
             if (keyboard.escapeKey.wasPressedThisFrame) HideOverlay();
             if (_overlayMode == "shop")

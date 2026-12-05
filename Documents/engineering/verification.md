@@ -472,3 +472,11 @@ SELFTEST PASSED 64
 - `--shot start` 可复现开场黑屏截图。
 
 验证：compile 0 / check OK（47 key）/ selftest 64 / shot start、board、iris、portal 全 OK / smoke OK。
+## 31. 输入缓冲（2026-12-05）
+
+- `CombatView.IsAnimating` 暴露 0.16s 移动补间状态；
+- `GameBootstrap.RequestMove`：动画进行中收到方向键只缓存一个方向（后来的覆盖先前的），动画结束的那一帧由 `FlushBufferedMove` 立刻执行，不需要等下一帧按键；
+- 过场（光圈切换）、开场提示期间不缓存、不移动；重开/切关会清空缓存；
+- 顺带修了按键冲突：`S` 原来同时是「下移」和「商店」，商店改 `Tab` 开关（`ui.shop.title` 文案同步）。
+
+验证：compile 0 / check OK（47 key）/ selftest 64 / shot shop、board OK / smoke OK。

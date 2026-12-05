@@ -28,7 +28,7 @@ ui.intent.attack,出手,attacking
 chapter.a,第一章,Chapter A
 chapter.b,第二章,Chapter B
 ending.b,结局 B,Ending B
-ui.shop.title,商店（1/2 购买，S 关闭）,Shop (1/2 buy, S close)
+ui.shop.title,商店（1/2 购买，Tab 关闭）,Shop (1/2 buy, Tab close)
 ui.shop.line,{0}  {1} 金  治疗 {2},{0}  {1}g  heal {2}
 ui.shop.hint,局内金币 {0},Run gold {0}
 ui.meta.title,局外成长（M 关闭）,Meta (M close)

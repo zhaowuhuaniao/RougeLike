@@ -56,6 +56,9 @@ namespace Rougelike.Screens
         private float _tweenTime;
         private bool _tweening;
 
+        /// <summary>True while a move tween is still running (used to buffer the next input).</summary>
+        public bool IsAnimating => _tweening;
+
         public static CombatView Create(Transform parent, RunState run, Palette palette, SpriteLibrary library)
         {
             var go = new GameObject("CombatView");
