@@ -7,7 +7,6 @@
   },
   "combat": {
     "playerHp": 26,
-    "playerAttack": 2,
     "playerDefense": 1,
     "playerMove": 1,
     "playerWeapon": "wp_sword",

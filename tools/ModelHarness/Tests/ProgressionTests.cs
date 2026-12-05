@@ -25,6 +25,10 @@ namespace Rougelike.ModelHarness
                 var hp = config.Find("hp");
                 if (hp == null) return "hp upgrade missing";
                 if (hp.Prices.Length != hp.MaxLevel) return "hp prices length mismatch";
+                var atk = config.Find("atk");
+                if (atk == null) return "atk upgrade missing";
+                if (atk.Stat != MetaBoosts.WeaponAttackStat)
+                    return $"atk stat '{atk.Stat}', expected '{MetaBoosts.WeaponAttackStat}'";
                 return config.UnlockPrices.ContainsKey("wp_bow") ? null : "wp_bow unlock price missing";
             });
 
@@ -94,7 +98,10 @@ private static void ShopTests()
                 });
                 var boosted = MetaBoosts.Apply(content.Config, meta, content.Progression);
                 if (boosted.Combat.PlayerHp != 30) return $"hp {boosted.Combat.PlayerHp}";
-                return boosted.Combat.PlayerAttack == 3 ? null : $"attack {boosted.Combat.PlayerAttack}";
+                // atk 2 级 / 每 2 级一步 = +1：加在武器攻击上，不再是角色属性。
+                return Math.Abs(boosted.Combat.WeaponAttackBonus - 1f) < 0.0001f
+                    ? null
+                    : $"weaponAttackBonus {boosted.Combat.WeaponAttackBonus}";
             });
 
             Check("combat.kill-awards-gold", () =>

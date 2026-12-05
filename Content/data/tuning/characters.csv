@@ -1,2 +1,2 @@
-﻿id,nameKey,descKey,icon,hp,attack,defense,move,bodyLength,segmentHp,startingWeapon
-default,character.player,character.player.desc,,26,2,1,1,2,8,wp_sword
+﻿id,nameKey,descKey,icon,hp,defense,move,bodyLength,segmentHp,startingWeapon
+default,character.player,character.player.desc,,26,1,1,2,8,wp_sword

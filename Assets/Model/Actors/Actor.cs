@@ -35,7 +35,13 @@ namespace Rougelike.Model
         public Cell Position { get; set; }
         public float Hp { get; private set; }
         public float MaxHp { get; }
+
+        /// <summary>
+        /// 攻击 base。玩家：当前武器 damage + 局外 WeaponAttackBonus（见 LevelBuilder）；
+        /// 敌人：units.json / game.json 的敌人攻击。装备攻击不进这里，走 <see cref="BonusAttack"/>。
+        /// </summary>
         public float Attack { get; }
+
         public float Defense { get; }
 
         public SnakeBody Body { get; }
@@ -77,7 +83,10 @@ namespace Rougelike.Model
         public float BonusAttack { get; private set; }
         public float BonusDefense { get; private set; }
 
-        /// <summary>有效攻防保留 float；只有最终伤害结算（<see cref="DamageAgainst"/>）才取整。</summary>
+        /// <summary>
+        /// 有效攻防保留 float；只有最终伤害结算（<see cref="DamageAgainst"/>）才取整。
+        /// 玩家：武器基础攻击 + 局外 WeaponAttackBonus + 装备攻击（BonusAttack）。
+        /// </summary>
         public float EffectiveAttack => Attack + BonusAttack;
         public float EffectiveDefense => Defense + BonusDefense;
 

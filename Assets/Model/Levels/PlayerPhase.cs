@@ -50,6 +50,7 @@ namespace Rougelike.Model
             var enemy = EnemyAt(target);
             if (enemy != null)
             {
+                // 近战与远程同源：Actor.EffectiveAttack = 武器基础攻击 + 局外加成 + 装备攻击。
                 var damage = _run.Player.DamageAgainst(enemy);
                 Emit(CombatEvent.Attack(_run.Player.Id, enemy.Id, target));
                 var applied = enemy.TakeDamage(damage);

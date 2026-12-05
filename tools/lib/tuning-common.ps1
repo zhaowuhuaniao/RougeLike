@@ -34,7 +34,6 @@ $script:Tables = @(
         (New-TuningColumn 'descKey' 'string' $false),
         (New-TuningColumn 'icon' 'path' $false),
         (New-TuningColumn 'hp' 'int' $false),
-        (New-TuningColumn 'attack' 'int' $false),
         (New-TuningColumn 'defense' 'int' $false),
         (New-TuningColumn 'move' 'int' $false),
         (New-TuningColumn 'bodyLength' 'int' $false),

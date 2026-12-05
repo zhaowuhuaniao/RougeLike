@@ -7,16 +7,23 @@ namespace Rougelike.Model
     /// <summary>
     /// 属于新的基于 Actor 的规则层的数值。它们位于 Content/data/game.json 的
     /// "combat" 下，因此调数值永远不用改代码。
-    /// 玩家六项属性全部是 float（百分比结算可能产生 52.5 / 2.9），
+    /// 玩家属性全部是 float（百分比结算可能产生 52.5 / 2.9），
     /// JSON 仍兼容原来的整数写法；行动点、体长节数等离散使用点在使用处取整。
+    /// 角色没有攻击力：攻击 = 当前武器 damage + WeaponAttackBonus（局外）+ 装备攻击加成，
+    /// 见 <see cref="LevelBuilder"/> 与 <see cref="Actor.EffectiveAttack"/>。
     /// </summary>
     public sealed class CombatConfig
     {
         public float PlayerHp = 26f;
-        public float PlayerAttack = 2f;
         public float PlayerDefense = 1f;
         public float PlayerMove = 1f;
         public string PlayerWeapon = "wp_sword";
+
+        /// <summary>
+        /// 局外攻击加成：直接加在武器基础攻击上（武器攻击 +1/级），
+        /// 不进 <see cref="CharacterStats"/>。JSON key 为 weaponAttackBonus，可省略，默认 0。
+        /// </summary>
+        public float WeaponAttackBonus = 0f;
 
         public int EnemyHp = 6;
         public int EnemyAttack = 2;
@@ -39,12 +46,13 @@ namespace Rougelike.Model
             if (root == null) return new CombatConfig();
             return new CombatConfig
             {
-                // 六项玩家属性都用 float 读取：int JSON（26）与小数 JSON（52.5）都能解析。
+                // 玩家属性都用 float 读取：int JSON（26）与小数 JSON（52.5）都能解析。
                 PlayerHp = ReadFloat(root, "playerHp", 26f),
-                PlayerAttack = ReadFloat(root, "playerAttack", 2f),
                 PlayerDefense = ReadFloat(root, "playerDefense", 1f),
                 PlayerMove = ReadFloat(root, "playerMove", 1f),
                 PlayerWeapon = root.GetString("playerWeapon", "wp_sword"),
+                // 可选字段：旧 game.json 没有这一项时按 0 处理。
+                WeaponAttackBonus = ReadFloat(root, "weaponAttackBonus", 0f),
                 EnemyHp = root.GetInt("enemyHp", 6),
                 EnemyAttack = root.GetInt("enemyAttack", 2),
                 EnemyDefense = root.GetInt("enemyDefense", 0),
@@ -74,13 +82,13 @@ namespace Rougelike.Model
         {
             return new JsonObject
             {
-                // 六项都写成 double：JsonObject.GetDouble 识别 int/long/double/string，float 值会走 fallback。
+                // 玩家属性都写成 double：JsonObject.GetDouble 识别 int/long/double/string，float 值会走 fallback。
                 // 整数值仍序列化成 26，现有 int JSON 与 CSV 数值表不需要迁移。
                 ["playerHp"] = (double)PlayerHp,
-                ["playerAttack"] = (double)PlayerAttack,
                 ["playerDefense"] = (double)PlayerDefense,
                 ["playerMove"] = (double)PlayerMove,
                 ["playerWeapon"] = PlayerWeapon,
+                ["weaponAttackBonus"] = (double)WeaponAttackBonus,
                 ["enemyHp"] = EnemyHp,
                 ["enemyAttack"] = EnemyAttack,
                 ["enemyDefense"] = EnemyDefense,
@@ -98,8 +106,8 @@ namespace Rougelike.Model
             if (PlayerHp < 1f || PlayerHp > 999f)
                 return $"combat.playerHp must be 1..999 (got {Number(PlayerHp)})";
             if (EnemyHp < 1 || EnemyHp > 999) return $"combat.enemyHp must be 1..999 (got {EnemyHp})";
-            if (PlayerAttack < 0f || PlayerAttack > 99f)
-                return $"combat.playerAttack must be 0..99 (got {Number(PlayerAttack)})";
+            if (WeaponAttackBonus < 0f || WeaponAttackBonus > 99f)
+                return $"combat.weaponAttackBonus must be 0..99 (got {Number(WeaponAttackBonus)})";
             if (EnemyAttack < 0 || EnemyAttack > 99) return $"combat.enemyAttack must be 0..99 (got {EnemyAttack})";
             if (PlayerDefense < 0f || PlayerDefense > 99f)
                 return $"combat.playerDefense must be 0..99 (got {Number(PlayerDefense)})";

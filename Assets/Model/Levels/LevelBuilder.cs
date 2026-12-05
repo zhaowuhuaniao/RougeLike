@@ -27,15 +27,24 @@ namespace Rougelike.Model
             var totalLength = bodyLength > 0 ? bodyLength : Math.Max(1, (int)Math.Floor(combat.BodyLength));
             var body = RunCarry.Rebuild(board, new Cell(level.PlayerX, level.PlayerY), combat.SegmentHp, totalLength, segmentEquipment);
 
+            // 角色没有独立攻击力：武器 damage 是攻击 base，局外加成再加在它上面。
+            // 找不到武器时用 1 点基础攻击保底（武器表校验要求 damage >= 1），
+            // 这样旧内容或缺失引用不会让玩家完全打不出伤害。
+            WeaponState playerWeapon = null;
+            var weaponDamage = 1;
+            if (weapons != null && weapons.TryGet(combat.PlayerWeapon, out var playerDef))
+            {
+                weaponDamage = playerDef.Damage;
+                playerWeapon = new WeaponState(playerDef);
+            }
+
+            var playerAttack = weaponDamage + combat.WeaponAttackBonus;
             var player = new Actor("player", ActorKind.Player,
-                new Cell(level.PlayerX, level.PlayerY), startHp > 0f ? startHp : combat.PlayerHp, combat.PlayerAttack, combat.PlayerDefense,
+                new Cell(level.PlayerX, level.PlayerY), startHp > 0f ? startHp : combat.PlayerHp, playerAttack, combat.PlayerDefense,
                 body);
             // 装备 id 已随身体节带过来，这里重建被动加成，保证跨关后攻防立即生效。
+            // 装备攻击进 BonusAttack，由 Actor.EffectiveAttack 与武器攻击相加。
             player.RecomputeEquipment(equipment);
-
-            WeaponState playerWeapon = null;
-            if (weapons != null && weapons.TryGet(combat.PlayerWeapon, out var playerDef))
-                playerWeapon = new WeaponState(playerDef);
 
             var enemies = new List<Actor>();
             var index = 0;

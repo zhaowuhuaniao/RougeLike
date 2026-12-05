@@ -42,7 +42,7 @@
 
 | 文件 | 列 |
 |---|---|
-| `characters.csv` | `id,nameKey,descKey,icon,hp,attack,defense,move,bodyLength,segmentHp,startingWeapon` |
+| `characters.csv` | `id,nameKey,descKey,icon,hp,defense,move,bodyLength,segmentHp,startingWeapon` |
 | `units.csv` | `id,nameKey,descKey,icon,hp,attack,weapon,size,moveSpeed,recovery,behavior` |
 | `weapons.csv` | `id,nameKey,descKey,icon,kind,damage,cooldown,range,firePattern,bulletCount,bulletType,pierce,playerCellsPerTurn` |
 | `items.csv` | `id,nameKey,descKey,icon,kind,amount,durationTurns` |
@@ -246,3 +246,4 @@
 | 45 | 七张宽表 `Content/data/tuning/*.csv`（角色/单位/武器/道具/装备/全局/图鉴）+ 双向同步 | 完成 |
 | 46 | 最大生命 float 结算（示例 52.5），苹果仍只回当前 HP；自检 117 条 | 完成 |
 | 47 | 六项属性统一 float 公式（百分比加法叠加），离散使用处 floor/伤害取整；自检 121 条 | 完成 |
+| 48 | 攻击力改由武器 damage 提供，局外 atk 变为武器加成；自检 125 条 | 完成 |

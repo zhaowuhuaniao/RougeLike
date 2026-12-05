@@ -54,7 +54,6 @@ function Get-ExportRows($Table) {
                 descKey        = Get-JsonOptionalString $character 'descKey'
                 icon           = Get-JsonOptionalString $character 'icon'
                 hp             = Get-JsonRequiredValue $combat 'playerHp' 'game.json combat'
-                attack         = Get-JsonRequiredValue $combat 'playerAttack' 'game.json combat'
                 defense        = Get-JsonRequiredValue $combat 'playerDefense' 'game.json combat'
                 move           = Get-JsonRequiredValue $combat 'playerMove' 'game.json combat'
                 bodyLength     = Get-JsonRequiredValue $combat 'bodyLength' 'game.json combat'

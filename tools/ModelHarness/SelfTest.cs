@@ -35,6 +35,7 @@ namespace Rougelike.ModelHarness
             ActorTests();
             SnakeBodyTests();
             WeaponTests();
+            WeaponAttackTests();
             EnemyTests();
             LevelDataTests();
             ProgressionTests();

@@ -38,20 +38,24 @@ namespace Rougelike.Model
             return cells;
         }
 
-        /// <summary>沿某个角度发射一发子弹（单位：度，0 = 向右，90 = 向上）。</summary>
+        /// <summary>
+        /// 沿某个角度发射一发子弹（单位：度，0 = 向右，90 = 向上）。
+        /// damage 可选：玩家子弹传“玩家有效攻击”（武器基础攻击 + 局外/装备加成），
+        /// 不传则回落到武器自己的 damage；敌人武器仍用 weapon.Damage。
+        /// </summary>
         public static int FireVector(RunState run, Cell start, double angleDegrees, WeaponDef weapon,
-            Action<Actor, int> onHit = null)
+            Action<Actor, int> onHit = null, int? damage = null)
         {
             var radians = angleDegrees * Math.PI / 180.0;
             var cells = TraceVector(run.Board, start, Math.Cos(radians), Math.Sin(radians), weapon.Range);
-            return Resolve(run, cells, weapon, onHit);
+            return Resolve(run, cells, weapon, onHit, damage ?? weapon.Damage);
         }
 
         public static int Fire(RunState run, Cell start, Direction direction, WeaponDef weapon,
-            Action<Actor, int> onHit = null)
-            => FireVector(run, start, AngleOf(direction), weapon, onHit);
+            Action<Actor, int> onHit = null, int? damage = null)
+            => FireVector(run, start, AngleOf(direction), weapon, onHit, damage);
 
-public static PlayerBullet Spawn(Cell start, double angleDegrees, WeaponDef weapon)
+public static PlayerBullet Spawn(Cell start, double angleDegrees, WeaponDef weapon, int? damage = null)
         {
             var radians = angleDegrees * Math.PI / 180.0;
             var cos = Math.Cos(radians);
@@ -65,7 +69,7 @@ public static PlayerBullet Spawn(Cell start, double angleDegrees, WeaponDef weap
                 Position = start,
                 Dx = dx,
                 Dy = dy,
-                Damage = weapon.Damage,
+                Damage = damage ?? weapon.Damage,
                 Pierce = weapon.Pierce,
                 RangeLeft = weapon.Range,
                 Speed = Math.Max(1, weapon.PlayerCellsPerTurn)
@@ -84,9 +88,9 @@ public static PlayerBullet Spawn(Cell start, double angleDegrees, WeaponDef weap
         }
 
         private static int Resolve(RunState run, List<Cell> cells, WeaponDef weapon,
-            Action<Actor, int> onHit)
+            Action<Actor, int> onHit, int damage)
         {
-            if (weapon.Bullet == BulletType.Chain) return ResolveChain(run, cells, weapon, onHit);
+            if (weapon.Bullet == BulletType.Chain) return ResolveChain(run, cells, weapon, onHit, damage);
 
             var hits = 0;
             var remainingPierce = weapon.Bullet == BulletType.Laser ? int.MaxValue : weapon.Pierce;
@@ -97,7 +101,7 @@ public static PlayerBullet Spawn(Cell start, double angleDegrees, WeaponDef weap
                 var enemy = EnemyAt(run, cell);
                 if (enemy == null || !hitOnce.Add(enemy)) continue;
 
-                var applied = enemy.TakeDamage(weapon.Damage);
+                var applied = enemy.TakeDamage(damage);
                 // 回调与战斗事件仍使用整数伤害；当前 HP 的小数部分只保留在 Actor 里。
                 onHit?.Invoke(enemy, (int)Math.Round(applied, MidpointRounding.AwayFromZero));
                 hits++;
@@ -108,7 +112,7 @@ public static PlayerBullet Spawn(Cell start, double angleDegrees, WeaponDef weap
         }
 
         private static int ResolveChain(RunState run, List<Cell> cells, WeaponDef weapon,
-            Action<Actor, int> onHit)
+            Action<Actor, int> onHit, int damage)
         {
             Actor current = null;
             foreach (var cell in cells)
@@ -123,7 +127,7 @@ public static PlayerBullet Spawn(Cell start, double angleDegrees, WeaponDef weap
             var jumps = Math.Max(1, weapon.ChainCount);
             while (current != null && hits < jumps && hit.Add(current))
             {
-                var applied = current.TakeDamage(weapon.Damage);
+                var applied = current.TakeDamage(damage);
                 onHit?.Invoke(current, (int)Math.Round(applied, MidpointRounding.AwayFromZero));
                 hits++;
                 current = NearestEnemy(run, current.Position, weapon.ChainRadius, hit);

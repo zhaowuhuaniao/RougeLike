@@ -70,7 +70,6 @@ function Invoke-Apply {
     }
     $combat = $script:Game.combat
     Set-JsonPropertyIfPresent $combat 'playerHp' $characterRow.hp
-    Set-JsonPropertyIfPresent $combat 'playerAttack' $characterRow.attack
     Set-JsonPropertyIfPresent $combat 'playerDefense' $characterRow.defense
     Set-JsonPropertyIfPresent $combat 'playerMove' $characterRow.move
     Set-JsonPropertyIfPresent $combat 'bodyLength' $characterRow.bodyLength
@@ -200,7 +199,6 @@ function Invoke-Verify {
     Add-Mismatch $mismatches $file $id 'descKey' $characterRow.descKey $character 'descKey'
     Add-Mismatch $mismatches $file $id 'icon' $characterRow.icon $character 'icon'
     Add-Mismatch $mismatches $file $id 'hp' $characterRow.hp $combat 'playerHp'
-    Add-Mismatch $mismatches $file $id 'attack' $characterRow.attack $combat 'playerAttack'
     Add-Mismatch $mismatches $file $id 'defense' $characterRow.defense $combat 'playerDefense'
     Add-Mismatch $mismatches $file $id 'move' $characterRow.move $combat 'playerMove'
     Add-Mismatch $mismatches $file $id 'bodyLength' $characterRow.bodyLength $combat 'bodyLength'

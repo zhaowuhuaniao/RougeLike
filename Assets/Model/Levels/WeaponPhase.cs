@@ -15,6 +15,9 @@ namespace Rougelike.Model
 
             weapon.Consume();
             var fired = 0;
+            // 远程和近战用同一个攻击来源：武器基础攻击 + 局外 + 装备。
+            // 如果这里直接用 weapon.Damage，装备与局外加成就只对近战生效。
+            var damage = PlayerBulletDamage();
             var perAngle = weapon.Def.Pattern == FirePattern.Burst ? weapon.Def.BulletCount : 1;
             foreach (var angle in FireAngles(weapon.Def, _run.Player.Facing))
             {
@@ -24,17 +27,24 @@ namespace Rougelike.Model
                     Emit(CombatEvent.ShotFired(_run.Player.Id, _run.Player.Position, ShotTargetCell(angle)));
                     if (weapon.Def.Bullet == BulletType.Projectile)
                     {
-                        _run.PlayerBullets.Add(BulletResolver.Spawn(_run.Player.Position, angle, weapon.Def));
+                        _run.PlayerBullets.Add(BulletResolver.Spawn(_run.Player.Position, angle, weapon.Def, damage));
                     }
                     else
                     {
-                        BulletResolver.FireVector(_run, _run.Player.Position, angle, weapon.Def, OnPlayerBulletHit);
+                        BulletResolver.FireVector(_run, _run.Player.Position, angle, weapon.Def, OnPlayerBulletHit, damage);
                     }
                     fired++;
                 }
             }
             return fired;
         }
+
+        /// <summary>
+        /// 玩家子弹伤害 = 玩家有效攻击（武器 damage + 局外 WeaponAttackBonus + 装备 BonusAttack）。
+        /// 伤害是整数，和近战最终结算一样在 0.5 处远离零取整，最低 1 点。
+        /// </summary>
+        private int PlayerBulletDamage()
+            => Math.Max(1, (int)Math.Round(_run.Player.EffectiveAttack, MidpointRounding.AwayFromZero));
 
         /// <summary>开火事件里的“朝哪格”：沿射线方向能到达的最后一格。</summary>
         private Cell ShotTargetCell(double angle)

@@ -10,7 +10,7 @@
     },
     {
       "id": "atk",
-      "stat": "playerAttack",
+      "stat": "weaponAttack",
       "perLevel": 1,
       "levelsPerStep": 2,
       "maxLevel": 6,

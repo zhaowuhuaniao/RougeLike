@@ -10,7 +10,7 @@ namespace Rougelike.Model
     /// </summary>
     public static class SkirmishLevel
     {
-        public static RunState Create(GameConfig config, int seed, int enemyCount = 1)
+        public static RunState Create(GameConfig config, int seed, int enemyCount = 1, WeaponDatabase weapons = null)
         {
             if (config == null) throw new ArgumentNullException(nameof(config));
             var combat = config.Combat ?? new CombatConfig();
@@ -30,8 +30,18 @@ namespace Rougelike.Model
             for (var i = 0; i < totalLength - 1; i++)
                 segments.Add(new Segment(new Cell(2 - (i + 1), lane), Direction.Right, combat.SegmentHp));
 
+            // 与 LevelBuilder 同一套攻击语义：武器 damage + 局外加成；
+            // 找不到武器时用 1 点基础攻击保底（本测试关卡默认不传武器表）。
+            WeaponState playerWeapon = null;
+            var weaponDamage = 1;
+            if (weapons != null && weapons.TryGet(combat.PlayerWeapon, out var playerDef))
+            {
+                weaponDamage = playerDef.Damage;
+                playerWeapon = new WeaponState(playerDef);
+            }
+
             var player = new Actor("player", ActorKind.Player,
-                new Cell(2, lane), combat.PlayerHp, combat.PlayerAttack, combat.PlayerDefense,
+                new Cell(2, lane), combat.PlayerHp, weaponDamage + combat.WeaponAttackBonus, combat.PlayerDefense,
                 new SnakeBody(segments));
 
             var enemies = new List<Actor>();
@@ -43,7 +53,7 @@ namespace Rougelike.Model
                     new Cell(x, lane), combat.EnemyHp, combat.EnemyAttack, combat.EnemyDefense));
             }
 
-            return new RunState(board, player, enemies, seed, combat);
+            return new RunState(board, player, enemies, seed, combat, playerWeapon);
         }
     }
 }

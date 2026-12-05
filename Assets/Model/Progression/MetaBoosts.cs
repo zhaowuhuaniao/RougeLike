@@ -6,18 +6,25 @@ namespace Rougelike.Model
     /// <summary>
     /// 把永久局外成长应用到基础战斗数值的副本上。基础
     /// Content 永远不会被改动，因此 --simulate（不使用局外加成）保持可复现。
-    /// 局外升级走 <see cref="CharacterSheet"/> 的 modifier 管线，优先级固定最高。
+    /// 角色属性走 <see cref="CharacterSheet"/> 的 modifier 管线，优先级固定最高；
+    /// 攻击不是角色属性：atk 升级累加到 <see cref="CombatConfig.WeaponAttackBonus"/>，
+    /// 之后由 LevelBuilder 写进“武器基础攻击 + 局外加成”。
     /// </summary>
     public static class MetaBoosts
     {
         /// <summary>局外成长 modifier 的优先级：数值最大，按升序结算时最后生效。</summary>
         public const int MetaBoostPriority = 1000;
 
-        /// <summary>progression.json 的 stat 字符串 → CharacterStat。attackRange 不在表里，保持跳过。</summary>
+        /// <summary>新数据使用的攻击升级 stat：加在武器攻击上，不是 CharacterStat。</summary>
+        public const string WeaponAttackStat = "weaponAttack";
+
+        /// <summary>旧存档/旧数据里的攻击升级 stat；读取时兼容，语义同样是加武器攻击。</summary>
+        public const string LegacyWeaponAttackStat = "playerAttack";
+
+        /// <summary>progression.json 的 stat 字符串 → CharacterStat。weaponAttack / attackRange 不进这张表。</summary>
         private static readonly Dictionary<string, CharacterStat> StatMap = new Dictionary<string, CharacterStat>(StringComparer.Ordinal)
         {
             ["playerHp"] = CharacterStat.MaxHp,
-            ["playerAttack"] = CharacterStat.Attack,
             ["playerDefense"] = CharacterStat.Defense,
             ["playerMove"] = CharacterStat.Move,
             ["bodyLength"] = CharacterStat.BodyLength,
@@ -29,15 +36,15 @@ namespace Rougelike.Model
             if (baseConfig == null) throw new ArgumentNullException(nameof(baseConfig));
             var combat = Clone(baseConfig.Combat ?? new CombatConfig());
 
-            // 1) 把玩家基础值映射成 CharacterStats，2) 每条已购升级转成 modifier，
-            // 3) 结算后写回副本。其余字段的复制逻辑保持不变。
+            // 1) 把玩家基础属性映射成 CharacterStats，2) 每条已购升级转成 modifier，
+            // 3) 结算后写回副本。攻击单独累加到武器加成，不经过属性表。
             var resolved = CreateSheet(combat, meta, progression).Resolve();
             combat.PlayerHp = resolved.MaxHp;
-            combat.PlayerAttack = resolved.Attack;
             combat.PlayerDefense = resolved.Defense;
             combat.PlayerMove = resolved.Move;
             combat.BodyLength = resolved.BodyLength;
             combat.SegmentHp = resolved.SegmentHp;
+            combat.WeaponAttackBonus += WeaponAttackFrom(meta, progression);
 
             return new GameConfig
             {
@@ -57,7 +64,8 @@ namespace Rougelike.Model
         /// <summary>
         /// 用 CombatConfig 的玩家基础值组装一套属性表，并把每个已购升级转成
         /// 一条 StatModifier：Flat = perLevel * steps，Priority = 1000，Source = upgrade.Id。
-        /// attackRange 仍缺少范围系统，保持跳过（不产生 modifier）。
+        /// weaponAttack（及兼容的旧 playerAttack）、attackRange 不产生 modifier：
+        /// 前者直接写武器攻击，后者仍缺少范围系统。
         /// </summary>
         public static CharacterSheet CreateSheet(CombatConfig baseCombat, MetaProgression meta, ProgressionConfig progression)
         {
@@ -65,7 +73,6 @@ namespace Rougelike.Model
 
             var sheet = new CharacterSheet(new CharacterStats(
                 maxHp: baseCombat.PlayerHp,
-                attack: baseCombat.PlayerAttack,
                 defense: baseCombat.PlayerDefense,
                 move: baseCombat.PlayerMove,
                 bodyLength: baseCombat.BodyLength,
@@ -78,7 +85,7 @@ namespace Rougelike.Model
                 var level = meta.LevelOf(upgrade.Id);
                 if (level <= 0) continue;
                 if (string.IsNullOrEmpty(upgrade.Stat) || !StatMap.TryGetValue(upgrade.Stat, out var stat))
-                    continue; // attackRange 暂时忽略
+                    continue; // weaponAttack / attackRange 不走属性表
 
                 var steps = upgrade.LevelsPerStep <= 0 ? level : level / upgrade.LevelsPerStep;
                 sheet.Add(new StatModifier(
@@ -91,15 +98,35 @@ namespace Rougelike.Model
             return sheet;
         }
 
+        /// <summary>
+        /// 已购攻击升级带来的武器攻击加成：新 stat 是 weaponAttack，
+        /// 旧数据/旧存档仍可能写 playerAttack，两者都按同一语义累加。
+        /// </summary>
+        public static float WeaponAttackFrom(MetaProgression meta, ProgressionConfig progression)
+        {
+            if (meta == null || progression == null) return 0f;
+
+            var bonus = 0f;
+            foreach (var upgrade in progression.Upgrades)
+            {
+                if (upgrade.Stat != WeaponAttackStat && upgrade.Stat != LegacyWeaponAttackStat) continue;
+                var level = meta.LevelOf(upgrade.Id);
+                if (level <= 0) continue;
+                var steps = upgrade.LevelsPerStep <= 0 ? level : level / upgrade.LevelsPerStep;
+                bonus += upgrade.PerLevel * steps;
+            }
+            return bonus;
+        }
+
         private static CombatConfig Clone(CombatConfig source)
         {
             return new CombatConfig
             {
                 PlayerHp = source.PlayerHp,
-                PlayerAttack = source.PlayerAttack,
                 PlayerDefense = source.PlayerDefense,
                 PlayerMove = source.PlayerMove,
                 PlayerWeapon = source.PlayerWeapon,
+                WeaponAttackBonus = source.WeaponAttackBonus,
                 EnemyHp = source.EnemyHp,
                 EnemyAttack = source.EnemyAttack,
                 EnemyDefense = source.EnemyDefense,

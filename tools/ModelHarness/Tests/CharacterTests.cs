@@ -8,48 +8,50 @@ namespace Rougelike.ModelHarness
     public static partial class SelfTest
     {
         /// <summary>
-        /// 角色基础属性 + 优先级 StatModifier 管线。检查全部调用正式代码路径，
-        /// 并用一份冻结的旧 switch 实现做“行为逐字一致”的对照。
+        /// 角色基础属性 + 优先级 StatModifier 管线。角色没有攻击力：
+        /// 攻击属于武器（武器基础攻击 + 局外/装备加成），这里只覆盖剩余五项。
+        /// 检查全部调用正式代码路径，并用一份冻结的旧 switch 实现做“行为逐字一致”的对照。
         /// </summary>
         private static void CharacterTests()
         {
             Check("character.base-stats-resolve", () =>
             {
-                var baseStats = new CharacterStats(maxHp: 26, attack: 2, defense: 1, move: 1, bodyLength: 2, segmentHp: 8);
+                var baseStats = new CharacterStats(maxHp: 26, defense: 1, move: 1, bodyLength: 2, segmentHp: 8);
                 var resolved = new CharacterSheet(baseStats).Resolve();
-                if (!resolved.Equals(baseStats)) return $"resolved {resolved.MaxHp}/{resolved.Attack}/{resolved.Defense}/{resolved.Move}/{resolved.BodyLength}/{resolved.SegmentHp}";
+                if (!resolved.Equals(baseStats))
+                    return $"resolved {resolved.MaxHp}/{resolved.Defense}/{resolved.Move}/{resolved.BodyLength}/{resolved.SegmentHp}";
 
                 // 不可变值对象：With 返回新实例，原实例与其余字段都不受影响。
-                var bumped = baseStats.With(CharacterStat.Attack, 9);
-                if (baseStats.Attack != 2) return $"With mutated the original attack to {baseStats.Attack}";
-                if (bumped.Attack != 9) return $"With attack {bumped.Attack}";
-                if (!bumped.WithAttack(2).Equals(baseStats)) return "With helpers disagree";
+                var bumped = baseStats.With(CharacterStat.Defense, 9);
+                if (baseStats.Defense != 1) return $"With mutated the original defense to {baseStats.Defense}";
+                if (bumped.Defense != 9) return $"With defense {bumped.Defense}";
+                if (!bumped.WithDefense(1).Equals(baseStats)) return "With helpers disagree";
                 if (baseStats.WithMaxHp(30).MaxHp != 30) return "WithMaxHp did not replace max hp";
-                return bumped.MaxHp == 26 && bumped.Defense == 1 ? null : "With dropped other fields";
+                return bumped.MaxHp == 26 && bumped.SegmentHp == 8 ? null : "With dropped other fields";
             });
 
             Check("character.flat-modifier-adds", () =>
             {
-                var sheet = new CharacterSheet(new CharacterStats(attack: 2));
-                sheet.Add(new StatModifier(CharacterStat.Attack, flat: 5, source: "test.flat"));
+                var sheet = new CharacterSheet(new CharacterStats(defense: 2));
+                sheet.Add(new StatModifier(CharacterStat.Defense, flat: 5, source: "test.flat"));
                 var resolved = sheet.Resolve();
-                return resolved.Attack == 7 ? null : $"attack {resolved.Attack}, expected 7";
+                return resolved.Defense == 7 ? null : $"defense {resolved.Defense}, expected 7";
             });
 
             Check("character.percent-modifier", () =>
             {
-                // 六项属性同一公式：先加 Flat，再乘 (1 + ΣPercent)。
-                var sheet = new CharacterSheet(new CharacterStats(attack: 10));
-                sheet.Add(new StatModifier(CharacterStat.Attack, flat: 5, priority: 0, source: "test.flat"));
-                sheet.Add(new StatModifier(CharacterStat.Attack, percent: 0.1f, priority: 1000, source: "test.percent"));
+                // 五项属性同一公式：先加 Flat，再乘 (1 + ΣPercent)。
+                var sheet = new CharacterSheet(new CharacterStats(defense: 10));
+                sheet.Add(new StatModifier(CharacterStat.Defense, flat: 5, priority: 0, source: "test.flat"));
+                sheet.Add(new StatModifier(CharacterStat.Defense, percent: 0.1f, priority: 1000, source: "test.percent"));
 
                 // 先加 Flat：10 + 5 = 15；再乘 1.1 = 16.5。属性保留 float、不取整，
                 // 所以结果是 16.5（旧版 int 会四舍五入成 17；现在只有伤害结算才取整）。
                 // 如果先乘后加会得到 16，所以这条同时锁住运算次序。
                 var resolved = sheet.Resolve();
-                return Math.Abs(resolved.Attack - 16.5f) < 0.0001f
+                return Math.Abs(resolved.Defense - 16.5f) < 0.0001f
                     ? null
-                    : $"attack {resolved.Attack}, expected 16.5";
+                    : $"defense {resolved.Defense}, expected 16.5";
             });
 
             Check("character.max-hp-fractional", () =>
@@ -87,15 +89,16 @@ namespace Rougelike.ModelHarness
 
             Check("combat.player-hp-json-roundtrip", () =>
             {
-                // 六项玩家属性都允许小数；int JSON（现有 Content）与 float JSON 都要能读。
+                // 玩家属性都允许小数；int JSON（现有 Content）与 float JSON 都要能读。
+                // 攻击不进玩家属性，而是独立的 weaponAttackBonus（可省略，默认 0）。
                 var config = new CombatConfig
                 {
                     PlayerHp = 52.5f,
-                    PlayerAttack = 2.5f,
                     PlayerDefense = 1.5f,
                     PlayerMove = 1.9f,
                     BodyLength = 2.9f,
-                    SegmentHp = 8.5f
+                    SegmentHp = 8.5f,
+                    WeaponAttackBonus = 1.5f
                 };
                 var error = config.Validate();
                 if (error != null) return error;
@@ -103,8 +106,6 @@ namespace Rougelike.ModelHarness
                 var parsed = CombatConfig.FromJson(config.ToJson());
                 if (Math.Abs(parsed.PlayerHp - 52.5f) >= 0.0001f)
                     return $"roundtrip playerHp {parsed.PlayerHp}, expected 52.5";
-                if (Math.Abs(parsed.PlayerAttack - 2.5f) >= 0.0001f)
-                    return $"roundtrip playerAttack {parsed.PlayerAttack}, expected 2.5";
                 if (Math.Abs(parsed.PlayerDefense - 1.5f) >= 0.0001f)
                     return $"roundtrip playerDefense {parsed.PlayerDefense}, expected 1.5";
                 if (Math.Abs(parsed.PlayerMove - 1.9f) >= 0.0001f)
@@ -113,34 +114,35 @@ namespace Rougelike.ModelHarness
                     return $"roundtrip bodyLength {parsed.BodyLength}, expected 2.9";
                 if (Math.Abs(parsed.SegmentHp - 8.5f) >= 0.0001f)
                     return $"roundtrip segmentHp {parsed.SegmentHp}, expected 8.5";
+                if (Math.Abs(parsed.WeaponAttackBonus - 1.5f) >= 0.0001f)
+                    return $"roundtrip weaponAttackBonus {parsed.WeaponAttackBonus}, expected 1.5";
 
-                // 现有 Content 里的 int JSON 写法仍要能读（六项齐全）。
+                // 现有 Content 里的 int JSON 写法仍要能读（五项齐全）；weaponAttackBonus 可省略。
                 var legacy = CombatConfig.FromJson(new JsonObject
                 {
                     ["playerHp"] = 26,
-                    ["playerAttack"] = 2,
                     ["playerDefense"] = 1,
                     ["playerMove"] = 1,
                     ["bodyLength"] = 2,
                     ["segmentHp"] = 8
                 });
                 return Math.Abs(legacy.PlayerHp - 26f) < 0.0001f
-                    && Math.Abs(legacy.PlayerAttack - 2f) < 0.0001f
                     && Math.Abs(legacy.PlayerDefense - 1f) < 0.0001f
                     && Math.Abs(legacy.PlayerMove - 1f) < 0.0001f
                     && Math.Abs(legacy.BodyLength - 2f) < 0.0001f
                     && Math.Abs(legacy.SegmentHp - 8f) < 0.0001f
+                    && Math.Abs(legacy.WeaponAttackBonus) < 0.0001f
                     ? null
-                    : $"legacy stats {legacy.PlayerHp}/{legacy.PlayerAttack}/{legacy.PlayerDefense}/"
-                        + $"{legacy.PlayerMove}/{legacy.BodyLength}/{legacy.SegmentHp}, expected 26/2/1/1/2/8";
+                    : $"legacy stats {legacy.PlayerHp}/{legacy.PlayerDefense}/{legacy.PlayerMove}/"
+                        + $"{legacy.BodyLength}/{legacy.SegmentHp}/{legacy.WeaponAttackBonus}, expected 26/1/1/2/8/0";
             });
 
             Check("character.priority-order-is-stable", () =>
             {
-                var sheet = new CharacterSheet(new CharacterStats(attack: 10));
-                sheet.Add(new StatModifier(CharacterStat.Attack, flat: 2, priority: 100, source: "late"));
-                sheet.Add(new StatModifier(CharacterStat.Attack, flat: 1, priority: -10, source: "early-a"));
-                sheet.Add(new StatModifier(CharacterStat.Attack, flat: 3, priority: -10, source: "early-b"));
+                var sheet = new CharacterSheet(new CharacterStats(defense: 10));
+                sheet.Add(new StatModifier(CharacterStat.Defense, flat: 2, priority: 100, source: "late"));
+                sheet.Add(new StatModifier(CharacterStat.Defense, flat: 1, priority: -10, source: "early-a"));
+                sheet.Add(new StatModifier(CharacterStat.Defense, flat: 3, priority: -10, source: "early-b"));
 
                 // 高优先级最后结算；同优先级保持加入顺序。
                 var order = sheet.Modifiers;
@@ -152,19 +154,17 @@ namespace Rougelike.ModelHarness
                 var first = sheet.Resolve();
                 var second = sheet.Resolve();
                 if (!first.Equals(second)) return "repeated Resolve is not deterministic";
-                return first.Attack == 16 ? null : $"attack {first.Attack}, expected 16";
+                return first.Defense == 16 ? null : $"defense {first.Defense}, expected 16";
             });
 
             Check("character.negative-modifiers-clamp", () =>
             {
-                var sheet = new CharacterSheet(new CharacterStats(maxHp: 5, attack: 3, defense: 1, move: 2, bodyLength: 2, segmentHp: 4));
+                var sheet = new CharacterSheet(new CharacterStats(maxHp: 5, defense: 1, move: 2, bodyLength: 2, segmentHp: 4));
                 sheet.Add(new StatModifier(CharacterStat.MaxHp, flat: -100, source: "test.curse"));
-                sheet.Add(new StatModifier(CharacterStat.Attack, flat: -100, source: "test.curse"));
                 sheet.Add(new StatModifier(CharacterStat.Defense, flat: -100, source: "test.curse"));
 
                 var resolved = sheet.Resolve();
                 if (resolved.MaxHp != 1) return $"hp {resolved.MaxHp}, expected floor 1";
-                if (resolved.Attack != 0) return $"attack {resolved.Attack}, expected floor 0";
                 if (resolved.Defense != 0) return $"defense {resolved.Defense}, expected floor 0";
                 return resolved.Move == 2 && resolved.BodyLength == 2 && resolved.SegmentHp == 4
                     ? null
@@ -176,8 +176,9 @@ namespace Rougelike.ModelHarness
                 var content = ContentBundle.Load(_contentRootForTests, out var error);
                 if (content == null) return error;
 
-                // 用现有 progression.json 的真实条目：hp +6、atk +2、def +0（等级不够一步）、
-                // bodyLength +2、attackRange 跳过。
+                // 用现有 progression.json 的真实条目：hp +6、def +0（等级不够一步）、
+                // bodyLength +2、attackRange 跳过；atk 不再生成角色属性 modifier，
+                // 而是写进 combat.weaponAttackBonus（4 级 / 每 2 级一步 = +2）。
                 var meta = MetaProgression.FromJson(new JsonObject
                 {
                     ["upgrades"] = new JsonObject
@@ -191,8 +192,8 @@ namespace Rougelike.ModelHarness
                 });
 
                 var sheet = MetaBoosts.CreateSheet(content.Config.Combat, meta, content.Progression);
-                var expectedSources = new[] { "hp", "atk", "def", "bodyLength" };
-                var expectedFlats = new[] { 6, 2, 0, 2 };
+                var expectedSources = new[] { "hp", "def", "bodyLength" };
+                var expectedFlats = new[] { 6, 0, 2 };
                 if (sheet.Modifiers.Count != expectedSources.Length)
                     return $"modifiers {sheet.Modifiers.Count}, expected {expectedSources.Length}";
                 for (var i = 0; i < expectedSources.Length; i++)
@@ -208,14 +209,13 @@ namespace Rougelike.ModelHarness
 
                 var resolved = sheet.Resolve();
                 var boosted = MetaBoosts.Apply(content.Config, meta, content.Progression);
-                if (boosted.Combat.PlayerHp != 32 || boosted.Combat.PlayerAttack != 4
+                if (boosted.Combat.PlayerHp != 32 || Math.Abs(boosted.Combat.WeaponAttackBonus - 2f) > 0.0001f
                     || boosted.Combat.PlayerDefense != 1 || boosted.Combat.PlayerMove != 1
                     || boosted.Combat.BodyLength != 4 || boosted.Combat.SegmentHp != 8)
-                    return $"resolved {boosted.Combat.PlayerHp}/{boosted.Combat.PlayerAttack}/{boosted.Combat.PlayerDefense}/"
-                        + $"{boosted.Combat.PlayerMove}/{boosted.Combat.BodyLength}/{boosted.Combat.SegmentHp}, expected 32/4/1/1/4/8";
+                    return $"resolved {boosted.Combat.PlayerHp}/{boosted.Combat.WeaponAttackBonus}/{boosted.Combat.PlayerDefense}/"
+                        + $"{boosted.Combat.PlayerMove}/{boosted.Combat.BodyLength}/{boosted.Combat.SegmentHp}, expected 32/2/1/1/4/8";
                 if (!resolved.Equals(new CharacterStats(
                         maxHp: boosted.Combat.PlayerHp,
-                        attack: boosted.Combat.PlayerAttack,
                         defense: boosted.Combat.PlayerDefense,
                         move: boosted.Combat.PlayerMove,
                         bodyLength: boosted.Combat.BodyLength,
@@ -229,7 +229,7 @@ namespace Rougelike.ModelHarness
 
             Check("character.all-stats-float", () =>
             {
-                // 六项属性同一公式：base 各 10，+10% 后全部是 11f，不提前取整。
+                // 五项属性同一公式：base 各 10，+10% 后全部是 11f，不提前取整。
                 var sheet = AllStatsSheet(10f);
                 foreach (var stat in AllStats())
                     sheet.Add(new StatModifier(stat, percent: 0.1f, source: "test.pct"));
@@ -241,7 +241,7 @@ namespace Rougelike.ModelHarness
                         return $"{stat} {value}, expected 11 (float, not rounded)";
                 }
 
-                // 再证一次“不提前取整”：+15% 时六项都保留 11.5，而不是 11 或 12。
+                // 再证一次“不提前取整”：+15% 时五项都保留 11.5，而不是 11 或 12。
                 var halfSheet = AllStatsSheet(10f);
                 foreach (var stat in AllStats())
                     halfSheet.Add(new StatModifier(stat, percent: 0.15f, source: "test.pct"));
@@ -255,23 +255,23 @@ namespace Rougelike.ModelHarness
                 return null;
             });
 
-            Check("character.attack-percent-rounding", () =>
+            Check("character.percent-rounding-and-damage", () =>
             {
-                // 攻击 10 +10% +10%：百分比加法叠加 → 12f（不是复利 12.1），且不取整。
-                var sheet = new CharacterSheet(new CharacterStats(attack: 10));
-                sheet.Add(new StatModifier(CharacterStat.Attack, percent: 0.1f, source: "item.pct-a"));
-                sheet.Add(new StatModifier(CharacterStat.Attack, percent: 0.1f, source: "item.pct-b"));
+                // 防御 10 +10% +10%：百分比加法叠加 → 12f（不是复利 12.1），且不取整。
+                var sheet = new CharacterSheet(new CharacterStats(defense: 10));
+                sheet.Add(new StatModifier(CharacterStat.Defense, percent: 0.1f, source: "item.pct-a"));
+                sheet.Add(new StatModifier(CharacterStat.Defense, percent: 0.1f, source: "item.pct-b"));
                 var resolved = sheet.Resolve();
-                if (Math.Abs(resolved.Attack - 12f) > 0.0001f)
-                    return $"attack {resolved.Attack}, expected 12 (additive, not 12.1)";
+                if (Math.Abs(resolved.Defense - 12f) > 0.0001f)
+                    return $"defense {resolved.Defense}, expected 12 (additive, not 12.1)";
 
-                // 属性是 float，伤害仍在最终结算处取整：12 攻打防御 0 → 12 点。
-                var attacker = new Actor("player", ActorKind.Player, new Cell(0, 0), 10, resolved.Attack, 0);
+                // 攻击是武器的 float 属性，伤害仍在最终结算处取整：
+                // 12 攻击防御 0 → 12 点；12.6 攻击 → 13 点（0.5 远离零）。
                 var target = new Actor("enemy", ActorKind.Enemy, new Cell(1, 0), 10, 0, 0);
+                var attacker = new Actor("player", ActorKind.Player, new Cell(0, 0), 10, 12f, 0);
                 var damage = attacker.DamageAgainst(target);
                 if (damage != 12) return $"damage {damage}, expected 12 (integer settlement)";
 
-                // 12.6 攻 → 结算 13（0.5 远离零），证明取整只发生在伤害处。
                 var fractional = new Actor("player2", ActorKind.Player, new Cell(0, 0), 10, 12.6f, 0);
                 var fractionalDamage = fractional.DamageAgainst(target);
                 return fractionalDamage == 13
@@ -310,18 +310,18 @@ namespace Rougelike.ModelHarness
             });
         }
 
-        private static readonly CharacterStat[] SixStats =
+        private static readonly CharacterStat[] FiveStats =
         {
-            CharacterStat.MaxHp, CharacterStat.Attack, CharacterStat.Defense,
+            CharacterStat.MaxHp, CharacterStat.Defense,
             CharacterStat.Move, CharacterStat.BodyLength, CharacterStat.SegmentHp
         };
 
-        private static CharacterStat[] AllStats() => SixStats;
+        private static CharacterStat[] AllStats() => FiveStats;
 
-        /// <summary>六项基础值都是同一个数的属性表，用于“六项公式一致”的检查。</summary>
+        /// <summary>五项基础值都是同一个数的属性表，用于“五项公式一致”的检查。</summary>
         private static CharacterSheet AllStatsSheet(float value)
             => new CharacterSheet(new CharacterStats(
-                maxHp: value, attack: value, defense: value,
+                maxHp: value, defense: value,
                 move: value, bodyLength: value, segmentHp: value));
 
         /// <summary>用真实的 LevelBuilder 生成一张只有玩家的小关卡，体长取配置里的 float 值。</summary>
@@ -366,7 +366,8 @@ namespace Rougelike.ModelHarness
                     switch (upgrade.Stat)
                     {
                         case "playerHp": combat.PlayerHp += amount; break;
-                        case "playerAttack": combat.PlayerAttack += amount; break;
+                        case "weaponAttack":
+                        case "playerAttack": combat.WeaponAttackBonus += amount; break;
                         case "playerDefense": combat.PlayerDefense += amount; break;
                         case "bodyLength": combat.BodyLength += amount; break;
                         default: break;
@@ -394,10 +395,10 @@ namespace Rougelike.ModelHarness
             return new CombatConfig
             {
                 PlayerHp = source.PlayerHp,
-                PlayerAttack = source.PlayerAttack,
                 PlayerDefense = source.PlayerDefense,
                 PlayerMove = source.PlayerMove,
                 PlayerWeapon = source.PlayerWeapon,
+                WeaponAttackBonus = source.WeaponAttackBonus,
                 EnemyHp = source.EnemyHp,
                 EnemyAttack = source.EnemyAttack,
                 EnemyDefense = source.EnemyDefense,
@@ -427,10 +428,10 @@ namespace Rougelike.ModelHarness
         private static bool SameCombat(CombatConfig left, CombatConfig right)
         {
             return left.PlayerHp == right.PlayerHp
-                && left.PlayerAttack == right.PlayerAttack
                 && left.PlayerDefense == right.PlayerDefense
                 && left.PlayerMove == right.PlayerMove
                 && left.PlayerWeapon == right.PlayerWeapon
+                && left.WeaponAttackBonus == right.WeaponAttackBonus
                 && left.EnemyHp == right.EnemyHp
                 && left.EnemyAttack == right.EnemyAttack
                 && left.EnemyDefense == right.EnemyDefense

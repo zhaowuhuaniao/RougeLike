@@ -1810,3 +1810,71 @@ SHOT OK E:\Unity\Project01\Roge\Rougelike\out\board-float-stats.png 960x720 seed
 六项属性没有被存档结构直接序列化：`GameBootstrap.RecordRunEnd` 只写 `profile` 的 `metaGold / bestScore / bestLevel / runs / deaths / lastSeed / lastScore`，不写 HP/攻防/体长；跨关携带的 `RunCarry` 只存在于内存（`Hp` 是 float、`BodyLength` 是已经离散过的 int），不落盘。`GameConfig.ToJson` 会输出六项，整数仍写成 `26`（JSON 数字格式器对整数值去小数点），`FromJson` 统一用 `ReadFloat` 读，因此现有 int JSON 与 CSV 数值表零迁移。
 
 HUD/调试：HP 沿用 `HpText` 的 `0.#`；攻击/防御目前没有 HUD 文本，只有调试接口 `equip` 动作返回，已改为 `DisplayValue`（1 位小数，与 `0.#` 同口径）。`/state` 的 `hp/maxHp` 同样走 `DisplayValue`，整数仍是 `26`、小数是 `52.5`。
+
+## 52. 角色攻击力改为“武器基础攻击 + 局外 + 装备”（2026-12-06）
+
+### 52.1 语义与数据流
+
+- 角色没有攻击力：`CharacterStat` / `CharacterStats` / `CharacterSheet` 删除 `Attack`；`characters.csv` 删 `attack` 列；`game.json` 删 `combat.playerAttack`。
+- 攻击公式：`武器攻击 = 武器.damage + CombatConfig.WeaponAttackBonus（局外 atk）`；装备攻击继续走 `Actor.BonusAttack`，最终 `Actor.EffectiveAttack = Attack + BonusAttack`。
+- 近战：`PlayerPhase` → `Actor.DamageAgainst` → `EffectiveAttack`。远程：`WeaponPhase` 把同一个 `EffectiveAttack` 传给 `BulletResolver.Spawn / FireVector`，不再用裸 `weapon.Damage`。
+- 局外 atk（`progression.json` 的 `stat: "weaponAttack"`）在 `MetaBoosts` 里累加进 `CombatConfig.WeaponAttackBonus`，不生成 `CharacterStat` modifier；旧数据里的 `playerAttack` 仍按同一语义兼容。
+- 敌人攻击不变：仍取 `units.json` / `game.json` 的敌人数值。
+
+### 52.2 新增 / 更新检查（`--selftest` 121 → 125）
+
+| 检查 | 断言 |
+|---|---|
+| `weapon.player-attack-comes-from-weapon` | 初始长剑 damage 2、无局外/装备时玩家攻击与近战伤害都是 2 |
+| `weapon.meta-attack-adds-to-weapon` | atk 两档（4 级）+2 → 武器攻击 4；`CharacterStats` 无 Attack 字段、`CharacterStat` 无 Attack 枚举 |
+| `weapon.equipment-attack-adds` | 武器 2 + 局外 2 + 装备 1 → 有效攻击 5 |
+| `weapon.ranged-uses-effective-attack` | 弓 damage 2 + 装备 1 → 子弹实际伤害 3，不是裸 weapon.Damage 2 |
+| `character.percent-rounding-and-damage` | 由旧 `character.attack-percent-rounding` 按新语义改写：百分比仍用 float 属性验证，伤害取整单独用 `Actor.Attack` 验证 |
+| `character.meta-boost-is-highest-priority` | atk 不再出现在 modifier 列表；改为断言 `WeaponAttackBonus` |
+
+### 52.3 反向验证（改坏 → 报错 → 改回 → 通过）
+
+- `WeaponPhase` 把 `PlayerBulletDamage()` 改成 `weapon.Def.Damage`：`FAIL weapon.ranged-uses-effective-attack: ranged damage 2, expected effective attack 3`。
+- `LevelBuilder` 把武器伤害改成固定 1：`weapon.player-attack-comes-from-weapon` / `weapon.meta-attack-adds-to-weapon` / `weapon.equipment-attack-adds` / `weapon.ranged-uses-effective-attack` 全部点名失败。
+- `MetaBoosts.WeaponAttackFrom` 不再累加：`FAIL weapon.meta-attack-adds-to-weapon: weaponAttackBonus 0, expected 2`、`FAIL weapon.equipment-attack-adds: effective attack 3, expected 5`。
+- `Actor.RecomputeEquipment` 忽略装备攻击：`FAIL weapon.equipment-attack-adds: effective attack 4, expected 5`、`FAIL weapon.ranged-uses-effective-attack: effective attack 2, expected 3`。
+- 全部改回后 `SELFTEST PASSED 125`。
+
+### 52.4 全量验收
+
+```
+dotnet build tools\ModelHarness\ModelHarness.csproj -v q --nologo
+    0 个警告
+    0 个错误
+
+--check
+progression: format OK (catalog not wired yet)
+TUNING OK (7 tables, 14 rows)
+check: 88 ui keys, languages: zh, en
+CHECK OK
+
+--selftest
+SELFTEST PASSED 125
+
+--simulate --runs 10（跑两次，逐字一致）
+simulate: 10 runs, seed 12345..12354
+  avg levels: 7.00 / 10   max level: 7
+  skill skill.move: 840
+  skill skill.charge: 370
+  bt substream base seed: 12345
+  avg kills: 13.00   avg turns: 133.00
+  deaths: 10   total kills: 130
+
+cmd /c tools\test-checks.cmd
+TEST-CHECKS OK (19 cases)
+
+Unity batchmode（-shot board）
+SHOT OK E:\Unity\Project01\Roge\Rougelike\out\board.png 960x720 seed=12345 level=A-A1 screen=board
+日志无 `error CS` / 编译失败。
+```
+
+### 52.5 文件
+
+- Model：`CharacterStat`、`CharacterStats`、`CharacterSheet`、`CombatConfig`、`MetaBoosts`、`LevelBuilder`、`SkirmishLevel`、`WeaponPhase`、`PlayerPhase`、`Actor`、`BulletResolver`。
+- 数据：`game.json`（删 `playerAttack`）、`progression.json`（atk → `weaponAttack`）、`Content/data/tuning/characters.csv`（删 `attack` 列）、`tools/lib/tuning-common.ps1`、`tools/lib/tuning-csv.ps1`、`tools/tuning.ps1`。
+- 测试：`tools/ModelHarness/Tests/CharacterTests.cs`、`ProgressionTests.cs`、新增 `WeaponAttackTests.cs`、`SelfTest.cs`。
