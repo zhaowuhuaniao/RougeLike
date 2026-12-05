@@ -13,8 +13,8 @@ namespace Rougelike.Model
     }
 
     /// <summary>
-    /// Between-level shop. Prices and effects are data-driven through the offer list that
-    /// CombatSession builds; buying spends run gold (never meta gold) and heals the head.
+    /// 关卡之间的商店。价格与效果由 CombatSession 构建的 offer 列表数据驱动；
+    /// 购买消耗局内金币（绝不消耗局外金币），并治疗蛇头。
     /// </summary>
     public sealed class Shop
     {

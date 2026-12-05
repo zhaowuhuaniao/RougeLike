@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Rougelike.Core.Dialogue
 {
-    /// <summary>A single line: who speaks (a localization key) and what they say (a localization key).</summary>
+    /// <summary>一句台词：谁在说话（一个本地化 key）以及说了什么（一个本地化 key）。</summary>
     public sealed class DialogueLine
     {
         public string SpeakerKey;
@@ -23,8 +23,8 @@ namespace Rougelike.Core.Dialogue
     }
 
     /// <summary>
-    /// Minimal line-by-line dialogue state machine. It holds keys only; the screen layer
-    /// resolves them through Localization.T so text never lives in code.
+    /// 最小化的逐行对话状态机。它只持有 key；表现层通过 Localization.T 解析 key，
+    /// 因此文本永远不会出现在代码里。
     /// </summary>
     public sealed class DialogueRunner
     {

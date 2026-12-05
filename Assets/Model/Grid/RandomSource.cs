@@ -3,8 +3,8 @@ using System;
 namespace Rougelike.Model
 {
     /// <summary>
-    /// Deterministic xorshift RNG so a seed reproduces a run exactly, in the Editor and in
-    /// the CLI. Never use UnityEngine.Random inside Model.
+    /// 确定性 xorshift 随机数生成器：同一颗种子在编辑器和
+    /// 命令行里都能精确复现同一局。Model 内绝不使用 UnityEngine.Random。
     /// </summary>
     public sealed class RandomSource
     {
@@ -13,7 +13,7 @@ namespace Rougelike.Model
         public RandomSource(int seed)
         {
             _state = seed == 0 ? 0x9E3779B9u : (uint)seed;
-            // Warm up so nearby seeds do not produce correlated first draws.
+            // 预热，避免相邻的种子产生相关的首次抽取。
             for (var i = 0; i < 4; i++) NextUInt();
         }
 
@@ -27,11 +27,11 @@ namespace Rougelike.Model
             return x;
         }
 
-        /// <summary>Uniform in [0, maxExclusive).</summary>
+        /// <summary>在 [0, maxExclusive) 区间内均匀分布。</summary>
         public int Next(int maxExclusive)
             => maxExclusive <= 0 ? 0 : (int)(NextUInt() % (uint)maxExclusive);
 
-        /// <summary>Inclusive range [min, max].</summary>
+        /// <summary>闭区间 [min, max]。</summary>
         public int Range(int min, int maxInclusive)
             => maxInclusive <= min ? min : min + Next(maxInclusive - min + 1);
 

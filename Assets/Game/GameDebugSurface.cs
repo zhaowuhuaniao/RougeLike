@@ -8,7 +8,7 @@ using J = Rougelike.Core.Json.Json;
 namespace Rougelike.Game
 {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-    /// <summary>Loopback debug surface for the actor-based run.</summary>
+    /// <summary>基于 Actor 的整局流程的本机回环调试接口。</summary>
     public sealed class GameDebugSurface : IDebugSurface
     {
         private readonly GameBootstrap _game;

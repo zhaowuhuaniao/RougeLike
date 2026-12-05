@@ -13,11 +13,11 @@ using Rougelike.Core.Platform;
 namespace Rougelike.Core.Unity.Diagnostics
 {
     /// <summary>
-    /// Loopback-only debug endpoint used by tooling and agents instead of clicking the window.
-    /// Endpoints: GET /state, POST /action, GET /shot, POST /quit, GET /pid, GET /.
-    /// Requests are answered on a background thread; anything touching the game is marshalled
-    /// to the main thread through Pump(), which the host calls every frame.
-    /// Compiled out of release builds by the #if above.
+    /// 仅监听回环地址的调试端点，供工具与 Agent 使用，代替点击窗口。
+    /// 端点：GET /state、POST /action、GET /shot、POST /quit、GET /pid、GET /。
+    /// 请求在后台线程上应答；任何涉及游戏的操作都通过 Pump() 编组到
+    /// 主线程，宿主每帧调用一次 Pump()。
+    /// 上面的 #if 会把本类排除在发行构建之外。
     /// </summary>
     public sealed class DebugHttpServer : IDisposable
     {
@@ -69,7 +69,7 @@ namespace Rougelike.Core.Unity.Diagnostics
                 catch (Exception ex)
                 {
                     LastError = $"port {port}: {ex.Message}";
-                    try { listener.Close(); } catch { /* already closed */ }
+                    try { listener.Close(); } catch { /* 已经关闭 */ }
                     continue;
                 }
 
@@ -88,12 +88,12 @@ namespace Rougelike.Core.Unity.Diagnostics
         public void Stop()
         {
             _running = false;
-            try { _listener?.Stop(); } catch { /* shutting down */ }
-            try { _listener?.Close(); } catch { /* shutting down */ }
+            try { _listener?.Stop(); } catch { /* 正在关闭 */ }
+            try { _listener?.Close(); } catch { /* 正在关闭 */ }
             _listener = null;
         }
 
-        /// <summary>Drain queued debug calls on the main thread. Call once per frame.</summary>
+        /// <summary>在主线程上排空排队的调试调用。每帧调用一次。</summary>
         public void Pump()
         {
             while (_calls.TryDequeue(out var call))
@@ -147,7 +147,7 @@ namespace Rougelike.Core.Unity.Diagnostics
                 return;
             }
 
-            // A browser page is never a legitimate client; refuse anything that carries an Origin.
+            // 浏览器页面永远不是合法客户端；拒绝任何携带 Origin 头的请求。
             if (request.Headers["Origin"] != null)
             {
                 TryWrite(context, 403, "text/plain", "browser clients are not allowed");
@@ -185,7 +185,7 @@ namespace Rougelike.Core.Unity.Diagnostics
                     ThreadPool.QueueUserWorkItem(_ =>
                     {
                         try { OnMainThread<object>(() => { _platform.Quit(0); return null; }, 5000); }
-                        catch { /* process is going away */ }
+                        catch { /* 进程即将退出 */ }
                     });
                     break;
 
@@ -293,7 +293,7 @@ namespace Rougelike.Core.Unity.Diagnostics
             }
             catch
             {
-                // Client went away; nothing to do.
+                // 客户端已断开，无事可做。
             }
         }
 

@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Rougelike.Screens
 {
-    /// <summary>Shared 1x1 white sprite used by the block-art views.</summary>
+    /// <summary>色块美术视图共用的 1x1 白色精灵。</summary>
     public static class SpriteFactory
     {
         private static Sprite _white;

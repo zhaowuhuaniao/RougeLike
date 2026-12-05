@@ -13,8 +13,8 @@ using Object = UnityEngine.Object;
 namespace Rougelike.EditorTools
 {
     /// <summary>
-    /// --shot entry point: opens the real Game scene, builds the actor-based session and
-    /// renders one frame offscreen. Exits non-zero on failure.
+    /// --shot 入口：打开真实的 Game 场景，构建基于 actor 的会话，
+    /// 并离屏渲染一帧。失败时以非零码退出。
     /// </summary>
     public static class ShotTool
     {

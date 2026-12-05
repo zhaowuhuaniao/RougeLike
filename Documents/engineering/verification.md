@@ -556,3 +556,9 @@ TEST-CHECKS OK (10 cases)
 ```
 
 验证：compile 0 / check OK（49 key）/ selftest 79 / simulate 可复现 / shot boss OK / smoke OK。
+## 34. 代码注释汉化（2026-12-05）
+
+- 范围：`Assets/`、`Packages/com.rougelike.core/`、`tools/ModelHarness/` 下所有含英文注释的 C#/PS1 文件，共 64 个；
+- 规则：只改 `//`、`///`、`/* */` 的文字，代码/字符串/标识符/缩进/换行不动；`<summary>` 等 XML 标签与 `<see cref>` 符号保留；
+- 校验：脚本逐行对比 diff，所有变更行都是注释行（行尾注释的代码前缀在 HEAD 中存在）；`--check`、`--selftest 79`、Unity 编译、`--shot`、smoke 全部通过；
+- 保留原文：`BFS`、`JSON`、`Tick`、`HUD`、`--check`、类名/字段名/资源路径等专有名词。

@@ -4,9 +4,9 @@ using UnityEditor.SceneManagement;
 namespace Rougelike.EditorTools
 {
     /// <summary>
-    /// Opens the Game scene and enters play mode, then stays running so an external client
-    /// can drive the game through the loopback debug endpoint. Used for manual/agent checks;
-    /// automated checks use PlaySmoke instead.
+    /// 打开 Game 场景并进入播放模式，随后保持运行，让外部客户端
+    /// 能通过回环调试接口驱动游戏。用于手动/Agent 检查；
+    /// 自动化检查改用 PlaySmoke。
     /// </summary>
     public static class PlaySession
     {

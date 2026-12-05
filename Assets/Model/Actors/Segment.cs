@@ -3,8 +3,8 @@ using System;
 namespace Rougelike.Model
 {
     /// <summary>
-    /// One trailing body segment. The head is the owning Actor; segments carry their own
-    /// HP, facing and equipment slot, and several of them may share a cell.
+    /// 一节尾部身体。蛇头是拥有它的 Actor；每节各有自己的
+    /// HP、朝向与装备槽，且多节可以共占同一格。
     /// </summary>
     public sealed class Segment
     {
@@ -39,7 +39,7 @@ namespace Rougelike.Model
         }
     }
 
-    /// <summary>Equipment that fell to the floor when its segment died.</summary>
+    /// <summary>所在身体节死亡时掉落在地上的装备。</summary>
     public sealed class DroppedItem
     {
         public DroppedItem(string equipmentId, Cell position)

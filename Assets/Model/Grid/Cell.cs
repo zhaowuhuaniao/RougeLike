@@ -10,7 +10,7 @@ namespace Rougelike.Model
         Right
     }
 
-    /// <summary>Integer grid position. Board origin is bottom-left, +Y is up.</summary>
+    /// <summary>整数网格坐标。棋盘原点在左下角，+Y 方向朝上。</summary>
     public readonly struct Cell : IEquatable<Cell>
     {
         public readonly int X;

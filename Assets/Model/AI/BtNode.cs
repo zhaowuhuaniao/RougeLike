@@ -3,13 +3,13 @@ using System.Collections.Generic;
 
 namespace Rougelike.Model.Ai
 {
-    /// <summary>One decision-tree node. Tick is a pure evaluation: no Running, no stored state.</summary>
+    /// <summary>一个决策树节点。Tick 是纯求值：没有 Running，也不保存状态。</summary>
     public abstract class BtNode
     {
         public abstract bool Tick(BtContext context, out Intent intent);
     }
 
-    /// <summary>Left to right; first success wins. All failing means failure.</summary>
+    /// <summary>从左到右；第一个成功者胜出。全部失败即为失败。</summary>
     public sealed class SelectorNode : BtNode
     {
         private readonly IReadOnlyList<BtNode> _children;
@@ -28,7 +28,7 @@ namespace Rougelike.Model.Ai
         }
     }
 
-    /// <summary>All children must succeed; a failure aborts and clears the intent.</summary>
+    /// <summary>所有子节点都必须成功；任一失败即中止并清空意图。</summary>
     public sealed class SequenceNode : BtNode
     {
         private readonly IReadOnlyList<BtNode> _children;
@@ -55,7 +55,7 @@ namespace Rougelike.Model.Ai
         }
     }
 
-    /// <summary>Reads a registered predicate; never produces an intent.</summary>
+    /// <summary>读取一个已注册的谓词；从不产生意图。</summary>
     public sealed class ConditionNode : BtNode
     {
         private readonly Func<BtContext, bool> _predicate;
@@ -75,7 +75,7 @@ namespace Rougelike.Model.Ai
         }
     }
 
-    /// <summary>Produces the intent for a registered skill.</summary>
+    /// <summary>为已注册的技能产生意图。</summary>
     public sealed class ActionNode : BtNode
     {
         private readonly Func<BtContext, Intent> _decide;
@@ -107,7 +107,7 @@ namespace Rougelike.Model.Ai
         public int Weight { get; }
     }
 
-    /// <summary>One weighted roll on the context's per-enemy stream, then evaluates the chosen child.</summary>
+    /// <summary>在上下文的“每敌人”随机流上做一次加权抽取，然后求值被选中的子节点。</summary>
     public sealed class WeightedRandomNode : BtNode
     {
         private readonly IReadOnlyList<WeightedChild> _children;
@@ -134,7 +134,7 @@ namespace Rougelike.Model.Ai
         }
     }
 
-    /// <summary>Fails while the skill's cooldown is still counting down; otherwise evaluates the child.</summary>
+    /// <summary>技能冷却仍在倒计时时失败；否则求值子节点。</summary>
     public sealed class CooldownGateNode : BtNode
     {
         private readonly BtNode _child;
@@ -155,7 +155,7 @@ namespace Rougelike.Model.Ai
         }
     }
 
-    /// <summary>Fails when the skill already ran N turns in a row; otherwise evaluates the child.</summary>
+    /// <summary>技能已连续执行 N 回合时失败；否则求值子节点。</summary>
     public sealed class MaxConsecutiveNode : BtNode
     {
         private readonly BtNode _child;
@@ -179,7 +179,7 @@ namespace Rougelike.Model.Ai
 
     public static class BtRunner
     {
-        /// <summary>Runs one full evaluation. A failing tree yields an idle intent.</summary>
+        /// <summary>执行一次完整求值。树失败时得到 idle 意图。</summary>
         public static Intent Tick(BtNode root, BtContext context)
             => root != null && root.Tick(context, out var intent) ? intent : Intent.None;
     }

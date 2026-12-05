@@ -9,8 +9,8 @@ using UnityEngine;
 namespace Rougelike.EditorTools
 {
     /// <summary>
-    /// Batch-mode smoke test: open the real Game scene, enter play mode, wait until the
-    /// bootstrap has built a session, then exit. Proves the scene runs, not just compiles.
+    /// 批处理模式冒烟测试：打开真实的 Game 场景，进入播放模式，等待
+    /// 引导流程建好会话，然后退出。用来证明场景能真跑，而不只是能编译。
     /// </summary>
     public static class PlaySmoke
     {
@@ -46,12 +46,12 @@ namespace Rougelike.EditorTools
 
             _entered = true;
             var bootstrap = UnityEngine.Object.FindFirstObjectByType<GameBootstrap>();
-            if (bootstrap == null) return; // scene still loading
-            if (bootstrap.Session == null) return; // Awake has not finished
+            if (bootstrap == null) return; // 场景仍在加载
+            if (bootstrap.Session == null) return; // Awake 还没执行完
 
             var session = bootstrap.Session;
             var run = session.Run;
-            if (session.ChapterId != "A") return; // still booting
+            if (session.ChapterId != "A") return; // 仍在启动中
             if (run.Status != RunStatus.Playing) { Finish($"SMOKE FAIL: run starts in {run.Status}"); return; }
             if (run.Player.Hp <= 0) { Finish("SMOKE FAIL: player starts dead"); return; }
             if (run.Enemies.Count == 0) { Finish("SMOKE FAIL: no enemies on A1"); return; }

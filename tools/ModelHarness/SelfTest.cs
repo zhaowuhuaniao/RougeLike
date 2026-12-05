@@ -14,9 +14,9 @@ using J = Rougelike.Core.Json.Json;
 namespace Rougelike.ModelHarness
 {
     /// <summary>
-    /// Headless self-tests. They call the real Model and Core code paths (never a
-    /// re-implementation), so a pass here means the game's rules pass, not a copy's.
-    /// Exit code is non-zero when any test fails.
+    /// 无头自检。它们调用真实的 Model 与 Core 代码路径（绝不另写一份实现），
+    /// 所以这里通过就意味着游戏的规则通过，而不是某个副本通过。
+    /// 任一测试失败时退出码非零。
     /// </summary>
     public static class SelfTest
     {
@@ -119,9 +119,9 @@ namespace Rougelike.ModelHarness
             {
                 var run = SkirmishRun(new Cell(2, 2), new Cell(3, 2), playerHp: 1, enemyHp: 10, enemyAttack: 5);
                 var engine = new TurnEngine(run);
-                engine.Move(Direction.Right); // player hits; enemy starts charging
-                engine.Move(Direction.Right); // enemy keeps charging
-                var third = engine.Move(Direction.Right); // enemy fires and kills
+                engine.Move(Direction.Right); // 玩家攻击；敌人开始蓄力
+                engine.Move(Direction.Right); // 敌人继续蓄力
+                var third = engine.Move(Direction.Right); // 敌人开火并击杀玩家
                 if (third.Status != RunStatus.Dead) return $"status {third.Status}, expected Dead";
                 if (run.Turn != 3) return $"turn {run.Turn}";
                 var fourth = engine.Move(Direction.Left);
@@ -257,7 +257,7 @@ namespace Rougelike.ModelHarness
             {
                 var run = SkirmishRun(new Cell(2, 2), new Cell(3, 2), enemyHp: 1);
                 var engine = new TurnEngine(run);
-                engine.Move(Direction.Right); // kill, portal opens far away
+                engine.Move(Direction.Right); // 击杀，传送门在远处开启
                 if (!run.PortalOpen) return "portal did not open";
 
                 run.OpenPortal(new Cell(2, 2));
@@ -961,7 +961,7 @@ namespace Rougelike.ModelHarness
                 enemy.ChargeRemaining = 2;
                 var before = enemy.Position;
                 var engine = new TurnEngine(run);
-                engine.Move(Direction.Down); // player action triggers the environment phase
+                engine.Move(Direction.Down); // 玩家的动作触发环境阶段
                 if (enemy.Position != before) return "charging enemy moved: the tree was ticked";
                 return run.SkillUses.ContainsKey(Skills.Move) ? "tree skill recorded while charging" : null;
             });
@@ -1117,7 +1117,7 @@ namespace Rougelike.ModelHarness
 
             Check("json.typed-getters", () =>
             {
-                // Regression: values stored as int used to be invisible to GetInt.
+                // 回归用例：以 int 存储的值以前对 GetInt 不可见。
                 var obj = new JsonObject { ["n"] = 3, ["big"] = 4000000000L, ["f"] = 2.5, ["b"] = true };
                 if (obj.GetInt("n") != 3) return $"GetInt(n)={obj.GetInt("n")}";
                 if (obj.GetDouble("f") != 2.5) return $"GetDouble(f)={obj.GetDouble("f")}";
@@ -1150,8 +1150,8 @@ namespace Rougelike.ModelHarness
         }
 
         /// <summary>
-        /// The Model must not reference the engine. asmdef enforces it in Unity; this check
-        /// enforces the same rule for anyone editing the files outside Unity.
+        /// Model 不得引用引擎。asmdef 在 Unity 中强制这条规则；本检查对在 Unity
+        /// 之外编辑文件的人同样强制这条规则。
         /// </summary>
         private static void PurityTest(string sourceRoot)
         {

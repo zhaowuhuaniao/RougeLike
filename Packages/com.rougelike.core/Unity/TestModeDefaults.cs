@@ -4,9 +4,9 @@ using UnityEngine;
 namespace Rougelike.Core.Unity
 {
     /// <summary>
-    /// Safe defaults for automated runs: mute everything and keep running in the background
-    /// instead of stealing focus. Applied automatically because the run is a test run, not
-    /// because a human remembered to pass a flag.
+    /// 自动化运行的安全默认值：全部静音，并保持后台运行而不抢焦点。
+    /// 之所以自动生效，是因为这是一次测试运行，而不是因为
+    /// 有人记得传了某个标志。
     /// </summary>
     public static class TestModeDefaults
     {
@@ -19,7 +19,7 @@ namespace Rougelike.Core.Unity
             QualitySettings.vSyncCount = 0;
         }
 
-        /// <summary>Restore normal play defaults when a test run turns into interactive play.</summary>
+        /// <summary>当测试运行转为交互式游玩时，恢复正常游玩默认值。</summary>
         public static void Clear()
         {
             AudioListener.volume = 1f;

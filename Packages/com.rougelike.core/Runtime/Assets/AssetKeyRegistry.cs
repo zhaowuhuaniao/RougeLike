@@ -7,9 +7,9 @@ using J = Rougelike.Core.Json.Json;
 namespace Rougelike.Core.Assets
 {
     /// <summary>
-    /// Central registry for audio/effect/sprite keys (Content/keys.json). Code asks for a
-    /// key from this registry, never a raw path; --check verifies every requested key exists
-    /// and every registered key is reachable.
+    /// 音频/特效/贴图 key 的集中登记表（Content/keys.json）。代码只从这里取 key，
+    /// 从不使用原始路径；--check 会校验每个被请求的 key 都存在，
+    /// 且每个已登记的 key 都能被访问到。
     /// </summary>
     public sealed class AssetKeyRegistry
     {
@@ -39,7 +39,7 @@ namespace Rougelike.Core.Assets
         public IEnumerable<string> Keys(string group)
             => _groups.TryGetValue(group, out var set) ? set : Enumerable.Empty<string>();
 
-        /// <summary>All keys as "group.key", for reporting.</summary>
+        /// <summary>用于报告的、形如 "group.key" 的全部 key。</summary>
         public IEnumerable<string> AllKeys()
             => _groups.SelectMany(g => g.Value.Select(k => $"{g.Key}.{k}"));
     }

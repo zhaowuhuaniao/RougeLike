@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace Rougelike.Model
 {
-    /// <summary>Picks the portal cell: farthest walkable cell from the player, not occupied.</summary>
+    /// <summary>选取传送门格子：距玩家最远、可行走且未被占用的格子。</summary>
     public static class PortalPlacement
     {
         private static readonly Cell[] Steps =

@@ -3,8 +3,8 @@ using System;
 namespace Rougelike.Model
 {
     /// <summary>
-    /// Applies permanent meta upgrades to a copy of the base combat numbers. The base
-    /// Content is never mutated, so --simulate (which uses no meta) stays reproducible.
+    /// 把永久局外成长应用到基础战斗数值的副本上。基础
+    /// Content 永远不会被改动，因此 --simulate（不使用局外加成）保持可复现。
     /// </summary>
     public static class MetaBoosts
     {
@@ -27,7 +27,7 @@ namespace Rougelike.Model
                         case "playerAttack": combat.PlayerAttack += amount; break;
                         case "playerDefense": combat.PlayerDefense += amount; break;
                         case "bodyLength": combat.BodyLength += amount; break;
-                        default: break; // attackRange needs the range system; ignored for now
+                        default: break; // attackRange 需要范围系统，暂时忽略
                     }
                 }
             }

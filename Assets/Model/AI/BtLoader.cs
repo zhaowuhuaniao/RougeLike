@@ -5,7 +5,7 @@ using J = Rougelike.Core.Json.Json;
 
 namespace Rougelike.Model.Ai
 {
-    /// <summary>Named behavior trees parsed from Content/data/behaviors.json.</summary>
+    /// <summary>从 Content/data/behaviors.json 解析出的具名行为树。</summary>
     public sealed class BehaviorLibrary
     {
         private readonly Dictionary<string, BtNode> _trees = new Dictionary<string, BtNode>(StringComparer.Ordinal);

@@ -97,7 +97,7 @@ namespace Rougelike.Model
         public IEnumerable<ItemDef> All => _byId.Values;
     }
 
-    /// <summary>An item lying on the floor; the head consumes it by stepping onto the cell.</summary>
+    /// <summary>掉在地板上的道具；蛇头走进该格即拾取。</summary>
     public sealed class Pickup
     {
         public Pickup(string itemId, Cell position)

@@ -5,7 +5,7 @@ using J = Rougelike.Core.Json.Json;
 
 namespace Rougelike.Model
 {
-    /// <summary>One permanent upgrade row from Content/data/progression.json.</summary>
+    /// <summary>Content/data/progression.json 中一条永久升级条目。</summary>
     public sealed class UpgradeDef
     {
         public string Id;
@@ -98,7 +98,7 @@ namespace Rougelike.Model
         }
     }
 
-    /// <summary>Persistent meta progress (save v3): gold, upgrade levels, unlock lists.</summary>
+    /// <summary>持久化的局外进度（存档 v3）：金币、升级等级、解锁列表。</summary>
     public sealed class MetaProgression
     {
         public const int Version = 3;

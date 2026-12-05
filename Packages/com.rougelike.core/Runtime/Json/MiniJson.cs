@@ -5,7 +5,7 @@ using System.Text;
 
 namespace Rougelike.Core.Json
 {
-    /// <summary>A JSON object with typed, total (never-throwing) accessors.</summary>
+    /// <summary>带类型化且永不抛异常的取值器的 JSON 对象。</summary>
     public sealed class JsonObject : Dictionary<string, object>
     {
         public JsonObject() { }
@@ -71,7 +71,7 @@ namespace Rougelike.Core.Json
         public JsonArray(IEnumerable<object> source) : base(source) { }
     }
 
-    /// <summary>Minimal dependency-free JSON reader/writer shared by Unity and the CLI.</summary>
+    /// <summary>极简、无第三方依赖的 JSON 读写器，供 Unity 与 CLI 共用。</summary>
     public static class Json
     {
         public static object Parse(string text)
@@ -261,7 +261,7 @@ namespace Rougelike.Core.Json
 
             private string ParseString()
             {
-                _pos++; // opening quote
+                _pos++; // 开引号
                 var sb = new StringBuilder();
                 while (true)
                 {

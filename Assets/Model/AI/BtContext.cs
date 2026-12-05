@@ -3,8 +3,8 @@ using System;
 namespace Rougelike.Model.Ai
 {
     /// <summary>
-    /// Immutable snapshot handed to the tree for exactly one Tick. Nodes may only read it;
-    /// everything the tree needs is computed up front so evaluation stays a pure function.
+    /// 交给行为树、恰好用于一次 Tick 的不可变快照。各节点只能读取它；
+    /// 行为树需要的一切都提前算好，因此求值始终保持为纯函数。
     /// </summary>
     public sealed class BtContext
     {
@@ -44,7 +44,7 @@ namespace Rougelike.Model.Ai
         public bool CanCharge { get; }
         public bool LineOfSight { get; }
 
-        /// <summary>Per-enemy, per-turn stream derived from the run seed; never the main sequence.</summary>
+        /// <summary>按敌人、按回合从本局种子派生的随机数流；绝不使用主序列。</summary>
         public RandomSource Random { get; }
 
         public int Cooldown(string skillId)

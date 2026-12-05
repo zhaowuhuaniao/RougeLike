@@ -4,8 +4,8 @@ using Rougelike.Core.Json;
 namespace Rougelike.Model
 {
     /// <summary>
-    /// Unit numbers that belong to the new actor-based rules. They live in
-    /// Content/data/game.json under "combat" so tuning never touches code.
+    /// 属于新的基于 Actor 的规则层的数值。它们位于 Content/data/game.json 的
+    /// "combat" 下，因此调数值永远不用改代码。
     /// </summary>
     public sealed class CombatConfig
     {
@@ -23,7 +23,7 @@ namespace Rougelike.Model
         public int BossHp = 40;
         public int BossAttack = 6;
 
-        /// <summary>Player snake: trailing segment count comes from BodyLength - 1.</summary>
+        /// <summary>玩家蛇：拖尾的身体段数由 BodyLength - 1 得出。</summary>
         public int BodyLength = 2;
         public int SegmentHp = 8;
         public double RegenPerTurn = 0.5;

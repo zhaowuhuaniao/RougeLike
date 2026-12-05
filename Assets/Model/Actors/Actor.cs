@@ -17,9 +17,9 @@ namespace Rougelike.Model
     }
 
     /// <summary>
-    /// A unit on the board. The first version is single-cell; the GDD's multi-cell
-    /// snake body and boss footprints will extend this with a size/footprint, not
-    /// with a second actor type.
+    /// 棋盘上的一个单位。第一版只占一格；GDD 里的多格
+    /// 蛇身与 Boss 足迹会通过 size/footprint 扩展它，而不是
+    /// 新增第二种 actor 类型。
     /// </summary>
     public sealed class Actor
     {
@@ -65,15 +65,15 @@ public int BonusAttack { get; private set; }
 
 public bool IsAlive => Hp > 0;
 
-        /// <summary>Footprint side length; 1 = normal enemy, 2+ = boss occupying size x size cells.</summary>
+        /// <summary>足迹边长；1 = 普通敌人，2+ = Boss，占据 size x size 个格子。</summary>
         public int Size { get; set; } = 1;
 
 public bool IsBoss => Size > 1;
 
-        /// <summary>Optional behavior tree; null means the legacy enemy logic.</summary>
+        /// <summary>可选的行为树；为 null 时走旧的敌人逻辑。</summary>
         public Rougelike.Model.Ai.BtNode Behavior;
 
-        /// <summary>Skill cooldowns and consecutive-use counters, owned by the engine, read by the tree.</summary>
+        /// <summary>技能冷却与连续使用计数，由引擎写入、由行为树读取。</summary>
         public readonly System.Collections.Generic.Dictionary<string, int> SkillCooldowns =
             new System.Collections.Generic.Dictionary<string, int>();
 
@@ -94,7 +94,7 @@ public bool IsBoss => Size > 1;
             => cell.X >= Position.X && cell.X < Position.X + Size &&
                cell.Y >= Position.Y && cell.Y < Position.Y + Size;
 
-        /// <summary>Rebuilds passive bonuses from the equipment in the body slots.</summary>
+        /// <summary>根据蛇身各槽位上的装备重建被动加成。</summary>
         public void RecomputeEquipment(EquipmentDatabase database)
         {
             BonusAttack = 0;
@@ -109,7 +109,7 @@ public bool IsBoss => Size > 1;
             }
         }
 
-        /// <summary>Moves the head and lets the trailing segments follow; body-less units just move.</summary>
+        /// <summary>移动蛇头并让后面的身体节跟随；没有蛇身的单位直接移动。</summary>
         public void MoveTo(Cell next, Direction facing)
         {
             if (Body != null) Body.Move(Position, next, facing);
@@ -123,11 +123,11 @@ public bool IsAdjacentTo(Cell cell)
             return false;
         }
 
-        /// <summary>Damage before the target's defence; minimum 1 so a hit always hurts.</summary>
+        /// <summary>扣除目标防御前的伤害；最低为 1，保证命中总会有伤害。</summary>
         public int DamageAgainst(Actor target)
             => Math.Max(1, EffectiveAttack - target.EffectiveDefense);
 
-        /// <summary>Heals the head and returns the amount actually restored.</summary>
+        /// <summary>治疗蛇头并返回实际恢复量。</summary>
         public int Heal(int amount)
         {
             var applied = Math.Min(MaxHp - Hp, Math.Max(0, amount));
@@ -135,7 +135,7 @@ public bool IsAdjacentTo(Cell cell)
             return applied;
         }
 
-        /// <summary>Applies damage and returns the amount actually lost.</summary>
+        /// <summary>施加伤害并返回实际损失量。</summary>
         public int TakeDamage(int amount)
         {
             var applied = Math.Min(Hp, Math.Max(0, amount));

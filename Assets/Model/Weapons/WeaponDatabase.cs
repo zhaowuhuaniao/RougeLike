@@ -5,7 +5,7 @@ using J = Rougelike.Core.Json.Json;
 
 namespace Rougelike.Model
 {
-    /// <summary>All weapons from Content/data/weapons.json, looked up by id.</summary>
+    /// <summary>来自 Content/data/weapons.json 的全部武器，按 id 查找。</summary>
     public sealed class WeaponDatabase
     {
         private readonly Dictionary<string, WeaponDef> _byId = new Dictionary<string, WeaponDef>();

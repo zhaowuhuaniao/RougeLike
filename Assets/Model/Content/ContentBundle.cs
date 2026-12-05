@@ -6,8 +6,8 @@ using J = Rougelike.Core.Json.Json;
 namespace Rougelike.Model.Content
 {
     /// <summary>
-    /// Loads the data-only game definition from Content/data. The Model only understands
-    /// numbers and identifiers; every message the player sees is a localization key.
+    /// 从 Content/data 加载纯数据形式的游戏定义。Model 只理解
+    /// 数字与标识符；玩家看到的每条消息都是一个本地化 key。
     /// </summary>
     public sealed class ContentBundle
     {

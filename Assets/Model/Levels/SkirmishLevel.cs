@@ -4,9 +4,9 @@ using System.Collections.Generic;
 namespace Rougelike.Model
 {
     /// <summary>
-    /// A tiny, deterministic skirmish level used by the new engine until the level table
-    /// (Content/data/levels.json) exists. Keeps the middle lane open so the first actor
-    /// tests cannot fail on random walls.
+    /// 一张小巧、确定性的遭遇战关卡，供新引擎在关卡表
+    /// (Content/data/levels.json) 就位之前使用。保持中间通道畅通，使最初的 Actor
+    /// 测试不会因随机墙体而失败。
     /// </summary>
     public static class SkirmishLevel
     {

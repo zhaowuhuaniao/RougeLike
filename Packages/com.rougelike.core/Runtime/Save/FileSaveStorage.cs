@@ -5,7 +5,7 @@ using Rougelike.Core.Save;
 
 namespace Rougelike.Core.Save
 {
-    /// <summary>Slot-per-file storage with atomic writes (temp file + replace), so a crash cannot truncate a save.</summary>
+    /// <summary>一个槽位一个文件的存储，写入是原子的（临时文件 + 替换），因此崩溃也不会截断存档。</summary>
     public sealed class FileSaveStorage : ISaveStorage
     {
         private readonly string _root;

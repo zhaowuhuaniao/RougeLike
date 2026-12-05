@@ -4,8 +4,8 @@ using System.Collections.Generic;
 namespace Rougelike.Model.Ai
 {
     /// <summary>
-    /// Decision produced by the behavior tree for one enemy and one turn.
-    /// SkillId names the skill that produced it and is validated against SkillRegistry.
+    /// 行为树为单个敌人、单个回合产生的决策。
+    /// SkillId 指明产生它的技能，并会对照 SkillRegistry 校验。
     /// </summary>
     public readonly struct Intent
     {
@@ -47,10 +47,10 @@ namespace Rougelike.Model.Ai
         public string Id { get; }
         public Func<BtContext, Intent> Decide { get; }
 
-        /// <summary>Turns the skill is unavailable after use (0 = no gate).</summary>
+        /// <summary>技能使用后不可用的回合数（0 = 不设门）。</summary>
         public int Cooldown { get; }
 
-        /// <summary>How many turns in a row the skill may fire before a MaxConsecutive gate blocks it (0 = unlimited).</summary>
+        /// <summary>技能可连续触发的回合数，超过后由 MaxConsecutive 门拦下（0 = 不限制）。</summary>
         public int MaxConsecutive { get; }
     }
 

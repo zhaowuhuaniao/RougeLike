@@ -3,26 +3,26 @@ using System;
 namespace Rougelike.Core.Platform
 {
     /// <summary>
-    /// Everything the shared layer needs from the host: where saves go, whether this
-    /// run is automated, how to quit. Platform specifics (Steam, mobile, console) hide
-    /// behind implementations of this interface; gameplay code never sees platform macros.
+    /// 共享层需要宿主提供的一切：存档放在哪里、本次运行
+    /// 是否为自动化、以及如何退出。平台相关细节（Steam、移动端、主机）都隐藏
+    /// 在本接口的实现之后；玩法代码永远看不到平台宏。
     /// </summary>
     public interface IPlatform
     {
-        /// <summary>Absolute directory that holds this run's save slots.</summary>
+        /// <summary>存放本次运行存档槽位的绝对目录。</summary>
         string SavesRoot { get; }
 
-        /// <summary>True for automated runs: isolated saves, muted audio, no focus stealing.</summary>
+        /// <summary>自动化运行时为 true：使用隔离存档、静音、不抢焦点。</summary>
         bool IsTestMode { get; }
 
-        /// <summary>True when running inside the Unity Editor (informational only; not for branching gameplay).</summary>
+        /// <summary>在 Unity 编辑器内运行时为 true（仅供参考，不要用它来分支玩法逻辑）。</summary>
         bool IsEditor { get; }
 
         DateTime UtcNow { get; }
 
         void Quit(int exitCode);
 
-        /// <summary>Stable description for debug endpoints: process id, build version, save root.</summary>
+        /// <summary>给调试接口用的稳定描述：进程 id、构建版本、存档根目录。</summary>
         string Describe();
     }
 }

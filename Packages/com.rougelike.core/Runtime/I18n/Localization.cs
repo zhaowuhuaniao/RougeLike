@@ -5,7 +5,7 @@ using System.Text;
 
 namespace Rougelike.Core.I18n
 {
-    /// <summary>Quote-aware CSV reader used for the ui.csv translation table.</summary>
+    /// <summary>支持引号处理的 CSV 读取器，用于 ui.csv 翻译表。</summary>
     public static class CsvTable
     {
         public static List<string[]> Parse(string text)
@@ -55,9 +55,8 @@ namespace Rougelike.Core.I18n
     }
 
     /// <summary>
-    /// UI text table. Every visible string is looked up by key; no literal UI text lives
-    /// in code. Unknown keys are recorded rather than silently rendered, so --check and
-    /// --shot can report them.
+    /// UI 文案表。所有可见字符串都按 key 查表，代码里不写死 UI 文案。
+    /// 未知 key 会被记录下来而不是静默渲染，因此 --check 与 --shot 可以报告它们。
     /// </summary>
     public sealed class Localization
     {
@@ -152,7 +151,7 @@ namespace Rougelike.Core.I18n
                 : text;
         }
 
-        /// <summary>Keys present in the table, for --check to confirm content references resolve.</summary>
+        /// <summary>表中存在的 key，供 --check 确认内容引用都能解析。</summary>
         public IEnumerable<string> Keys => _byKey.Keys;
     }
 }

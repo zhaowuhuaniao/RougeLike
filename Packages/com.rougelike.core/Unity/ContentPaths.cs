@@ -4,9 +4,9 @@ using UnityEngine;
 namespace Rougelike.Core.Unity
 {
     /// <summary>
-    /// Where Content/ lives. In the Editor it is the repository folder, so editing a JSON
-    /// file is picked up on the next run without an import step. Player builds read the copy
-    /// that tools/pack.ps1 writes into StreamingAssets.
+    /// Content/ 的位置。在编辑器里它就是仓库中的文件夹，因此改完 JSON 文件
+    /// 下次运行就会生效，不需要导入步骤。玩家构建读取的是 tools/pack.ps1
+    /// 写入 StreamingAssets 的那份副本。
     /// </summary>
     public static class ContentPaths
     {

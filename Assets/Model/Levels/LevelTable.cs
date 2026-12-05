@@ -15,7 +15,7 @@ namespace Rougelike.Model
         public string UnitId;
     }
 
-    /// <summary>One authored map from Content/data/levels.json.</summary>
+    /// <summary>Content/data/levels.json 里的一张手写地图。</summary>
     public sealed class PickupSpawn
     {
         public string ItemId;

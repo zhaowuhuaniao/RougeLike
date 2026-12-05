@@ -4,10 +4,10 @@ using System.Collections.Generic;
 namespace Rougelike.Model
 {
     /// <summary>
-    /// Trailing segments of the player snake (the head is the owning Actor). Segments
-    /// follow the head's previous cells and may overlap each other; each one keeps its
-    /// own facing. Damage is routed per cell: area damage hits every segment there,
-    /// a single hit only the one closest to the head.
+    /// 玩家蛇的尾部身体节（蛇头是拥有它的 Actor）。各节沿着蛇头先前
+    /// 走过的格子跟随，彼此可以重叠；每节各自保留自己的朝向。伤害按
+    /// 格子分别处理：范围伤害命中该格上的每一节，单体攻击只命中离蛇头
+    /// 最近的那一节。
     /// </summary>
     public sealed class SnakeBody
     {
@@ -22,7 +22,7 @@ namespace Rougelike.Model
         public int Count => _segments.Count;
         public Cell Tail => _segments.Count == 0 ? default : _segments[_segments.Count - 1].Position;
 
-        /// <summary>Shift every segment onto the previous one's cell; the head's old cell feeds segment 0.</summary>
+        /// <summary>把每节身体移到前一节所在的格子；蛇头原来的格子交给第 0 节。</summary>
         public void Move(Cell oldHead, Cell nextHead, Direction facing)
         {
             for (var i = _segments.Count - 1; i > 0; i--)
@@ -51,7 +51,7 @@ namespace Rougelike.Model
             return false;
         }
 
-        /// <summary>Applies damage to segments on a cell and returns the amount actually lost.</summary>
+        /// <summary>对某个格子上的身体节施加伤害，并返回实际损失的血量。</summary>
         public float DamageAt(Cell cell, float amount, bool area)
         {
             var applied = 0f;
@@ -64,7 +64,7 @@ namespace Rougelike.Model
             return applied;
         }
 
-        /// <summary>Removes dead segments (splicing the rest together) and returns their equipment.</summary>
+        /// <summary>移除死亡的身体节（其余各节重新拼接），并返回它们掉落的装备。</summary>
         public List<DroppedItem> RemoveDead()
         {
             var drops = new List<DroppedItem>();

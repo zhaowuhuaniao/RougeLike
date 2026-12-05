@@ -16,8 +16,8 @@ using UnityEngine.InputSystem;
 namespace Rougelike.Game
 {
     /// <summary>
-    /// Composition root for the actor-based run: content, save profile, session, views and
-    /// the local debug endpoint. This replaced the prototype snake loop.
+    /// 基于 Actor 的整局流程的组合根：内容、存档档案、会话、视图以及
+    /// 本地调试端点。它取代了原型的贪吃蛇循环。
     /// </summary>
     public sealed class GameBootstrap : MonoBehaviour
     {
@@ -219,7 +219,7 @@ public void ShowShop()
             return ok;
         }
 
-/// <summary>During a move animation only one direction is kept; it fires when the tween ends.</summary>
+/// <summary>移动动画期间只保留一个方向，补间结束后立即执行。</summary>
         private void RequestMove(Direction direction)
         {
             if (_transitioning || _introPending || Session == null) return;

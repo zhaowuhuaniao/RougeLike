@@ -134,7 +134,7 @@ namespace Rougelike.Model.Content
                 {
                     if (enemies[i] is not JsonObject enemy) continue;
                     var unit = enemy.GetString("unit");
-                    if (string.IsNullOrEmpty(unit)) continue; // legacy inline enemy: allowed
+                    if (string.IsNullOrEmpty(unit)) continue; // 旧的内联敌人写法：允许
 
                     if (!units.Contains(unit))
                         errors.Add($"levels.json: level '{levelId}' enemy {i} references unknown unit '{unit}'");

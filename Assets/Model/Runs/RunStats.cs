@@ -2,7 +2,7 @@ using Rougelike.Core.Json;
 
 namespace Rougelike.Model
 {
-    /// <summary>Numbers accumulated across one run; the settlement screen only reads this.</summary>
+    /// <summary>一局内累计的各项数值；结算界面只读取这里。</summary>
     public sealed class RunStats
     {
         public int Kills;
@@ -15,7 +15,7 @@ namespace Rougelike.Model
         public int RunGold;
         public int MetaGold;
 
-        /// <summary>Placeholder formula, kept in one place so tuning never touches callers.</summary>
+        /// <summary>占位公式，只集中在这一处，调数值时不必碰调用方。</summary>
         public int ComputeScore()
             => Kills * 1 + EliteKills * 5 + BossKills * 20 + LevelsCleared * 10 + RemainingSegments * 2;
 
@@ -36,7 +36,7 @@ namespace Rougelike.Model
         }
     }
 
-    /// <summary>End-of-run settlement: score, then meta gold at 100% (alive) or 50% (died).</summary>
+    /// <summary>局末结算：先算分数，再按存活 100%、死亡 50% 折算局外金币。</summary>
     public sealed class RunSettlement
     {
         public int Score;

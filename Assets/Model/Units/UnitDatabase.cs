@@ -6,7 +6,7 @@ using J = Rougelike.Core.Json.Json;
 
 namespace Rougelike.Model
 {
-    /// <summary>Optional unit definition for enemies that need data-driven stats or behavior.</summary>
+    /// <summary>可选的单位定义，供需要数据驱动数值或行为的敌人使用。</summary>
     public sealed class UnitDef
     {
         public string Id;

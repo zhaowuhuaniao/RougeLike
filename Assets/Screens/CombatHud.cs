@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Rougelike.Screens
 {
-    /// <summary>Text HUD for the actor-based run; every label is a localization key.</summary>
+    /// <summary>基于 Actor 的局内文本 HUD；每个标签都是一个本地化 key。</summary>
     public sealed class CombatHud : MonoBehaviour
     {
         private Localization _localization;

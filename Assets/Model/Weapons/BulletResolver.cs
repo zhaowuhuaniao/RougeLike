@@ -4,10 +4,10 @@ using System.Collections.Generic;
 namespace Rougelike.Model
 {
     /// <summary>
-    /// Bullet resolution. Player bullets are resolved inside the turn (they cross the map at
-    /// ~500 cells/s); enemy bullets are entities advanced one cell per turn. Three bullet
-    /// types are supported: projectile (stops on hit / pierce), laser (hits all in line),
-    /// chain (jumps to nearby targets).
+    /// 子弹结算。玩家子弹在回合内即时结算（以约 500 格/秒 的速度横穿地图）；
+    /// 敌人子弹是实体，每回合前进一格。支持三种子弹类型：
+    /// projectile（命中即停 / 可穿透）、laser（贯穿一条线上的所有目标）、
+    /// chain（跳向附近的目标）。
     /// </summary>
     public static class BulletResolver
     {
@@ -38,7 +38,7 @@ namespace Rougelike.Model
             return cells;
         }
 
-        /// <summary>Fires one shot along an angle (degrees, 0 = right, 90 = up).</summary>
+        /// <summary>沿某个角度发射一发子弹（单位：度，0 = 向右，90 = 向上）。</summary>
         public static int FireVector(RunState run, Cell start, double angleDegrees, WeaponDef weapon)
         {
             var radians = angleDegrees * Math.PI / 180.0;
@@ -147,7 +147,7 @@ public static PlayerBullet Spawn(Cell start, double angleDegrees, WeaponDef weap
         }
     }
 
-/// <summary>A player projectile that keeps flying across turns (10 cells/turn by default).</summary>
+/// <summary>玩家子弹：可跨回合持续飞行（默认每回合 10 格）。</summary>
     public sealed class PlayerBullet
     {
         public Cell Position;
@@ -159,7 +159,7 @@ public static PlayerBullet Spawn(Cell start, double angleDegrees, WeaponDef weap
         public int Speed;
     }
 
-    /// <summary>An enemy bullet: one cell per turn, persists across turns until it hits or hits a wall.</summary>
+    /// <summary>敌人子弹：每回合前进一格，跨回合保留，直到命中或撞墙。</summary>
     public sealed class EnemyBullet
     {
         public EnemyBullet(Cell position, Direction direction, int damage, int range)
@@ -176,7 +176,7 @@ public static PlayerBullet Spawn(Cell start, double angleDegrees, WeaponDef weap
         public int Range { get; private set; }
         public bool Expired => Range <= 0;
 
-        /// <summary>Moves one cell; returns true when it hits a wall or runs out of range.</summary>
+        /// <summary>前进一格；撞墙或耗尽射程时返回 true。</summary>
         public bool Advance(Board board)
         {
             Position += Direction.Delta();

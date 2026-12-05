@@ -4,7 +4,7 @@ using J = Rougelike.Core.Json.Json;
 
 namespace Rougelike.Model
 {
-    /// <summary>Passive equipment that sits in a body segment's slot.</summary>
+    /// <summary>被动装备，放置在身体某一节的装备槽中。</summary>
     public sealed class EquipmentDef
     {
         public string Id;
@@ -78,7 +78,7 @@ namespace Rougelike.Model
         public IEnumerable<EquipmentDef> All => _byId.Values;
     }
 
-    /// <summary>Equips by segment slot and recomputes the actor's passive bonuses.</summary>
+    /// <summary>按身体节槽位装备，并重算该角色的被动加成。</summary>
     public static class EquipmentService
     {
         public static bool Equip(Actor actor, int segmentIndex, string equipmentId, EquipmentDatabase database)

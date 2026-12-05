@@ -4,8 +4,8 @@ using System.Collections.Generic;
 namespace Rougelike.Core.Audio
 {
     /// <summary>
-    /// Audio by registered key ("sfx.eat", "music.board"). Keys are declared in
-    /// Content/keys.json; implementations map them to clips. Test runs must stay silent.
+    /// 按已登记的 key 播放音频（"sfx.eat"、"music.board"）。key 声明在
+    /// Content/keys.json 中；各实现负责把它们映射到音频片段。测试运行必须保持静音。
     /// </summary>
     public interface IAudioService
     {
@@ -17,7 +17,7 @@ namespace Rougelike.Core.Audio
         void SetMuted(bool muted);
     }
 
-    /// <summary>Used by automated runs so a missing platform audio backend stays silent.</summary>
+    /// <summary>供自动化运行使用：平台音频后端缺失时保持静音。</summary>
     public sealed class NullAudioService : IAudioService
     {
         public float Volume { get; set; } = 1f;
@@ -29,7 +29,7 @@ namespace Rougelike.Core.Audio
         public void SetMuted(bool muted) => Muted = muted;
     }
 
-    /// <summary>Records requested keys instead of playing them; used by --check and --simulate.</summary>
+    /// <summary>只记录被请求的 key 而不播放；供 --check 与 --simulate 使用。</summary>
     public sealed class RecordingAudioService : IAudioService
     {
         public readonly List<string> Music = new List<string>();

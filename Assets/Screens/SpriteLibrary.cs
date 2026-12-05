@@ -7,9 +7,9 @@ using UnityEngine;
 namespace Rougelike.Screens
 {
     /// <summary>
-    /// Loads PNG art from the content folder at runtime (no import settings to maintain).
-    /// Keys are the registry names from Content/keys.json, e.g. "sprites.snake_head_up"
-    /// maps to Content/art/snake_head_up.png.
+    /// 在运行时从内容目录加载 PNG 美术资源（无需维护导入设置）。
+    /// key 取自 Content/keys.json 中登记的注册名，例如 "sprites.snake_head_up"
+    /// 对应 Content/art/snake_head_up.png。
     /// </summary>
     public sealed class SpriteLibrary
     {

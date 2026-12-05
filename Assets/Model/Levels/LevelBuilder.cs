@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Rougelike.Model
 {
-    /// <summary>Turns an authored level into a runnable RunState.</summary>
+    /// <summary>把手写的关卡定义变成可运行的 RunState。</summary>
     public static class LevelBuilder
     {
         public static RunState Create(LevelDef level, GameConfig config, WeaponDatabase weapons, int seed, int startHp = -1, EquipmentDatabase equipment = null, ItemDatabase items = null, UnitDatabase units = null)

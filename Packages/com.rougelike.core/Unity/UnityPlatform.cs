@@ -8,8 +8,8 @@ using UnityEngine;
 namespace Rougelike.Core.Unity
 {
     /// <summary>
-    /// Unity implementation of the platform contract. Automated runs get an isolated save
-    /// root under Temp/TestSaves so they can never touch a player's real save.
+    /// 平台契约的 Unity 实现。自动化运行会得到一个位于 Temp/TestSaves 下的隔离存档
+    /// 根目录，因此它们绝不会碰到玩家的真实存档。
     /// </summary>
     public sealed class UnityPlatform : IPlatform
     {

@@ -10,9 +10,9 @@ using Rougelike.Model.Content;
 namespace Rougelike.ModelHarness
 {
     /// <summary>
-    /// Headless entry point for the Model: data checks, batch simulation and a scripted
-    /// play-through. It compiles the same Model sources Unity compiles, so a check failure
-    /// here is a failure of the game, not of a copy.
+    /// Model 的无头入口：数据检查、批量模拟和脚本化试玩。
+    /// 它编译的是 Unity 所编译的同一批 Model 源码，所以这里的检查失败
+    /// 就是游戏本体的失败，而不是某个副本的失败。
     /// </summary>
     public static class Program
     {
@@ -91,7 +91,7 @@ namespace Rougelike.ModelHarness
             return args[++i];
         }
 
-/// <summary>Standalone AI content validation; used by --check and by tools/test-checks.cmd.</summary>
+/// <summary>独立运行的 AI 内容校验；供 --check 与 tools/test-checks.cmd 使用。</summary>
         private static int ValidateContent()
         {
             var errors = Rougelike.Model.Content.ContentValidator.Validate(_contentRoot);
@@ -127,7 +127,7 @@ namespace Rougelike.ModelHarness
             var keysPath = Path.Combine(_contentRoot, "keys.json");
             if (!File.Exists(keysPath)) errors.Add($"missing asset key registry: {keysPath}");
 
-            // Every ui.* / asset key literal used by code must resolve in the data files.
+            // 代码里用到的每个 ui.* / 资源 key 字面量都必须在数据文件中能解析到。
             if (content != null)
             {
                 var assetKeys = File.Exists(keysPath) ? Rougelike.Core.Assets.AssetKeyRegistry.Load(File.ReadAllText(keysPath)) : null;
@@ -145,7 +145,7 @@ namespace Rougelike.ModelHarness
                 }
             }
 
-            // The known death causes must all have text, otherwise a run can die silently.
+            // 已知的死亡原因都必须有文案，否则一局可能在无声无息中结束。
             foreach (var cause in new[] { "wall", "self", "hazard", "starved" })
                 if (!localization.Has($"ui.death.{cause}"))
                     errors.Add($"missing death text 'ui.death.{cause}'");
@@ -184,7 +184,7 @@ namespace Rougelike.ModelHarness
         private static bool ReferenceExistsInUi(string reference, Localization localization)
         {
             if (localization.Has(reference)) return true;
-            // "ui.death." style prefixes are built at runtime by appending the cause.
+            // "ui.death." 这类前缀在运行时由拼接死因生成。
             if (!reference.EndsWith(".", StringComparison.Ordinal)) return false;
             return localization.Keys.Any(k => k.StartsWith(reference, StringComparison.Ordinal));
         }
@@ -202,7 +202,7 @@ namespace Rougelike.ModelHarness
             return false;
         }
 
-        /// <summary>Finds key literals in the game's C# sources so a typo cannot hide in code.</summary>
+        /// <summary>在游戏的 C# 源码中查找 key 字面量，让拼写错误无处藏身。</summary>
         private static IEnumerable<string> ScanSourceKeys()
         {
             var found = new HashSet<string>(StringComparer.Ordinal);
@@ -211,8 +211,8 @@ namespace Rougelike.ModelHarness
             {
                 if (file.Contains($"{Path.DirectorySeparatorChar}Library{Path.DirectorySeparatorChar}")) continue;
                 if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")) continue;
-                // The harness holds deliberate fake keys for the checker's own tests;
-                // scanning it would report them as missing game content.
+                // harness 中存放着供检查器自身测试用的故意伪造 key；
+                // 扫描它会把它们报告成缺失的游戏内容。
                 if (file.Contains($"{Path.DirectorySeparatorChar}tools{Path.DirectorySeparatorChar}")) continue;
                 foreach (Match match in pattern.Matches(File.ReadAllText(file)))
                 {

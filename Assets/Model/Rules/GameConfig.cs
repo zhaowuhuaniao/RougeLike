@@ -4,8 +4,8 @@ using Rougelike.Core.Json;
 namespace Rougelike.Model
 {
     /// <summary>
-    /// Every tunable number comes from Content/data/game.json. Defaults exist only so a
-    /// missing file fails loudly in --check instead of producing an unplayable board.
+    /// 所有可调数值都来自 Content/data/game.json。默认值的存在只是为了让缺少文件时
+    /// 由 --check 明确报错，而不是产出一个无法游玩的棋盘。
     /// </summary>
     public sealed class GameConfig
     {
@@ -55,7 +55,7 @@ namespace Rougelike.Model
             };
         }
 
-        /// <summary>Checks that only make sense for the rules themselves, shared by --check.</summary>
+        /// <summary>只对规则本身有意义的检查，由 --check 共用。</summary>
         public string Validate()
         {
             var combatError = Combat?.Validate();

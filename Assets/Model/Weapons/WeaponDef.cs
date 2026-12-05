@@ -24,7 +24,7 @@ namespace Rougelike.Model
         Chain
     }
 
-    /// <summary>Weapon definition from Content/data/weapons.json. One weapon per run, carried on the head.</summary>
+    /// <summary>武器定义，来自 Content/data/weapons.json。一局只有一把武器，挂在蛇头上。</summary>
     public sealed class WeaponDef
     {
         public string Id;
@@ -44,7 +44,7 @@ namespace Rougelike.Model
         public int ChainCount = 1;
         public int ChainRadius = 2;
 
-        /// <summary>Player bullets advance this many cells per turn (GDD: 10).</summary>
+        /// <summary>玩家子弹每回合前进的格数（GDD：10）。</summary>
         public int PlayerCellsPerTurn = 10;
 
         public static WeaponDef FromJson(JsonObject root)
@@ -96,7 +96,7 @@ namespace Rougelike.Model
         }
     }
 
-    /// <summary>Runtime weapon: cooldown bookkeeping plus the definition.</summary>
+    /// <summary>运行时武器：冷却记账，外加武器定义。</summary>
     public sealed class WeaponState
     {
         public WeaponState(WeaponDef def)

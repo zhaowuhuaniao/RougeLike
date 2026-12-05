@@ -7,8 +7,8 @@ using UnityEngine;
 namespace Rougelike.EditorTools
 {
     /// <summary>
-    /// Generates the one playable scene from code, so the scene is reproducible instead of
-    /// a hand-edited asset. Run from the menu or with -executeMethod SceneBuilder.BuildGameScene.
+    /// 用代码生成唯一可玩的场景，让场景可复现，而不是一个手工编辑的
+    /// 资源。可从菜单运行，或用 -executeMethod SceneBuilder.BuildGameScene 运行。
     /// </summary>
     public static class SceneBuilder
     {

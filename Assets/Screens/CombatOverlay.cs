@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Rougelike.Screens
 {
-    /// <summary>Multi-line overlay used by the shop and meta panels; hidden when empty.</summary>
+    /// <summary>供商店与局外面板使用的多行文本覆盖层；内容为空时隐藏。</summary>
     public sealed class CombatOverlay : MonoBehaviour
     {
         private TextMesh _text;

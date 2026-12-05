@@ -6,8 +6,8 @@ using UnityEngine;
 namespace Rougelike.Screens
 {
     /// <summary>
-    /// Colours come from Content/data/palette.json so art direction stays data, and so
-    /// tools/sync-palette can push the same table into other tools later.
+    /// 颜色来自 Content/data/palette.json，使美术方向保持为数据，并让
+    /// tools/sync-palette 之后能把同一张表推给其他工具。
     /// </summary>
     public sealed class Palette
     {

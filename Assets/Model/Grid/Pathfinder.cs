@@ -4,10 +4,10 @@ using System.Collections.Generic;
 namespace Rougelike.Model
 {
     /// <summary>
-    /// Breadth-first search on the 4-direction grid. Neighbour order is fixed so the
-    /// chosen path is deterministic for a given board; blocked cells are supplied by the
-    /// caller (walls are always blocked). The goal itself may be blocked, because a unit
-    /// usually stands on the cell another unit wants to reach.
+    /// 在四方向网格上做广度优先搜索（BFS）。邻居的遍历顺序是固定的，
+    /// 因此对给定的棋盘，选出的路径是确定的；阻挡格由调用方提供
+    /// （墙始终视为阻挡）。终点本身允许被阻挡，因为一个单位
+    /// 常常就站在另一个单位想要抵达的格子上。
     /// </summary>
     public static class Pathfinder
     {
@@ -47,7 +47,7 @@ namespace Rougelike.Model
             return null;
         }
 
-        /// <summary>First cell to step onto when walking the shortest path, or null if unreachable.</summary>
+        /// <summary>沿最短路径行走时第一步要踏上的格子；若不可达则返回 null。</summary>
         public static Cell? NextStep(Board board, Cell from, Cell goal, Func<Cell, bool> blocked = null)
         {
             var path = FindPath(board, from, goal, blocked);

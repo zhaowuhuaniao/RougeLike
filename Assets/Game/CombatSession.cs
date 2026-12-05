@@ -4,7 +4,7 @@ using Rougelike.Model.Content;
 
 namespace Rougelike.Game
 {
-    /// <summary>One playthrough: walks the chapter order A→B, keeps run stats and settles.</summary>
+    /// <summary>一次完整游玩：沿章节顺序 A→B 推进，记录本局统计并结算。</summary>
     public sealed class CombatSession
     {
         private readonly List<(string Chapter, string Level)> _order = new List<(string, string)>();
@@ -36,7 +36,7 @@ namespace Rougelike.Game
         public int LevelCount => _order.Count;
         public bool HasNextLevel => _index + 1 < _order.Count;
 
-        /// <summary>Cleared the last authored level: the run reached its ending.</summary>
+        /// <summary>已通关最后一张编排关卡：本局抵达结局。</summary>
         public bool IsAtEnding => Run.Status == RunStatus.Cleared && !HasNextLevel;
 
         public string EndingKey
@@ -57,7 +57,7 @@ namespace Rougelike.Game
             return result;
         }
 
-        /// <summary>Called when the level is cleared: moves to the next authored level.</summary>
+        /// <summary>在关卡清空后调用：前往下一张编排关卡。</summary>
         public bool TryAdvance()
         {
             if (Run.Status != RunStatus.Cleared || !HasNextLevel) return false;

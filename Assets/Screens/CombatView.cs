@@ -6,9 +6,9 @@ using UnityEngine;
 namespace Rougelike.Screens
 {
     /// <summary>
-    /// Draws the run and animates one turn: sprites tween from their previous cells to the
-    /// new ones, attacks flash the target, and level changes use a circular iris mask
-    /// (black outside, visible circle in the middle) that shrinks and then grows back.
+    /// 绘制整局并为一回合做动画：精灵从上一格补间移动到新格，
+    /// 攻击时目标闪白，切换关卡时使用圆形光圈蒙版
+    /// （外部为黑、中间是可见圆），先收拢再展开。
     /// </summary>
     public sealed class CombatView : MonoBehaviour
     {
@@ -56,7 +56,7 @@ namespace Rougelike.Screens
         private float _tweenTime;
         private bool _tweening;
 
-        /// <summary>True while a move tween is still running (used to buffer the next input).</summary>
+        /// <summary>移动补间仍在进行时为 true（用于缓存下一次输入）。</summary>
         public bool IsAnimating => _tweening;
 
         public static CombatView Create(Transform parent, RunState run, Palette palette, SpriteLibrary library)
@@ -168,7 +168,7 @@ namespace Rougelike.Screens
             _irisMesh.RecalculateBounds();
         }
 
-        /// <summary>Remembers where every sprite is, so the next Render can animate from it.</summary>
+        /// <summary>记录每个精灵当前所在位置，使下一次 Render 可以从该位置开始做动画。</summary>
         public void Capture(RunState run)
         {
             _previous.Clear();
@@ -241,7 +241,7 @@ namespace Rougelike.Screens
             FinishPlacement(animate);
         }
 
-        /// <summary>Quick punch + flash on the bumped enemy, and a punch on the head.</summary>
+        /// <summary>被撞到的敌人快速缩放并闪白，蛇头也做一次缩放。</summary>
         public void PlayAttack(Actor target)
         {
             if (target != null && _entries.TryGetValue($"enemy{target.Id}", out var enemy))
@@ -250,7 +250,7 @@ namespace Rougelike.Screens
                 head.PunchUntil = Time.time + PunchDuration;
         }
 
-        /// <summary>Circular iris: the visible circle shrinks to nothing, then calls back.</summary>
+        /// <summary>圆形光圈：可见圆收拢到消失，然后触发回调。</summary>
         public void FadeOut(Action onBlack)
         {
             _onIrisClosed = onBlack;
@@ -259,7 +259,7 @@ namespace Rougelike.Screens
             _irisTime = 0f;
         }
 
-        /// <summary>Circular iris: the visible circle grows back to the full screen.</summary>
+        /// <summary>圆形光圈：可见圆重新展开到整个屏幕。</summary>
         public void FadeIn()
         {
             _irisStart = _irisRadius;
@@ -267,7 +267,7 @@ namespace Rougelike.Screens
             _irisTime = 0f;
         }
 
-/// <summary>Centered "click to start" prompt drawn above the closed iris.</summary>
+/// <summary>居中的“点击开始”提示，绘制在收拢后的光圈之上。</summary>
         public void ShowStartPrompt(string text)
         {
             if (_prompt == null)

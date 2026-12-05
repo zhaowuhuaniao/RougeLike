@@ -4,7 +4,7 @@ using Rougelike.Core.Save;
 
 namespace Rougelike.Core.Progression
 {
-    /// <summary>Achievements are addressed by id from Content/keys.json; implementations decide where they live.</summary>
+    /// <summary>成就通过 Content/keys.json 里的 id 来寻址；具体存放在哪里由实现决定。</summary>
     public interface IAchievements
     {
         bool IsUnlocked(string id);
@@ -13,8 +13,8 @@ namespace Rougelike.Core.Progression
     }
 
     /// <summary>
-    /// Cloud save contract. Local-only builds use the unavailable implementation, and the
-    /// gameplay layer keeps working because it never sees the platform behind the interface.
+    /// 云存档契约。仅本地的构建使用「不可用」的实现，
+    /// 而玩法层照常工作，因为它永远看不到接口背后的平台。
     /// </summary>
     public interface ICloudSave
     {
@@ -41,7 +41,7 @@ namespace Rougelike.Core.Progression
         }
     }
 
-    /// <summary>Unlocks persisted in the shared save store, so they survive restarts.</summary>
+    /// <summary>解锁记录持久化在共享存档存储中，因此重启后依然保留。</summary>
     public sealed class LocalAchievements : IAchievements
     {
         public const string Slot = "achievements";

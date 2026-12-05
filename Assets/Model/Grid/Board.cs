@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Rougelike.Model
 {
-    /// <summary>Static level geometry: which cells are walls. Hazards and actors live on the run.</summary>
+    /// <summary>静态关卡几何：记录哪些格子是墙。陷阱与角色属于一局（run）的运行时状态。</summary>
     public sealed class Board
     {
         private readonly bool[] _walls;

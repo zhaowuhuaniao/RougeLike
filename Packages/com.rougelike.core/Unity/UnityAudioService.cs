@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Rougelike.Core.Unity
 {
-    /// <summary>Audio by key: the game hands in a resolver, this class owns the AudioSources.</summary>
+    /// <summary>按 key 播放音频：游戏传入解析器，由本类持有 AudioSource。</summary>
     public sealed class UnityAudioService : IAudioService, IDisposable
     {
         private readonly Func<string, AudioClip> _resolve;

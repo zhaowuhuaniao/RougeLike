@@ -30,9 +30,9 @@ namespace Rougelike.Model
     }
 
     /// <summary>
-    /// Fixed turn order: player phase, then the player's ranged weapon, then the
-    /// environment (all enemies, then enemy bullets). Every accepted action advances the
-    /// turn once; enemies charge for two turns before they hit (GDD combat-bullets §1).
+    /// 固定的回合顺序：玩家阶段，然后是玩家的远程武器，接着是
+    /// 环境（先所有敌人，再敌方子弹）。每个被接受的动作推进一个
+    /// 回合；敌人命中前需蓄力两回合（GDD combat-bullets §1）。
     /// </summary>
     public sealed class TurnEngine
     {
@@ -109,7 +109,7 @@ else if (!HasLivingEnemies())
 
             return Snapshot(moved, attacked, killed, damageToEnemy, damageToPlayer, shotsFired);
         }
-        /// <summary>Ranged weapon fires at the end of the player phase, from the head's two sides.</summary>
+        /// <summary>远程武器在玩家阶段结束时开火，从蛇头的两侧发出。</summary>
         private int FirePlayerWeapon()
         {
             var weapon = _run.PlayerWeapon;
@@ -137,7 +137,7 @@ else if (!HasLivingEnemies())
             return fired;
         }
 
-        /// <summary>Burst: both sides. Spread: a fan per side. Radial: around the head, facing ignored.</summary>
+        /// <summary>Burst：两侧各发一次。Spread：每侧一个扇形。Radial：绕蛇头一圈，忽略朝向。</summary>
         private static IEnumerable<double> FireAngles(WeaponDef weapon, Direction facing)
         {
             if (weapon.Pattern == FirePattern.Radial)
@@ -212,8 +212,8 @@ else if (!HasLivingEnemies())
         }
 
         /// <summary>
-        /// E0: start charging (no move, no damage). E1: keep charging. E2: fire, hit or miss.
-        /// An enemy that cannot reach or charge this turn walks one BFS step toward the player.
+        /// E0：开始蓄力（不移动、不造成伤害）。E1：继续蓄力。E2：开火，命中或落空。
+        /// 本回合无法近身或蓄力的敌人会朝玩家沿 BFS 走一步。
         /// </summary>
         private int ResolveEnvironment()
         {
@@ -242,7 +242,7 @@ else if (!HasLivingEnemies())
             return damageToPlayer;
         }
 
-        /// <summary>Bosses may only move when the whole size x size footprint is free.</summary>
+        /// <summary>Boss 只有在其 size x size 足迹全部空闲时才能移动。</summary>
         private bool CanPlaceEnemy(Actor enemy, Cell anchor)
         {
             for (var dy = 0; dy < enemy.Size; dy++)
@@ -258,11 +258,11 @@ else if (!HasLivingEnemies())
             }
             return true;
         }
-        /// <summary>The pre-AI rule: arm a two-turn charge when possible, otherwise walk one step.</summary>
+        /// <summary>引入 AI 之前的旧规则：能蓄力就准备两回合蓄力，否则走一步。</summary>
         private Intent LegacyIntent(Actor enemy)
             => CanStartCharge(enemy) ? Intent.Charge() : Intent.Move();
 
-        /// <summary>The only place where a decision becomes a game-state change.</summary>
+        /// <summary>决策转化为游戏状态变更的唯一位置。</summary>
         private int ApplyIntent(Actor enemy, Intent intent)
         {
             switch (intent.Kind)
@@ -346,7 +346,7 @@ else if (!HasLivingEnemies())
             return 0;
         }
 
-        /// <summary>Enemy bullets fly one cell per turn; a body segment absorbs a hit before the head.</summary>
+        /// <summary>敌方子弹每回合飞一格；身体节段会先于蛇头吸收一次命中。</summary>
         public int AdvanceEnemyBullets()
         {
             var damageToPlayer = 0;
@@ -376,7 +376,7 @@ else if (!HasLivingEnemies())
             return damageToPlayer;
         }
 
-        /// <summary>Moves every player bullet up to its speed and resolves hits along the way.</summary>
+        /// <summary>让每颗玩家子弹前进至其速度上限，并沿途结算命中。</summary>
         public int AdvancePlayerBullets()
         {
             var hits = 0;
@@ -406,7 +406,7 @@ else if (!HasLivingEnemies())
             return hits;
         }
 
-        /// <summary>Head stepping onto a drop picks it up into the first empty body slot.</summary>
+        /// <summary>蛇头踏入掉落物时会将其拾取到第一个空的身体槽位。</summary>
         private void PickUpAt(Cell cell)
         {
             for (var i = _run.Drops.Count - 1; i >= 0; i--)

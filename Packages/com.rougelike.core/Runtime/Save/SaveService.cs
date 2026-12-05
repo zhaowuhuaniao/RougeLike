@@ -5,7 +5,7 @@ using J = Rougelike.Core.Json.Json;
 
 namespace Rougelike.Core.Save
 {
-    /// <summary>Raw slot storage. The Unity implementation lives on disk; tests use a temp dir.</summary>
+    /// <summary>原始槽位存储。Unity 实现把数据落在磁盘上；测试使用临时目录。</summary>
     public interface ISaveStorage
     {
         bool Exists(string slot);
@@ -15,7 +15,7 @@ namespace Rougelike.Core.Save
         string DescribeLocation(string slot);
     }
 
-    /// <summary>One forward migration of the save payload. Version numbers are the source of truth.</summary>
+    /// <summary>存档载荷的一次向前迁移。版本号是唯一的事实来源。</summary>
     public interface ISaveMigration
     {
         int FromVersion { get; }
@@ -30,9 +30,9 @@ namespace Rougelike.Core.Save
     }
 
     /// <summary>
-    /// Versioned JSON save slots. Any payload read from disk is migrated to the current
-    /// version before the game sees it; a payload that cannot be migrated is rejected
-    /// instead of silently loading a half-migrated object.
+    /// 带版本号的 JSON 存档槽位。任何从磁盘读取的载荷都会在游戏看到它之前
+    /// 迁移到当前版本；无法迁移的载荷会被拒绝，而不是静默加载一个只迁移了
+    /// 一半的对象。
     /// </summary>
     public sealed class SaveService
     {

@@ -10,8 +10,8 @@ namespace Rougelike.Model
         Cleared
     }
     /// <summary>
-    /// Everything one run owns: the board, the player, the enemies, the turn counter
-    /// and the run status. Systems take this object; they do not reach into each other.
+    /// 一次 Run 所拥有的全部内容：棋盘、玩家、敌人、回合计数器
+    /// 以及 Run 状态。各系统接收这个对象，彼此之间不直接访问对方内部。
     /// </summary>
     public sealed class RunState
     {
@@ -35,11 +35,11 @@ namespace Rougelike.Model
         public RunStatus Status { get; private set; } = RunStatus.Playing;
         public int Seed { get; }
 
-        /// <summary>Player position at level start; portal distance is measured from here.</summary>
+        /// <summary>关卡开始时玩家的位置；传送门距离从这里量起。</summary>
         public Cell SpawnCell { get; }
         public CombatConfig Combat { get; }
 
-        /// <summary>Gold earned during this level; CombatSession mirrors it into RunStats.</summary>
+        /// <summary>本关获得的金币；CombatSession 会把它同步进 RunStats。</summary>
         public int RunGold { get; set; }
         public WeaponState PlayerWeapon { get; }
         public List<EnemyBullet> EnemyBullets { get; } = new List<EnemyBullet>();
@@ -54,10 +54,10 @@ public EquipmentDatabase Equipment { get; set; }
 
 public List<Pickup> Pickups { get; } = new List<Pickup>();
 
-        /// <summary>How many times each behavior skill was chosen during the run.</summary>
+        /// <summary>本局中每一种行为技能被选择的次数。</summary>
         public Dictionary<string, int> SkillUses { get; } = new Dictionary<string, int>();
 
-        /// <summary>Portal cell, opened once the level is cleared.</summary>
+        /// <summary>传送门所在的格子，清空本关后开启。</summary>
         public Cell? Portal { get; private set; }
 
         public bool PortalOpen => Portal.HasValue;
@@ -75,10 +75,10 @@ public List<Pickup> Pickups { get; } = new List<Pickup>();
             PortalEntered = true;
         }
 
-        /// <summary>Player actions left this turn (1 normally, 2 while a banana buff is active).</summary>
+        /// <summary>本回合玩家剩余的行动次数（通常为 1，香蕉增益生效时为 2）。</summary>
         public int ActionsLeft { get; private set; } = 1;
 
-        /// <summary>Turns left with the extra action (banana).</summary>
+        /// <summary>额外行动（香蕉）还能持续多少回合。</summary>
         public int ExtraActionTurns { get; private set; }
 
         private int _actionsAtTurnStart = 1;
@@ -88,10 +88,10 @@ public List<Pickup> Pickups { get; } = new List<Pickup>();
             if (turns > ExtraActionTurns) ExtraActionTurns = turns;
         }
 
-        /// <summary>Called at the start of every turn: resets action points and ages the buff.</summary>
+        /// <summary>每回合开始时调用：重置行动点，并让增益减少一回合。</summary>
         public void BeginTurn()
         {
-            // Only a turn that actually used the extra action consumes one buff turn.
+            // 只有真正用掉了额外行动的回合，才会消耗一回合增益。
             if (_actionsAtTurnStart > 1 && ExtraActionTurns > 0) ExtraActionTurns--;
             _actionsAtTurnStart = 1 + (ExtraActionTurns > 0 ? 1 : 0);
             ActionsLeft = _actionsAtTurnStart;
@@ -125,7 +125,7 @@ public List<Pickup> Pickups { get; } = new List<Pickup>();
 
         public void AdvanceTurn() => Turn++;
 
-        /// <summary>Ends the run once; later calls cannot overwrite the first outcome.</summary>
+        /// <summary>结束本局，只生效一次；之后的调用无法覆盖最初的结果。</summary>
         public void End(RunStatus status)
         {
             if (Status == RunStatus.Playing) Status = status;

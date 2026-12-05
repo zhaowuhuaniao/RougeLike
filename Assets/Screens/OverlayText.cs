@@ -4,7 +4,7 @@ using Rougelike.Model;
 
 namespace Rougelike.Screens
 {
-    /// <summary>Builds the shop / meta overlay text once, for both the game and --shot.</summary>
+    /// <summary>一次性构建商店 / 局外覆盖层文本，供游戏内与 --shot 共用。</summary>
     public static class OverlayText
     {
         public static string Shop(Shop shop, RunStats stats, Localization localization)

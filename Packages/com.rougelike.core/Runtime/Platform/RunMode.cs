@@ -4,9 +4,9 @@ using System.Collections.Generic;
 namespace Rougelike.Core.Platform
 {
     /// <summary>
-    /// Decides whether this process is an automated/test run from its command line.
-    /// Test mode must be the default for anything launched by the tooling, so the
-    /// checks never rely on a human remembering an extra flag.
+    /// 根据命令行判断当前进程是否为自动化/测试运行。
+    /// 由工具链启动的任何进程都必须默认进入测试模式，这样
+    /// 检查就不必依赖人去记住额外加一个参数。
     /// </summary>
     public static class RunMode
     {

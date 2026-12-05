@@ -17,7 +17,7 @@ namespace Rougelike.Model
 public int MaxLevel;
         public int BtSeedBase;
 
-        /// <summary>How many times each behavior skill was chosen across all runs.</summary>
+        /// <summary>所有运行中每个行为技能被选中的次数。</summary>
         public readonly Dictionary<string, int> SkillUses = new Dictionary<string, int>();
 
         public double AvgLevels => Runs == 0 ? 0 : LevelsCleared / (double)Runs;
@@ -44,8 +44,8 @@ public int MaxLevel;
     }
 
     /// <summary>
-    /// Headless runs of the actor engine: a greedy policy walks the shortest path to the
-    /// nearest enemy and bumps it. Used by --simulate so balance changes are measurable.
+    /// Actor 引擎的无头跑测：贪心策略沿最短路径走向最近的敌人并撞上去。供 --simulate
+    /// 使用，使平衡性改动可被量化。
     /// </summary>
     public static class CombatSimulator
     {
