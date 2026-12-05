@@ -370,6 +370,130 @@ private static void BossTests()
                 return result.DamageToEnemy > 0 ? null : "boss took no damage";
             });
 
+            Check("boss.footprint-covers-two-by-two", () =>
+            {
+                var boss = new Actor("boss", ActorKind.Enemy, new Cell(3, 3), 40, 6, 0) { Size = 2 };
+                var expected = new[]
+                {
+                    new Cell(3, 3), new Cell(4, 3), new Cell(3, 4), new Cell(4, 4)
+                };
+                var cells = new List<Cell>(boss.Cells);
+                if (cells.Count != 4) return $"Cells returned {cells.Count} cells, expected 4";
+                foreach (var cell in expected)
+                {
+                    if (!cells.Contains(cell)) return $"Cells is missing {cell}";
+                    if (!boss.Occupies(cell)) return $"Occupies({cell}) is false";
+                }
+                if (boss.Occupies(new Cell(5, 3)) || boss.Occupies(new Cell(3, 2)) ||
+                    boss.Occupies(new Cell(5, 5)))
+                    return "Occupies is true outside the 2x2 footprint";
+                return null;
+            });
+
+            Check("boss.occupies-all-four-cells", () =>
+            {
+                var board = new Board(8, 6);
+                var player = new Actor("player", ActorKind.Player, new Cell(1, 1), 10, 2, 0);
+                var boss = new Actor("boss", ActorKind.Enemy, new Cell(3, 3), 40, 6, 0) { Size = 2 };
+                var run = new RunState(board, player, new[] { boss }, 1, new CombatConfig(), null);
+                foreach (var cell in new[] { new Cell(3, 3), new Cell(4, 3), new Cell(3, 4), new Cell(4, 4) })
+                {
+                    if (run.ActorAt(cell) != boss) return $"ActorAt({cell}) did not return the boss";
+                    if (!run.IsOccupied(cell)) return $"IsOccupied({cell}) is false";
+                    if (run.IsWalkable(cell)) return $"{cell} is walkable inside the boss footprint";
+                }
+                return null;
+            });
+
+            // 四格各从一个外侧相邻格撞进去：覆盖 2×2 的全部格子与四个方向。
+            Check("boss.footprint-blocks-all-four-cells", () =>
+            {
+                var cases = new[]
+                {
+                    (Player: new Cell(2, 3), Target: new Cell(3, 3), Dir: Direction.Right),
+                    (Player: new Cell(4, 2), Target: new Cell(4, 3), Dir: Direction.Up),
+                    (Player: new Cell(3, 5), Target: new Cell(3, 4), Dir: Direction.Down),
+                    (Player: new Cell(5, 4), Target: new Cell(4, 4), Dir: Direction.Left)
+                };
+                var errors = new List<string>();
+                foreach (var testCase in cases)
+                {
+                    var board = new Board(8, 6);
+                    var player = new Actor("player", ActorKind.Player, testCase.Player, 10, 2, 0,
+                        null, testCase.Dir);
+                    var boss = new Actor("boss", ActorKind.Enemy, new Cell(3, 3), 400, 6, 0) { Size = 2 };
+                    var run = new RunState(board, player, new[] { boss }, 1, new CombatConfig(), null);
+                    if (!boss.Occupies(testCase.Target))
+                    {
+                        errors.Add($"setup: {testCase.Target} is not inside the boss footprint");
+                        continue;
+                    }
+                    var result = new TurnEngine(run).Move(testCase.Dir);
+                    if (result.Moved) errors.Add($"player walked into {testCase.Target} from {testCase.Player}");
+                    if (player.Position != testCase.Player)
+                        errors.Add($"player moved from {testCase.Player} to {player.Position}");
+                    if (!result.Attacked) errors.Add($"player did not bump the boss at {testCase.Target}");
+                }
+                return errors.Count == 0 ? null : string.Join("; ", errors);
+            });
+
+            Check("boss.attack-any-footprint-cell", () =>
+            {
+                var cases = new[]
+                {
+                    (Player: new Cell(2, 3), Target: new Cell(3, 3), Dir: Direction.Right),
+                    (Player: new Cell(4, 2), Target: new Cell(4, 3), Dir: Direction.Up),
+                    (Player: new Cell(3, 5), Target: new Cell(3, 4), Dir: Direction.Down),
+                    (Player: new Cell(5, 4), Target: new Cell(4, 4), Dir: Direction.Left)
+                };
+                var errors = new List<string>();
+                foreach (var testCase in cases)
+                {
+                    var board = new Board(8, 6);
+                    var player = new Actor("player", ActorKind.Player, testCase.Player, 10, 2, 0,
+                        null, testCase.Dir);
+                    var boss = new Actor("boss", ActorKind.Enemy, new Cell(3, 3), 400, 6, 0) { Size = 2 };
+                    var run = new RunState(board, player, new[] { boss }, 1, new CombatConfig(), null);
+                    var result = new TurnEngine(run).Move(testCase.Dir);
+                    if (result.Moved) errors.Add($"player moved instead of attacking {testCase.Target}");
+                    if (!result.Attacked) errors.Add($"no attack on the boss at {testCase.Target}");
+                    if (result.DamageToEnemy <= 0)
+                        errors.Add($"boss took no damage from {testCase.Target}");
+                    if (boss.Hp >= 400)
+                        errors.Add($"boss hp stayed {boss.Hp} after a hit at {testCase.Target}");
+                    var hitFound = false;
+                    foreach (var combatEvent in result.Events)
+                    {
+                        if (combatEvent.Kind != CombatEventKind.Hit) continue;
+                        if (combatEvent.ActorId != boss.Id) continue;
+                        if (!combatEvent.To.HasValue || combatEvent.To.Value != testCase.Target) continue;
+                        if (combatEvent.Amount <= 0) continue;
+                        hitFound = true;
+                        break;
+                    }
+                    if (!hitFound) errors.Add($"no Hit event for the boss at {testCase.Target}");
+                }
+                return errors.Count == 0 ? null : string.Join("; ", errors);
+            });
+
+            // 远程子弹也要按足迹命中：从下往上打，射线只经过 Boss 的非锚点格 (4,4)，
+            // 不经过锚点 (3,3)；若仍按 Position 比较，这条射线会整条落空。
+            Check("boss.bullet-hits-non-anchor-cell", () =>
+            {
+                var board = new Board(8, 8);
+                var player = new Actor("player", ActorKind.Player, new Cell(4, 6), 10, 2, 0);
+                var boss = new Actor("boss", ActorKind.Enemy, new Cell(3, 3), 400, 6, 0) { Size = 2 };
+                var run = new RunState(board, player, new[] { boss }, 1, new CombatConfig(), null);
+                var weapon = new WeaponDef
+                {
+                    Id = "test_bullet", NameKey = "weapon.sword", Kind = WeaponKind.Ranged,
+                    Damage = 5, Cooldown = 0, Range = 2, Bullet = BulletType.Projectile
+                };
+                var hits = BulletResolver.Fire(run, new Cell(4, 6), Direction.Down, weapon);
+                if (hits != 1) return $"bullet hit {hits} enemies, expected 1";
+                return boss.Hp == 395 ? null : $"boss hp {boss.Hp}, expected 395";
+            });
+
             Check("boss.footprint-outside-floor-fails-check", () =>
             {
                 var content = ContentBundle.Load(_contentRootForTests, out var error);

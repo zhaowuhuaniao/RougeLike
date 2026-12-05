@@ -150,10 +150,11 @@ public static PlayerBullet Spawn(Cell start, double angleDegrees, WeaponDef weap
             return best;
         }
 
+        /// <summary>返回占据该格的敌人；Boss 的任意足迹格都算命中，不只锚点格。</summary>
         private static Actor EnemyAt(RunState run, Cell cell)
         {
             foreach (var enemy in run.Enemies)
-                if (enemy.IsAlive && enemy.Position == cell) return enemy;
+                if (enemy.IsAlive && enemy.Occupies(cell)) return enemy;
             return null;
         }
     }

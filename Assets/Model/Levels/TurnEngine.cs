@@ -192,10 +192,14 @@ namespace Rougelike.Model
             => new CombatTurnResult(moved, attacked, killed, damageToEnemy, damageToPlayer, _run.Turn,
                 _run.Status, shotsFired, _events.ToArray());
 
+        /// <summary>
+        /// 返回占据该格的敌人。Boss 占 size×size 格，必须按足迹判定；
+        /// 只比较 Position 会把 2×2 Boss 当成锚点一格，另外三格可被走进去。
+        /// </summary>
         private Actor EnemyAt(Cell cell)
         {
             foreach (var enemy in _run.Enemies)
-                if (enemy.IsAlive && enemy.Position == cell) return enemy;
+                if (enemy.IsAlive && enemy.Occupies(cell)) return enemy;
             return null;
         }
 

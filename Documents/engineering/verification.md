@@ -2122,3 +2122,80 @@ SMOKE OK level=A-A1 turn=2 hp=26/26 enemies=1 test=True saves=E:\Unity\Project01
 - 文档：`AGENTS.md`、`Documents/gdd/{concept,combat-bullets,requirements-summary,open-questions}.md`、`Documents/engineering/verification.md`。
 - 证据：`out/body-compact.png`（临时 Editor 脚本生成，脚本已在验收后删除）。
 - 未改：关卡、行为树、数值表、UI 布局、Model 规则（本轮 Screens 修改只涉及精灵 id 与血条跟随）。
+
+## 55. Boss 2×2 足迹占用修复（2026-12-06）
+
+### 55.1 问题与根因
+
+实测：2×2 Boss 只有锚点格（左下角）能挡住玩家、能被撞击命中，另外三格可以直接走进去；攻击非锚点格会穿过去。根因是 Model 里两处私有的 `EnemyAt` 只比较锚点：
+
+- `Assets/Model/Levels/TurnEngine.cs`：玩家近战（`PlayerPhase.TryPlayerAction`）与玩家子弹推进（`WeaponPhase.AdvancePlayerBullets`）共用它；
+- `Assets/Model/Weapons/BulletResolver.cs`：laser / chain 的即时命中用另一份同样的实现。
+
+`Actor.Cells` / `Actor.Occupies`（size×size 足迹）与 `RunState.ActorAt`（已用 `Occupies`）本身正确；`EnemyTargeting.CanPlace` / `IsCellAdjacentToEnemy` / `IsAdjacentToPlayer` 也按足迹枚举。问题只出在“某格是否有敌人”的两个 `EnemyAt`。
+
+### 55.2 修改
+
+- 两处 `EnemyAt` 均改为 `enemy.IsAlive && enemy.Occupies(cell)`；注释标明 Boss 任意足迹格都算占用/命中。
+- `RunState.ActorAt` / `IsOccupied` / `IsWalkable` 原本已走 `Occupies`，未改。
+- `EnemyTargeting`、`CombatSimulator`、`LevelBuilder` 中没有发现 `enemy.Position ==` 形式的占用判断；`CombatSimulator` 的 `target.Position` 是寻路目标，阻塞判断走 `run.IsOccupied`。
+- View 缩放保持 `0.8f * enemy.Size`（按主程指示本轮不动 View）；因此截图里 2×2 Boss 四周仍有 0.2 格视觉空隙，待后续单独决定是否改为 0.96/1.0。
+
+### 55.3 新增检查（130 → 135）
+
+| 检查 | 断言 |
+|---|---|
+| `boss.footprint-covers-two-by-two` | `boss.Cells` 恰好 4 格且等于 2×2 四角；`Occupies` 四角为 true、足迹外为 false |
+| `boss.occupies-all-four-cells` | `RunState.ActorAt` 对四格都返回 Boss，`IsOccupied` 为 true，`IsWalkable` 为 false |
+| `boss.footprint-blocks-all-four-cells` | 从四个外侧相邻格撞向四格：`Moved == false`、玩家位置不变、`Attacked == true` |
+| `boss.attack-any-footprint-cell` | 同上四格：造成伤害、Boss HP 下降、事件里有目标格正确的 `Hit` |
+| `boss.bullet-hits-non-anchor-cell` | 射线只经过非锚点格 `(4,4)` 时，`BulletResolver` 仍命中 1 次并扣 5 血 |
+
+前四条测试调用真实的 `TurnEngine.Move`；最后一条调用真实的 `BulletResolver.Fire`。
+
+### 55.4 反向验证（改坏 → 报错 → 改回 → 通过）
+
+把两处 `EnemyAt` 退回 `enemy.Position == cell`：
+
+```
+FAIL boss.footprint-blocks-all-four-cells: player walked into 4,3 from 4,2; player moved from 4,2 to 4,3; player did not bump the boss at 4,3; player walked into 3,4 from 3,5; ...; player walked into 4,4 from 5,4; ...
+FAIL boss.attack-any-footprint-cell: player moved instead of attacking 4,3; ...; no Hit event for the boss at 4,4
+FAIL boss.bullet-hits-non-anchor-cell: bullet hit 0 enemies, expected 1
+SELFTEST FAILED 3 (passed 132)
+```
+
+三个非锚点格（4,3）、（3,4）、（4,4）全部复现；锚点格（3,3）仍通过，与“只有左下角有效”的实测一致。改回 `Occupies` 后：
+
+```
+SELFTEST PASSED 135
+```
+
+### 55.5 全量验收
+
+```
+dotnet build tools\ModelHarness\ModelHarness.csproj -v q --nologo
+已成功生成。
+    0 个警告
+    0 个错误
+
+.\tools\run-game.ps1 --check
+progression: format OK (catalog not wired yet)
+TUNING OK (7 tables, 14 rows)
+check: 88 ui keys, languages: zh, en
+CHECK OK
+
+.\tools\run-game.ps1 --selftest
+SELFTEST PASSED 135
+
+.\tools\run-game.ps1 --simulate --runs 10（两次）
+avg levels 7.00 / 10、max level 7、avg kills 13.00、avg turns 133.00、deaths 10、total kills 130，两次逐字一致，且与修复前基线相同。
+```
+
+`--shot boss out\boss-hitbox.png` 与 `--shot board out\board.png` 均 `SHOT OK`；Unity 日志无 `error CS` / `Compilation failed`，脚本编译时间 0.8s。
+
+### 55.6 文件
+
+- Model：`Assets/Model/Levels/TurnEngine.cs`、`Assets/Model/Weapons/BulletResolver.cs`。
+- 检查：`tools/ModelHarness/Tests/LevelTests.cs`（BossTests，新增 5 条）。
+- 证据：`out/boss-hitbox.png`、`out/board.png`。
+- 未改：关卡、数值表、行为树、Screens（View 缩放保持 0.8×Size）。
