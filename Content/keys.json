@@ -17,6 +17,7 @@
     "sprites.snake_body",
     "sprites.apple",
     "sprites.banana",
+    "sprites.strawberry",
     "sprites.cell_white",
     "sprites.food",
     "sprites.stairs"

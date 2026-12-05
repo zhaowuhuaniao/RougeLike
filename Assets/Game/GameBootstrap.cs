@@ -145,11 +145,29 @@ namespace Rougelike.Game
             _view?.Render(Session.Run, animate: true);
             if (attacked != null) _view?.PlayAttack(attacked);
             _hud?.Render(Session.Run, Session.ChapterId, Session.LevelId);
+            FinishTurn();
+            return result;
+        }
 
+        /// <summary>E 跳过回合：玩家不动，但环境阶段照常结算，视图与 HUD 同样刷新。</summary>
+        public CombatTurnResult Wait()
+        {
+            if (Session == null) return default;
+
+            _view?.Capture(Session.Run);
+            var result = Session.Wait();
+            _view?.Render(Session.Run, animate: true);
+            _hud?.Render(Session.Run, Session.ChapterId, Session.LevelId);
+            FinishTurn();
+            return result;
+        }
+
+        /// <summary>一次结算后的公共收尾：记录死亡、进入结局或切到下一关。</summary>
+        private void FinishTurn()
+        {
             if (Session.Run.Status == RunStatus.Dead) RecordRunEnd();
             if (Session.IsAtEnding) ShowEnding();
             else if (Session.Run.PortalEntered && Session.HasNextLevel) AdvanceLevel();
-            return result;
         }
 
         public void ShowEnding()
@@ -240,6 +258,17 @@ public void ShowShop()
             Step(direction);
         }
 
+        /// <summary>
+        /// E 跳过回合。移动补间中按下也立即结算：跳过的是这一回合，
+        /// 之前缓存的方向随之作废，避免动画结束后又替玩家走一步。
+        /// </summary>
+        private void RequestWait()
+        {
+            if (_transitioning || _introPending || Session == null) return;
+            _bufferedDirection = null;
+            Wait();
+        }
+
         private void ReadInput()
         {
                         if (Session == null) return;
@@ -263,6 +292,7 @@ if (_introPending)
             else if (keyboard.downArrowKey.wasPressedThisFrame || keyboard.sKey.wasPressedThisFrame) RequestMove(Direction.Down);
             else if (keyboard.leftArrowKey.wasPressedThisFrame || keyboard.aKey.wasPressedThisFrame) RequestMove(Direction.Left);
             else if (keyboard.rightArrowKey.wasPressedThisFrame || keyboard.dKey.wasPressedThisFrame) RequestMove(Direction.Right);
+            else if (keyboard.eKey.wasPressedThisFrame) RequestWait();
 
 if ((keyboard.enterKey.wasPressedThisFrame || keyboard.nKey.wasPressedThisFrame) && Session.IsAtEnding)
                 StartRun(Session.Seed + 1);

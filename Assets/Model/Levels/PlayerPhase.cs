@@ -60,9 +60,30 @@ namespace Rougelike.Model
                 case ItemKind.ExtraAction:
                     _run.GrantExtraActions(def.DurationTurns);
                     return true;
+                case ItemKind.GrowBody:
+                    return GrowBody(def.Amount);
                 default:
                     return false;
             }
+        }
+
+        /// <summary>在蛇尾追加一节；位置与朝向取当前蛇尾，血量取关卡配置的 SegmentHp。</summary>
+        private bool GrowBody(int amount)
+        {
+            var body = _run.Player.Body;
+            if (body == null) return false;
+            var tailPosition = _run.Player.Position;
+            var tailFacing = _run.Player.Facing;
+            if (body.Count > 0)
+            {
+                tailPosition = body.Tail;
+                tailFacing = body.Segments[body.Count - 1].Facing;
+            }
+            // 关卡配置缺失时退回 8，与 CombatConfig.SegmentHp 的默认值一致。
+            var segmentHp = _run.Combat != null ? _run.Combat.SegmentHp : 8;
+            for (var i = 0; i < Math.Max(1, amount); i++)
+                body.Grow(tailPosition, tailFacing, segmentHp);
+            return true;
         }
 
         private bool TryEquipToFreeSlot(string equipmentId)

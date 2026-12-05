@@ -45,10 +45,14 @@ namespace Rougelike.Model
 
         public RunState Run => _run;
 
+        /// <summary>玩家是否还能行动：正常进行中，或清层后仍在走向传送门。</summary>
+        private bool CanAct()
+            => _run.Status == RunStatus.Playing
+               || (_run.Status == RunStatus.Cleared && !_run.PortalEntered);
+
         public CombatTurnResult Move(Direction direction)
         {
-            var canWalkToPortal = _run.Status == RunStatus.Cleared && !_run.PortalEntered;
-            if ((_run.Status != RunStatus.Playing && !canWalkToPortal) || _run.ActionsLeft <= 0)
+            if (!CanAct() || _run.ActionsLeft <= 0)
                 return Snapshot(false, false, false, 0, 0, 0);
 
             var aliveBefore = CountAlive();
@@ -61,22 +65,55 @@ namespace Rougelike.Model
 
             var damageToPlayer = 0;
             var shotsFired = 0;
+            // 行动点用尽才进入环境阶段；香蕉回合里第一步不结算，第二步才结算。
             if ((moved || attacked) && _run.ActionsLeft <= 0)
-            {
-                shotsFired = FirePlayerWeapon();
-                AdvancePlayerBullets();
-                damageToPlayer = ResolveEnvironment();
-                _run.AdvanceTurn();
-                _run.PlayerWeapon?.Tick();
-                foreach (var enemy in _run.Enemies) enemy.Weapon?.Tick();
-                _run.Player.Body?.Regenerate((float)(_run.Combat?.RegenPerTurn ?? 0));
-                var killedCount = aliveBefore - CountAlive();
-                if (killedCount > 0) _run.RunGold += killedCount * (_run.Combat?.EnemyGold ?? 0);
-                _run.BeginTurn();
-            }
+                (damageToPlayer, shotsFired) = RunEnvironmentPhase(aliveBefore);
 
+            return ResolveOutcome(moved, attacked, killed, damageToEnemy, damageToPlayer, shotsFired);
+        }
+
+        /// <summary>
+        /// 跳过玩家阶段：本回合不移动、不攻击，一次清空剩余行动点，
+        /// 然后照常走环境阶段（武器开火、敌人行动、回合 +1、行动点回满）。
+        /// 不能行动时返回空快照，不推进回合。
+        /// </summary>
+        public CombatTurnResult Wait()
+        {
+            if (!CanAct() || _run.ActionsLeft <= 0)
+                return Snapshot(false, false, false, 0, 0, 0);
+
+            var aliveBefore = CountAlive();
+            while (_run.ActionsLeft > 0) _run.ConsumeAction();
+            var (damageToPlayer, shotsFired) = RunEnvironmentPhase(aliveBefore);
+            return ResolveOutcome(false, false, false, 0, damageToPlayer, shotsFired);
+        }
+
+        /// <summary>
+        /// 回合末处理：玩家武器开火、玩家子弹推进、环境阶段（敌人与敌弹）、
+        /// 回合 +1、武器冷却 Tick、身体回血、击杀金币与下一回合开始。
+        /// Move 与 Wait 共用这一段，保证「跳过操作」时世界照常运转。
+        /// </summary>
+        private (int DamageToPlayer, int ShotsFired) RunEnvironmentPhase(int aliveBefore)
+        {
+            var shotsFired = FirePlayerWeapon();
+            AdvancePlayerBullets();
+            var damageToPlayer = ResolveEnvironment();
+            _run.AdvanceTurn();
+            _run.PlayerWeapon?.Tick();
+            foreach (var enemy in _run.Enemies) enemy.Weapon?.Tick();
+            _run.Player.Body?.Regenerate((float)(_run.Combat?.RegenPerTurn ?? 0));
+            var killedCount = aliveBefore - CountAlive();
+            if (killedCount > 0) _run.RunGold += killedCount * (_run.Combat?.EnemyGold ?? 0);
+            _run.BeginTurn();
+            return (damageToPlayer, shotsFired);
+        }
+
+        /// <summary>动作结算后的统一收尾：死亡、清层开传送门、踏入传送门。</summary>
+        private CombatTurnResult ResolveOutcome(bool moved, bool attacked, bool killed, int damageToEnemy,
+            int damageToPlayer, int shotsFired)
+        {
             if (!_run.Player.IsAlive) _run.End(RunStatus.Dead);
-else if (!HasLivingEnemies())
+            else if (!HasLivingEnemies())
             {
                 _run.End(RunStatus.Cleared);
                 if (!_run.PortalOpen)

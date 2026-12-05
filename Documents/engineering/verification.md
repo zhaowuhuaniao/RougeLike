@@ -656,3 +656,114 @@ dotnet build tools\ModelHarness\ModelHarness.csproj -v q --nologo
 - 远程目标取“最近且能直线命中”的玩家格；若最近格不在横/竖线上，会顺延到下一个可直线命中的玩家格。
 - 近战在多个相邻玩家格中先打蛇头（头在枚举顺序最前），头不在旁边时打最近的身体节。
 - 蓄力续接不看武器冷却：冷却只在真正出手时 `Consume`，两回合蓄力足够让 `cooldown <= 1` 的武器就绪。
+## 37. E 键跳过回合（2026-12-05）
+
+`TurnEngine.Move` 的回合末处理（玩家开火、子弹推进、`ResolveEnvironment`、`AdvanceTurn`、武器 Tick、身体回血、击杀金币、`BeginTurn`）抽成私有 `RunEnvironmentPhase()`；`Move` 与新增的 `Wait()` 共用，避免复制规则。
+
+- `TurnEngine.Wait()`：只在还能行动时生效（`Playing`，或清层后 `Cleared && !PortalEntered`）；一次清空 `ActionsLeft`，不移动、不攻击，照常走环境阶段；不能行动时返回空快照、不推进回合。
+- `CombatSession.Wait()` 转发给引擎并同步金币/身体节；`GameBootstrap.Wait()` 刷新视图与 HUD，收尾（死亡结算、结局、进关）与 `Step` 共用新抽出的 `FinishTurn()`。
+- 输入：`E` 放在方向键 `else if` 链的末位，同一帧不会既走一步又跳过；移动动画中按下立即结算，并丢弃之前缓存的方向；开场黑幕与进关过场不响应（`_introPending` / `_transitioning`）。
+- HUD 状态行追加 `ui.combat.skip`（中英）；调试接口新增 `POST /action {"action":"wait"}`。
+- `Screens` 动画逻辑、items/units 未改动。
+
+`--selftest` 新增 2 条，总数 89：
+
+```
+  PASS turn.wait-keeps-player-and-runs-environment
+  PASS turn.wait-fires-player-weapon
+```
+
+- `turn.wait-keeps-player-and-runs-environment`：香蕉回合 2 个行动点，`Wait()` 后玩家位置不变、回合 +1、剩余行动点一次清空并在新回合重置回 2、敌人完成一次移动（位置与意图变化）。
+- `turn.wait-fires-player-weapon`：敌人与蛇头同列，`Wait()` 后武器开火（`ShotsFired > 0`）、子弹命中扣血（6→4）、冷却 2 被消耗并 Tick 到 1。
+
+反验（故意改坏 → 确认报错 → 改回 → 确认通过）：
+
+| 改坏 | 报错 |
+|---|---|
+| `Wait()` 不调用 `RunEnvironmentPhase` | `FAIL turn.wait-keeps-player-and-runs-environment: turn 0, expected 1`；`FAIL turn.wait-fires-player-weapon: weapon did not fire while waiting` |
+| `RunEnvironmentPhase` 不调用 `FirePlayerWeapon` | `FAIL turn.wait-fires-player-weapon: weapon did not fire while waiting`（回合检查仍 PASS） |
+
+改回后的全量输出：
+
+```
+dotnet build tools\ModelHarness\ModelHarness.csproj -v q --nologo
+  已成功生成。 0 个警告 0 个错误
+
+.\tools\run-game.ps1 --check
+  check: 53 ui keys, languages: zh, en
+  CHECK OK
+
+.\tools\run-game.ps1 --selftest
+  SELFTEST PASSED 89
+
+.\tools\run-game.ps1 --simulate --runs 10
+  simulate: 10 runs, seed 12345..12354
+    avg levels: 5.00 / 10   max level: 5
+    skill skill.move: 410
+    skill skill.charge: 100
+    avg kills: 7.00   avg turns: 75.00
+    deaths: 10   total kills: 70
+```
+## 38. 草莓道具：吃到后蛇身长度 +1（2026-12-05）
+
+素材与数据：
+
+- 源图 `E:\Unity\Project01\Asset\贪吃蛇\strawberry.png`（30×30）复制为 `Content/art/strawberry.png`；`Content/keys.json` 的 `sprites` 组登记 `sprites.strawberry`。
+- `Content/data/items.json` 新增 `item.strawberry`：`kind: "grow"`、`amount: 1`；`Content/i18n/ui.csv` 新增 `item.strawberry.name`（草莓 / Strawberry）。
+- 表现层未改：`ActorAnimator` 已按 `"sprites." + itemId 最后一段` 取图，`item.strawberry` 自动落到 `sprites.strawberry`。
+
+规则：
+
+- `ItemKind` 新增 `GrowBody`；`items.json` 的 `kind` 文本 `"grow"` 显式映射到它，未知值仍按治疗处理；`Validate()` 要求 `amount >= 1`。
+- `SnakeBody.Grow(position, facing, maxHp)`：在尾部追加一节，位置/朝向由调用方取当前蛇尾，新节满血（与蛇尾同格，模型允许重叠）。
+- `PlayerPhase.ApplyItem` 的 `GrowBody` 分支：取 `_run.Player.Body` 当前蛇尾位置与最后一节朝向，血量取 `_run.Combat.SegmentHp`（无 Combat 配置时退回 8），追加后仍由既有逻辑从 `RunState.Pickups` 移除。
+
+地图：10 张地图都把「第二个苹果」替换成草莓，位置全部落在木地板且不与玩家/敌人/其他拾取物重叠。
+
+| 关卡 | 草莓格 | 关卡 | 草莓格 |
+|---|---|---|---|
+| A1 | (7,4) | B1 | (8,4) |
+| A2 | (8,4) | B2 | (7,4) |
+| A3 | (10,4) | B3 | (8,4) |
+| A4 | (7,4) | B4 | (7,4) |
+| A5 | (8,4) | B5 | (8,4) |
+
+新增检查 2 条（`SELFTEST PASSED 89`，含同期已有的其他检查）：
+
+```
+  PASS item.strawberry-grows-body
+  PASS levels.have-strawberry
+```
+
+- `item.strawberry-grows-body`：吃到草莓后 `Body.Count` +1，新节位置/朝向等于变长前的蛇尾，`Hp == MaxHp == Combat.SegmentHp`，拾取物从 `Pickups` 移除。
+- `levels.have-strawberry`：每张地图至少一个 `item.strawberry`，且每个拾取物都在地板上、不与玩家出生点/敌人锚点/其他拾取物重叠、item id 能在 `items.json` 解析。
+
+反验（故意改坏 → 确认报错 → 改回）：
+
+| 改坏 | 报错 |
+|---|---|
+| `PlayerPhase.GrowBody` 不再追加节 | `FAIL item.strawberry-grows-body: body count 2, expected 3` |
+| A1 草莓 id 改回 `item.apple` | `FAIL levels.have-strawberry: A1: no item.strawberry` |
+| `item.strawberry` 的 `amount` 改成 0 | `--check`：`ERROR item.strawberry: grow amount must be >= 1`；`--selftest` 因内容加载失败连锁失败 17 条 |
+
+验收命令：
+
+```
+dotnet build tools\ModelHarness\ModelHarness.csproj -v q --nologo
+  已成功生成。 0 个警告 0 个错误
+
+.\tools\run-game.ps1 --check
+  check: 53 ui keys, languages: zh, en
+  CHECK OK
+
+.\tools\run-game.ps1 --selftest
+  PASS item.strawberry-grows-body
+  PASS levels.have-strawberry
+  SELFTEST PASSED 89
+
+.\tools\run-game.ps1 --simulate --runs 10
+  simulate: 10 runs, seed 12345..12354
+    avg levels: 5.00 / 10   max level: 5
+    avg kills: 7.00   avg turns: 75.00
+    deaths: 10   total kills: 70
+```

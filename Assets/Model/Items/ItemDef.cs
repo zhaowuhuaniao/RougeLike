@@ -8,7 +8,9 @@ namespace Rougelike.Model
     public enum ItemKind
     {
         Heal,
-        ExtraAction
+        ExtraAction,
+        /// <summary>吃到后蛇身长度 +1（在尾部追加一节）。</summary>
+        GrowBody
     }
 
     public sealed class ItemDef
@@ -21,19 +23,26 @@ namespace Rougelike.Model
 
         public static ItemDef FromJson(JsonObject root)
         {
-            var kindText = root.GetString("kind");
-            var kind = ItemKind.Heal;
-            if (!string.IsNullOrEmpty(kindText) && !Enum.TryParse(kindText, true, out kind))
-                kind = ItemKind.Heal;
-
             return new ItemDef
             {
                 Id = root.GetString("id"),
                 NameKey = root.GetString("nameKey"),
-                Kind = kind,
+                Kind = ParseKind(root.GetString("kind")),
                 Amount = root.GetInt("amount", 5),
                 DurationTurns = root.GetInt("durationTurns", 0)
             };
+        }
+
+        /// <summary>把 items.json 里的 kind 文本映射成枚举；未知值仍按治疗处理。</summary>
+        private static ItemKind ParseKind(string kindText)
+        {
+            switch ((kindText ?? string.Empty).ToLowerInvariant())
+            {
+                case "heal": return ItemKind.Heal;
+                case "extraaction": return ItemKind.ExtraAction;
+                case "grow": return ItemKind.GrowBody;
+                default: return ItemKind.Heal;
+            }
         }
 
         public string Validate()
@@ -41,6 +50,7 @@ namespace Rougelike.Model
             if (string.IsNullOrEmpty(Id)) return "item.id is required";
             if (string.IsNullOrEmpty(NameKey)) return $"{Id}: nameKey is required";
             if (Kind == ItemKind.Heal && Amount < 1) return $"{Id}: heal amount must be >= 1";
+            if (Kind == ItemKind.GrowBody && Amount < 1) return $"{Id}: grow amount must be >= 1";
             if (Kind == ItemKind.ExtraAction && DurationTurns < 1) return $"{Id}: durationTurns must be >= 1";
             return null;
         }

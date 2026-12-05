@@ -57,6 +57,15 @@ namespace Rougelike.Game
             return result;
         }
 
+        /// <summary>玩家按 E 跳过本回合：不移动、不攻击，环境阶段照常结算。</summary>
+        public CombatTurnResult Wait()
+        {
+            var result = Engine.Wait();
+            Stats.RunGold = Run.RunGold;
+            Stats.RemainingSegments = Run.Player.Body?.Count ?? 0;
+            return result;
+        }
+
         /// <summary>在关卡清空后调用：前往下一张编排关卡。</summary>
         public bool TryAdvance()
         {

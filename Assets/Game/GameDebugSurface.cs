@@ -47,6 +47,22 @@ namespace Rougelike.Game
                     });
                 }
 
+                case "wait":
+                {
+                    var result = _game.Wait();
+                    return J.Stringify(new JsonObject
+                    {
+                        ["ok"] = true,
+                        ["moved"] = result.Moved,
+                        ["attacked"] = result.Attacked,
+                        ["killed"] = result.EnemyKilled,
+                        ["shots"] = result.ShotsFired,
+                        ["status"] = session.Run.Status.ToString().ToLowerInvariant(),
+                        ["turn"] = session.Run.Turn,
+                        ["actionsLeft"] = session.Run.ActionsLeft
+                    });
+                }
+
                 case "advance":
                 {
                     var advanced = _game.AdvanceLevel();

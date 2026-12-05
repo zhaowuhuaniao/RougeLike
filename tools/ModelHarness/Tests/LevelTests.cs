@@ -160,7 +160,11 @@ private static void ItemTests()
                 if (!content.Items.TryGet("item.apple", out var apple)) return "apple missing";
                 if (apple.Kind != ItemKind.Heal || apple.Amount != 5) return "apple is not heal 5";
                 if (!content.Items.TryGet("item.banana", out var banana)) return "banana missing";
-                return banana.Kind == ItemKind.ExtraAction && banana.DurationTurns == 5 ? null : "banana is not 5 turns";
+                if (banana.Kind != ItemKind.ExtraAction || banana.DurationTurns != 5) return "banana is not 5 turns";
+                if (!content.Items.TryGet("item.strawberry", out var strawberry)) return "strawberry missing";
+                return strawberry.Kind == ItemKind.GrowBody && strawberry.Amount == 1
+                    ? null
+                    : "strawberry is not grow 1";
             });
 
             Check("pickup.apple-heals-five", () =>
@@ -190,6 +194,39 @@ private static void ItemTests()
 
                 engine.Move(Direction.Down);
                 return run.Turn == turn + 1 ? null : "turn did not advance after the second action";
+            });
+
+            Check("item.strawberry-grows-body", () =>
+            {
+                var content = ContentBundle.Load(_contentRootForTests, out var error);
+                if (content == null) return error;
+                var combat = new CombatConfig();
+                var board = new Board(8, 6);
+                var body = new SnakeBody(new[]
+                {
+                    new Segment(new Cell(1, 2), Direction.Right, combat.SegmentHp),
+                    new Segment(new Cell(0, 2), Direction.Right, combat.SegmentHp)
+                });
+                var player = new Actor("player", ActorKind.Player, new Cell(2, 2), 26, 2, 0, body, Direction.Right);
+                var run = new RunState(board, player, new Actor[0], 1, combat, null)
+                {
+                    Items = content.Items
+                };
+                run.Pickups.Add(new Pickup("item.strawberry", new Cell(3, 2)));
+                run.BeginTurn();
+
+                var countBefore = body.Count;
+                new TurnEngine(run).Move(Direction.Right);
+
+                if (body.Count != countBefore + 1) return $"body count {body.Count}, expected {countBefore + 1}";
+                if (run.Pickups.Count != 0) return "strawberry stayed on the floor";
+                // 吃到草莓时身体已经跟随头走了一格，新节的「原尾部」是变长前的最后一节。
+                var grown = body.Segments[body.Count - 1];
+                var oldTail = body.Segments[body.Count - 2];
+                if (grown.Position != oldTail.Position) return $"new segment at {grown.Position}, old tail at {oldTail.Position}";
+                if (grown.Facing != oldTail.Facing) return $"new segment facing {grown.Facing}, old tail facing {oldTail.Facing}";
+                if (Math.Abs(grown.MaxHp - combat.SegmentHp) > 0.001f) return $"max hp {grown.MaxHp}, expected {combat.SegmentHp}";
+                return Math.Abs(grown.Hp - combat.SegmentHp) < 0.001f ? null : $"hp {grown.Hp}, expected {combat.SegmentHp}";
             });
 
             Check("banana-expires-after-five-turns", () =>
@@ -222,6 +259,35 @@ private static void ItemPlacementTests()
                 if (level.Items.Count == 0) return "A1 has no item spawns";
                 var run = LevelBuilder.Create(level, content.Config, content.Weapons, 1, -1, content.Equipment, content.Items);
                 return run.Pickups.Count == level.Items.Count ? null : $"pickups {run.Pickups.Count} vs spawns {level.Items.Count}";
+            });
+
+            Check("levels.have-strawberry", () =>
+            {
+                var content = ContentBundle.Load(_contentRootForTests, out var error);
+                if (content == null) return error;
+                foreach (var level in content.Levels.All)
+                {
+                    var strawberries = 0;
+                    var occupied = new HashSet<Cell>();
+                    foreach (var spawn in level.Items)
+                    {
+                        var cell = new Cell(spawn.X, spawn.Y);
+                        if (!level.IsFloor(spawn.X, spawn.Y))
+                            return $"{level.Id}: item '{spawn.ItemId}' at {cell} is not floor";
+                        if (!content.Items.TryGet(spawn.ItemId, out _))
+                            return $"{level.Id}: unknown item '{spawn.ItemId}'";
+                        if (!occupied.Add(cell))
+                            return $"{level.Id}: two items share {cell}";
+                        if (cell == new Cell(level.PlayerX, level.PlayerY))
+                            return $"{level.Id}: item '{spawn.ItemId}' sits on the player spawn";
+                        foreach (var enemy in level.Enemies)
+                            if (cell == new Cell(enemy.X, enemy.Y))
+                                return $"{level.Id}: item '{spawn.ItemId}' sits on enemy '{enemy.UnitId}'";
+                        if (spawn.ItemId == "item.strawberry") strawberries++;
+                    }
+                    if (strawberries < 1) return $"{level.Id}: no item.strawberry";
+                }
+                return null;
             });
         }
 

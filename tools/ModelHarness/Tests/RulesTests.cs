@@ -437,6 +437,44 @@ private static void CombatTests()
             });
         }
 
+        private static void WaitTests()
+        {
+            Check("turn.wait-keeps-player-and-runs-environment", () =>
+            {
+                // 香蕉回合带 2 个行动点：等待必须一次清空，环境阶段后重置回 2。
+                var run = SkirmishRun(new Cell(2, 2), new Cell(6, 2), playerHp: 10, enemyHp: 5);
+                run.GrantExtraActions(2);
+                run.BeginTurn();
+                var enemy = run.Enemies[0];
+                var before = enemy.Position;
+
+                var result = new TurnEngine(run).Wait();
+
+                if (result.Moved || result.Attacked) return "wait reported a player action";
+                if (run.Player.Position != new Cell(2, 2)) return $"player moved to {run.Player.Position}";
+                if (run.Turn != 1) return $"turn {run.Turn}, expected 1";
+                if (run.ActionsLeft != 2) return $"actions {run.ActionsLeft}, expected 2 after turn reset";
+                if (enemy.Position == before) return "enemy did not act during the environment phase";
+                return enemy.Intent == EnemyIntent.Move ? null : $"enemy intent {enemy.Intent}, expected Move";
+            });
+
+            Check("turn.wait-fires-player-weapon", () =>
+            {
+                // 敌人与蛇头同列：等待时武器照常开火，冷却被消耗、子弹命中扣血。
+                var bow = TestBow();
+                bow.Cooldown = 2;
+                var run = WeaponRun(new Cell(2, 2), new[] { new Cell(2, 0) }, bow);
+                var enemy = run.Enemies[0];
+                var result = new TurnEngine(run).Wait();
+
+                if (result.ShotsFired == 0) return "weapon did not fire while waiting";
+                if (enemy.Hp != 4) return $"enemy hp {enemy.Hp}, expected 4";
+                return run.PlayerWeapon.CooldownRemaining == 1
+                    ? null
+                    : $"cooldown {run.PlayerWeapon.CooldownRemaining}, expected 1";
+            });
+        }
+
 private static void RngTests()
         {
             Check("rng.same-seed-same-sequence", () =>

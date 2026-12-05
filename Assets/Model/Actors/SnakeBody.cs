@@ -39,6 +39,15 @@ namespace Rougelike.Model
             }
         }
 
+        /// <summary>
+        /// 在尾部追加一节，用于吃草莓变长。位置与朝向通常传入当前蛇尾，
+        /// 新节与蛇尾同格（模型允许重叠），血量直接拉满。
+        /// </summary>
+        public void Grow(Cell position, Direction facing, float maxHp)
+        {
+            _segments.Add(new Segment(position, facing, maxHp));
+        }
+
         public bool TryGetNearestAt(Cell cell, out Segment segment)
         {
             foreach (var candidate in _segments)

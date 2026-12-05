@@ -11,6 +11,12 @@
       "nameKey": "item.banana.name",
       "kind": "extraAction",
       "durationTurns": 5
+    },
+    {
+      "id": "item.strawberry",
+      "nameKey": "item.strawberry.name",
+      "kind": "grow",
+      "amount": 1
     }
   ]
 }
