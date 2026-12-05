@@ -19,6 +19,11 @@ namespace Rougelike.Model
         public int EnemyDefense = 0;
         public int EnemyMove = 1;
 
+        /// <summary>Player snake: trailing segment count comes from BodyLength - 1.</summary>
+        public int BodyLength = 2;
+        public int SegmentHp = 8;
+        public double RegenPerTurn = 0.5;
+
         public static CombatConfig FromJson(JsonObject root)
         {
             if (root == null) return new CombatConfig();
@@ -31,7 +36,10 @@ namespace Rougelike.Model
                 EnemyHp = root.GetInt("enemyHp", 6),
                 EnemyAttack = root.GetInt("enemyAttack", 2),
                 EnemyDefense = root.GetInt("enemyDefense", 0),
-                EnemyMove = root.GetInt("enemyMove", 1)
+                EnemyMove = root.GetInt("enemyMove", 1),
+                BodyLength = root.GetInt("bodyLength", 2),
+                SegmentHp = root.GetInt("segmentHp", 8),
+                RegenPerTurn = root.GetDouble("regenPerTurn", 0.5)
             };
         }
 
@@ -46,7 +54,10 @@ namespace Rougelike.Model
                 ["enemyHp"] = EnemyHp,
                 ["enemyAttack"] = EnemyAttack,
                 ["enemyDefense"] = EnemyDefense,
-                ["enemyMove"] = EnemyMove
+                ["enemyMove"] = EnemyMove,
+                ["bodyLength"] = BodyLength,
+                ["segmentHp"] = SegmentHp,
+                ["regenPerTurn"] = RegenPerTurn
             };
         }
 
@@ -60,6 +71,9 @@ namespace Rougelike.Model
             if (EnemyDefense < 0 || EnemyDefense > 99) return $"combat.enemyDefense must be 0..99 (got {EnemyDefense})";
             if (PlayerMove < 1 || PlayerMove > 4) return $"combat.playerMove must be 1..4 (got {PlayerMove})";
             if (EnemyMove < 1 || EnemyMove > 4) return $"combat.enemyMove must be 1..4 (got {EnemyMove})";
+            if (BodyLength < 2 || BodyLength > 20) return $"combat.bodyLength must be 2..20 (got {BodyLength})";
+            if (SegmentHp < 1 || SegmentHp > 99) return $"combat.segmentHp must be 1..99 (got {SegmentHp})";
+            if (RegenPerTurn < 0 || RegenPerTurn > 5) return $"combat.regenPerTurn must be 0..5 (got {RegenPerTurn})";
             return null;
         }
     }

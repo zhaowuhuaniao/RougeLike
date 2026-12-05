@@ -162,3 +162,19 @@ SELFTEST PASSED 24
 - `pathfinder.unreachable` 封死目标后必须返回空。
 
 反验：把 `TurnEngine` 里的 `Pathfinder.NextStep` 换回旧的贪心 `ChooseStep`，`combat.enemy-detours-around-wall` 立刻失败（敌人停在墙前）。
+## 11. 蛇身模型（2026-12-05）
+
+`--selftest` 新增 5 条，总数 29：
+
+```
+  PASS snake.body-follows-head
+  PASS snake.body-overlap-allowed
+  PASS snake.segment-damage-nearest
+  PASS snake.segment-death-splices
+  PASS snake.regenerate-caps-at-max
+SELFTEST PASSED 29
+```
+
+对应 GDD 的蛇身规则：身体跟着头的历史格走、允许回头叠在自己身上、单发伤害只打离头最近的一节、节死亡后剩余节补位、每回合回血且不超过上限。数值来自 `Content/data/game.json` 的 `combat.bodyLength / segmentHp / regenPerTurn`。
+
+反验：把 `SnakeBody.Move` 里「段 i 取段 i-1 的位置」改成「每段原地不动」，`snake.body-follows-head` 立刻失败。

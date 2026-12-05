@@ -24,8 +24,13 @@ namespace Rougelike.Model
                 if (rng.Chance(config.WallDensity)) board.SetWall(cell, true);
             }
 
+            var segments = new List<Segment>();
+            for (var i = 0; i < combat.BodyLength - 1; i++)
+                segments.Add(new Segment(new Cell(2 - (i + 1), lane), Direction.Right, combat.SegmentHp));
+
             var player = new Actor("player", ActorKind.Player,
-                new Cell(1, lane), combat.PlayerHp, combat.PlayerAttack, combat.PlayerDefense);
+                new Cell(2, lane), combat.PlayerHp, combat.PlayerAttack, combat.PlayerDefense,
+                new SnakeBody(segments));
 
             var enemies = new List<Actor>();
             for (var i = 0; i < enemyCount; i++)
@@ -36,7 +41,7 @@ namespace Rougelike.Model
                     new Cell(x, lane), combat.EnemyHp, combat.EnemyAttack, combat.EnemyDefense));
             }
 
-            return new RunState(board, player, enemies, seed);
+            return new RunState(board, player, enemies, seed, combat);
         }
     }
 }

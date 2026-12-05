@@ -30,6 +30,7 @@ namespace Rougelike.ModelHarness
             LevelTests();
             SnakeRuleTests();
             CombatTests();
+            SnakeBodyTests();
             PathfinderTests();
             SaveTests();
             LocalizationTests();
@@ -215,6 +216,70 @@ namespace Rougelike.ModelHarness
             var player = new Actor("player", ActorKind.Player, playerCell, playerHp, playerAttack, 0);
             var enemy = new Actor("enemy", ActorKind.Enemy, enemyCell, enemyHp, enemyAttack, 0);
             return new RunState(board, player, new[] { enemy }, 1);
+        }
+        private static void SnakeBodyTests()
+        {
+            Check("snake.body-follows-head", () =>
+            {
+                var body = new SnakeBody(new[]
+                {
+                    new Segment(new Cell(4, 5), Direction.Right, 8),
+                    new Segment(new Cell(3, 5), Direction.Right, 8)
+                });
+                body.Move(new Cell(5, 5), new Cell(6, 5), Direction.Right);
+                if (body.Segments[0].Position != new Cell(5, 5)) return $"seg0 at {body.Segments[0].Position}";
+                if (body.Segments[1].Position != new Cell(4, 5)) return $"seg1 at {body.Segments[1].Position}";
+                return body.Segments[0].Facing == Direction.Right ? null : "seg0 facing not updated";
+            });
+
+            Check("snake.body-overlap-allowed", () =>
+            {
+                var body = new SnakeBody(new[]
+                {
+                    new Segment(new Cell(4, 5), Direction.Right, 8),
+                    new Segment(new Cell(3, 5), Direction.Right, 8)
+                });
+                body.Move(new Cell(5, 5), new Cell(6, 5), Direction.Right);
+                body.Move(new Cell(6, 5), new Cell(5, 5), Direction.Left);
+                return body.Segments[1].Position == new Cell(5, 5) ? null : "reverse turn did not overlap";
+            });
+
+            Check("snake.segment-damage-nearest", () =>
+            {
+                var body = new SnakeBody(new[]
+                {
+                    new Segment(new Cell(4, 5), Direction.Right, 8),
+                    new Segment(new Cell(4, 5), Direction.Right, 8)
+                });
+                var applied = body.DamageAt(new Cell(4, 5), 3, area: false);
+                if (applied != 3) return $"applied {applied}";
+                if (body.Segments[0].Hp != 5) return $"nearest hp {body.Segments[0].Hp}";
+                return body.Segments[1].Hp == 8 ? null : "second segment should be untouched";
+            });
+
+            Check("snake.segment-death-splices", () =>
+            {
+                var body = new SnakeBody(new[]
+                {
+                    new Segment(new Cell(4, 5), Direction.Right, 8),
+                    new Segment(new Cell(3, 5), Direction.Right, 8),
+                    new Segment(new Cell(2, 5), Direction.Right, 8)
+                });
+                body.DamageAt(new Cell(4, 5), 8, area: false);
+                body.RemoveDead();
+                if (body.Count != 2) return $"count {body.Count}";
+                return body.Segments[0].Position == new Cell(3, 5) ? null : "segments did not splice";
+            });
+
+            Check("snake.regenerate-caps-at-max", () =>
+            {
+                var segment = new Segment(new Cell(4, 5), Direction.Right, 8);
+                segment.TakeDamage(3);
+                segment.Regenerate(0.5f);
+                if (Math.Abs(segment.Hp - 5.5f) > 0.001f) return $"hp {segment.Hp}";
+                segment.Regenerate(100);
+                return Math.Abs(segment.Hp - 8f) < 0.001f ? null : $"hp {segment.Hp} above max";
+            });
         }
         private static void PathfinderTests()
         {

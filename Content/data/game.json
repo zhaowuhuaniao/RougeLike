@@ -8,10 +8,12 @@
     "enemyHp": 6,
     "enemyAttack": 2,
     "enemyDefense": 0,
-    "enemyMove": 1
+    "enemyMove": 1,
+    "bodyLength": 2,
+    "segmentHp": 8,
+    "regenPerTurn": 0.5
   },
   "board": {
-  "locale": "zh",
     "columns": 16,
     "rows": 12,
     "startLength": 3,

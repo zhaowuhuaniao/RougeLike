@@ -65,7 +65,7 @@ namespace Rougelike.Model
                 }
                 else
                 {
-                    _run.Player.Position = target;
+                    _run.Player.MoveTo(target, direction);
                     moved = true;
                 }
             }

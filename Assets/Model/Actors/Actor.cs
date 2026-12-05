@@ -15,7 +15,7 @@ namespace Rougelike.Model
     /// </summary>
     public sealed class Actor
     {
-        public Actor(string id, ActorKind kind, Cell position, int hp, int attack, int defense)
+        public Actor(string id, ActorKind kind, Cell position, int hp, int attack, int defense, SnakeBody body = null)
         {
             if (string.IsNullOrEmpty(id)) throw new ArgumentException("id must be set", nameof(id));
             if (hp < 1) throw new ArgumentOutOfRangeException(nameof(hp), "hp must be at least 1");
@@ -36,7 +36,16 @@ namespace Rougelike.Model
         public int Attack { get; }
         public int Defense { get; }
 
+        public SnakeBody Body { get; }
+
         public bool IsAlive => Hp > 0;
+
+        /// <summary>Moves the head and lets the trailing segments follow; body-less units just move.</summary>
+        public void MoveTo(Cell next, Direction facing)
+        {
+            if (Body != null) Body.Move(Position, next, facing);
+            Position = next;
+        }
 
         public bool IsAdjacentTo(Cell cell)
             => Math.Abs(Position.X - cell.X) + Math.Abs(Position.Y - cell.Y) == 1;
