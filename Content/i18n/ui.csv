@@ -14,3 +14,17 @@ ui.death.starved,回合用尽了,Out of turns
 ui.title,肉鸽贪吃蛇,Roguelike Snake
 weapon.sword,长剑,Long Sword
 weapon.bow,短弓,Short Bow
+ui.combat.level,关卡 {0},Level {0}
+ui.combat.hp,HP {0}/{1},HP {0}/{1}
+ui.combat.turn,回合 {0},Turn {0}
+ui.combat.weapon,武器 {0} 冷却 {1},Weapon {0} CD {1}
+ui.combat.intents,敌人：{0},Intents: {0}
+ui.combat.cleared,本层清空 — 按 Enter 前进,Cleared - press Enter
+ui.combat.dead,已死亡 — 按 R 重开,Dead - press R
+ui.intent.idle,待机,idle
+ui.intent.move,移动,move
+ui.intent.charge,蓄力,charging
+ui.intent.attack,出手,attacking
+chapter.a,第一章,Chapter A
+chapter.b,第二章,Chapter B
+ending.b,结局 B,Ending B

@@ -246,3 +246,20 @@ SELFTEST PASSED 48
 - `RunSettlement`：`metaGold = score × 100%（存活）/ 50%（死亡）`。
 - `Content/data/progression.json`：5 项永久成长（hp/atk/def/bodyLength/attackRange），价格数组长度必须等于等级上限；`wp_bow` 解锁价 50。
 - `MetaProgression`：金币、等级、解锁列表；从 v2 存档迁移（缺字段给默认值，输出 `version: 3`）。
+## 16. 新内核接场景（2026-12-05）
+
+场景入口已从旧吃豆蛇切到 actor 内核：
+
+```
+[Bootstrap] pid=12884 seed=12345 level=A-A1 test=True saves=...\Temp\TestSaves debug=http://127.0.0.1:8787/
+SMOKE OK level=A-A1 turn=2 hp=26/26 enemies=1 test=True saves=...\Temp\TestSaves
+SHOT OK ... seed=12345 level=A-A1
+```
+
+- `Assets/Game/CombatSession.cs`：按章节顺序 A→B 加载 10 关，记录 `RunStats`，清层后 `TryAdvance`，死亡时 `Settle`。
+- `Assets/Screens/CombatView.cs`：墙/地板 + 玩家头/身体节/敌人/敌弹的块状渲染，读 `RunState`。
+- `Assets/Screens/CombatHud.cs`：关卡、HP、回合、武器冷却、敌人意图（蓄力中/出手/移动/待机），全部走 `ui.csv` key。
+- `GameBootstrap` 切到 `CombatSession` + `TurnEngine`；存档写入 `metaGold/bestScore/bestLevel/runs/deaths/lastSeed`，并把 `MetaProgression` 的 v3 字段合并回 profile。
+- `/state` 现在暴露 `chapter/level/hp/body/enemies(intent,charge)/bullets/stats/profile`；`/action` 支持 `move/advance/restart/profile`。
+
+旧的 `SnakeRun/BoardView/HudView/GameSession` 仍然编译通过但已不被场景使用，等 `--simulate/--play` 切到新内核后删除。

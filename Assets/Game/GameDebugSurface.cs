@@ -8,11 +8,7 @@ using J = Rougelike.Core.Json.Json;
 namespace Rougelike.Game
 {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-    /// <summary>
-    /// Maps the game onto the debug endpoint: read state, perform one action, take a shot.
-    /// Everything here runs on the Unity main thread (the server queues calls), so it may
-    /// touch the scene directly.
-    /// </summary>
+    /// <summary>Loopback debug surface for the actor-based run.</summary>
     public sealed class GameDebugSurface : IDebugSurface
     {
         private readonly GameBootstrap _game;
@@ -36,34 +32,38 @@ namespace Rougelike.Game
                 case "step":
                 {
                     var text = args.GetString("dir") ?? args.GetString("direction") ?? "up";
-                    if (!Directions.TryParse(text, out var dir))
+                    if (!Directions.TryParse(text, out var direction))
                         return J.Stringify(new JsonObject { ["ok"] = false, ["error"] = $"unknown direction '{text}'" });
-                    var result = session.Step(dir);
+                    var result = _game.Step(direction);
                     return J.Stringify(new JsonObject
                     {
                         ["ok"] = true,
                         ["moved"] = result.Moved,
-                        ["ate"] = result.Ate,
-                        ["died"] = result.Died,
-                        ["cleared"] = result.Cleared,
-                        ["cause"] = result.Cause.ToString().ToLowerInvariant(),
-                        ["turn"] = result.Turn,
-                        ["status"] = StatusText(session.Run.Status)
+                        ["attacked"] = result.Attacked,
+                        ["killed"] = result.EnemyKilled,
+                        ["shots"] = result.ShotsFired,
+                        ["status"] = session.Run.Status.ToString().ToLowerInvariant(),
+                        ["turn"] = session.Run.Turn
+                    });
+                }
+
+                case "advance":
+                {
+                    var advanced = _game.AdvanceLevel();
+                    return J.Stringify(new JsonObject
+                    {
+                        ["ok"] = advanced,
+                        ["level"] = session.LevelId,
+                        ["chapter"] = session.ChapterId
                     });
                 }
 
                 case "restart":
-                    _game.RestartRun();
-                    return J.Stringify(new JsonObject { ["ok"] = true, ["seed"] = session.Seed, ["level"] = session.Level });
+                    _game.StartRun(session.Seed + 1);
+                    return J.Stringify(new JsonObject { ["ok"] = true, ["seed"] = _game.Session.Seed });
 
                 case "profile":
                     return J.Stringify(new JsonObject { ["ok"] = true, ["profile"] = _game.Profile });
-
-                case "next_level":
-                {
-                    var advanced = session.TryNextLevel();
-                    return J.Stringify(new JsonObject { ["ok"] = advanced, ["seed"] = session.Seed, ["level"] = session.Level });
-                }
 
                 default:
                     return J.Stringify(new JsonObject { ["ok"] = false, ["error"] = $"unknown action '{action}'" });
@@ -77,7 +77,6 @@ namespace Rougelike.Game
 
             width = Mathf.Clamp(width, 16, 4096);
             height = Mathf.Clamp(height, 16, 4096);
-
             var previousTarget = camera.targetTexture;
             var previousAspect = camera.aspect;
             RenderTexture rt = null;
@@ -95,11 +94,6 @@ namespace Rougelike.Game
                 tex.Apply();
                 return tex.EncodeToPNG();
             }
-            catch (Exception ex)
-            {
-                Debug.LogError($"[DebugSurface] screenshot failed: {ex.Message}");
-                return null;
-            }
             finally
             {
                 camera.targetTexture = previousTarget;
@@ -116,7 +110,8 @@ namespace Rougelike.Game
             {
                 ["pid"] = System.Diagnostics.Process.GetCurrentProcess().Id,
                 ["seed"] = _game.Session?.Seed ?? 0,
-                ["level"] = _game.Session?.Level ?? 0
+                ["chapter"] = _game.Session?.ChapterId,
+                ["level"] = _game.Session?.LevelId
             };
 
             var run = _game.Session?.Run;
@@ -127,41 +122,59 @@ namespace Rougelike.Game
                 return state;
             }
 
+            state["status"] = run.Status.ToString().ToLowerInvariant();
+            state["turn"] = run.Turn;
+            state["hp"] = run.Player.Hp;
+            state["maxHp"] = run.Player.MaxHp;
+            state["head"] = CellJson(run.Player.Position);
+            state["facing"] = run.Player.Facing.ToString().ToLowerInvariant();
+            state["weapon"] = run.PlayerWeapon?.Def.Id;
+            state["weaponCooldown"] = run.PlayerWeapon?.CooldownRemaining ?? 0;
+
+            var body = new JsonArray();
+            if (run.Player.Body != null)
+                foreach (var segment in run.Player.Body.Segments)
+                    body.Add(new JsonObject
+                    {
+                        ["cell"] = CellJson(segment.Position),
+                        ["hp"] = segment.Hp,
+                        ["maxHp"] = segment.MaxHp,
+                        ["facing"] = segment.Facing.ToString().ToLowerInvariant()
+                    });
+            state["body"] = body;
+
+            var enemies = new JsonArray();
+            foreach (var enemy in run.Enemies)
+            {
+                if (!enemy.IsAlive) continue;
+                enemies.Add(new JsonObject
+                {
+                    ["id"] = enemy.Id,
+                    ["cell"] = CellJson(enemy.Position),
+                    ["hp"] = enemy.Hp,
+                    ["maxHp"] = enemy.MaxHp,
+                    ["intent"] = enemy.Intent.ToString().ToLowerInvariant(),
+                    ["charge"] = enemy.ChargeRemaining
+                });
+            }
+            state["enemies"] = enemies;
+
+            var bullets = new JsonArray();
+            foreach (var bullet in run.EnemyBullets)
+                bullets.Add(new JsonObject
+                {
+                    ["cell"] = CellJson(bullet.Position),
+                    ["damage"] = bullet.Damage,
+                    ["range"] = bullet.Range
+                });
+            state["bullets"] = bullets;
+
+            state["stats"] = _game.Session.Stats.ToJson();
             state["profile"] = _game.Profile;
-            state["status"] = StatusText(run.Status);
-            state["cause"] = run.Cause.ToString().ToLowerInvariant();
-            state["turn"] = run.TurnCount;
-            state["foodEaten"] = run.FoodEaten;
-            state["length"] = run.Body.Count;
-            state["stairsOpen"] = run.StairsOpen;
-            state["board"] = new JsonObject { ["columns"] = run.Board.Columns, ["rows"] = run.Board.Rows };
-            state["head"] = CellJson(run.Head);
-            state["food"] = CellJson(run.Food);
-            state["stairs"] = CellJson(run.Stairs);
-
-            var snake = new JsonArray();
-            foreach (var part in run.Body) snake.Add(CellJson(part));
-            state["snake"] = snake;
-
-            var hazards = new JsonArray();
-            foreach (var hazard in run.Hazards) hazards.Add(CellJson(hazard));
-            state["hazards"] = hazards;
-
             return state;
         }
 
         private static JsonArray CellJson(Cell cell) => new JsonArray { cell.X, cell.Y };
-
-        private static string StatusText(RunStatus status)
-        {
-            switch (status)
-            {
-                case RunStatus.Playing: return "playing";
-                case RunStatus.Dead: return "dead";
-                case RunStatus.Cleared: return "cleared";
-                default: return "unknown";
-            }
-        }
     }
 #endif
 }

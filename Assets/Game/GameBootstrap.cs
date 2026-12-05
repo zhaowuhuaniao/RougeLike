@@ -8,7 +8,6 @@ using Rougelike.Model;
 using Rougelike.Model.Content;
 using Rougelike.Screens;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-using Rougelike.Core.Diagnostics;
 using Rougelike.Core.Unity.Diagnostics;
 #endif
 using UnityEngine;
@@ -17,13 +16,15 @@ using UnityEngine.InputSystem;
 namespace Rougelike.Game
 {
     /// <summary>
-    /// The only entry point in the scene: wires the shared layer, the Model and the view
-    /// together, then hands control to the input reader and the local debug endpoint.
+    /// Composition root for the actor-based run: content, save profile, session, views and
+    /// the local debug endpoint. This replaced the prototype snake loop.
     /// </summary>
     public sealed class GameBootstrap : MonoBehaviour
     {
         [SerializeField] private int seed = 12345;
 
+        private CombatView _view;
+        private CombatHud _hud;
         private UnityAudioService _audio;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         private DebugHttpServer _debug;
@@ -34,17 +35,14 @@ namespace Rougelike.Game
         public Palette Palette { get; private set; }
         public Localization Localization { get; private set; }
         public SaveService Saves { get; private set; }
-        public GameSession Session { get; private set; }
+        public MetaProgression Meta { get; private set; }
+        public JsonObject Profile { get; private set; }
+        public CombatSession Session { get; private set; }
         public Camera ViewCamera { get; private set; }
         public string StartupError { get; private set; }
-        public JsonObject Profile { get; private set; }
+        public bool RunRecorded { get; private set; }
 
-        private bool _runRecorded;
-
-        private void Awake()
-        {
-            Build();
-        }
+        private void Awake() => Build();
 
         private void Update()
         {
@@ -77,11 +75,13 @@ namespace Rougelike.Game
             }
 
             Localization = new Localization(LanguageArg(Content.Config.DefaultLanguage));
-            var uiCsv = ReadContentFile("i18n", "ui.csv");
-            if (uiCsv != null) Localization.LoadCsv(uiCsv);
+            var csv = ReadContentFile("i18n", "ui.csv");
+            if (csv != null) Localization.LoadCsv(csv);
 
-            Saves = new SaveService(new FileSaveStorage(Platform.SavesRoot), 1);
+            Saves = new SaveService(new FileSaveStorage(Platform.SavesRoot), 3);
             Profile = LoadProfile();
+            Meta = MetaProgression.FromJson(Profile);
+
             _audio = new UnityAudioService(_ => null, Platform.IsTestMode, transform);
 
             var camera = Camera.main;
@@ -93,12 +93,95 @@ namespace Rougelike.Game
             }
             ViewCamera = camera;
 
-            Session = GameSession.Create(Content, Palette, Localization, SeedArg(), transform, camera);
+            StartRun(SeedArg());
             StartDebugServer();
+            Debug.Log($"[Bootstrap] pid={System.Diagnostics.Process.GetCurrentProcess().Id} seed={Session.Seed} level={Session.ChapterId}-{Session.LevelId} " +
+                      $"test={Platform.IsTestMode} saves={Platform.SavesRoot} debug={DebugEndpointOrOff()}");
+        }
 
-            var debugEndpoint = DebugEndpointOrOff();
-            Debug.Log($"[Bootstrap] pid={System.Diagnostics.Process.GetCurrentProcess().Id} seed={Session.Seed} " +
-                      $"test={Platform.IsTestMode} saves={Platform.SavesRoot} debug={debugEndpoint}");
+        public void StartRun(int runSeed)
+        {
+            Session = new CombatSession(Content, Meta, runSeed);
+            RunRecorded = false;
+
+            if (_view != null) Destroy(_view.gameObject);
+            if (_hud != null) Destroy(_hud.gameObject);
+
+            _view = CombatView.Create(transform, Session.Run, Palette);
+            _view.ConfigureCamera(ViewCamera);
+            _hud = CombatHud.Create(transform, Localization, Session.Run.Board.Rows, Palette);
+            _hud.Render(Session.Run, Session.ChapterId, Session.LevelId);
+        }
+
+        public CombatTurnResult Step(Direction direction)
+        {
+            if (Session == null) return default;
+            var result = Session.Move(direction);
+            _view?.Render(Session.Run);
+            _hud?.Render(Session.Run, Session.ChapterId, Session.LevelId);
+            if (Session.Run.Status == RunStatus.Dead) RecordRunEnd();
+            return result;
+        }
+
+        public bool AdvanceLevel()
+        {
+            if (Session == null || !Session.TryAdvance()) return false;
+            _view?.Render(Session.Run);
+            _hud?.Render(Session.Run, Session.ChapterId, Session.LevelId);
+            return true;
+        }
+
+        private void ReadInput()
+        {
+            if (Session == null) return;
+            var keyboard = Keyboard.current;
+            if (keyboard == null) return;
+
+            if (keyboard.upArrowKey.wasPressedThisFrame || keyboard.wKey.wasPressedThisFrame) Step(Direction.Up);
+            else if (keyboard.downArrowKey.wasPressedThisFrame || keyboard.sKey.wasPressedThisFrame) Step(Direction.Down);
+            else if (keyboard.leftArrowKey.wasPressedThisFrame || keyboard.aKey.wasPressedThisFrame) Step(Direction.Left);
+            else if (keyboard.rightArrowKey.wasPressedThisFrame || keyboard.dKey.wasPressedThisFrame) Step(Direction.Right);
+
+            if (keyboard.enterKey.wasPressedThisFrame || keyboard.nKey.wasPressedThisFrame) AdvanceLevel();
+            if (keyboard.rKey.wasPressedThisFrame) StartRun(seed++);
+        }
+
+        private void RecordRunEnd()
+        {
+            if (RunRecorded || Saves == null) return;
+            RunRecorded = true;
+
+            var settlement = Session.Settle();
+            Profile["metaGold"] = Profile.GetInt("metaGold", 0) + settlement.MetaGold;
+            Profile["bestScore"] = Math.Max(Profile.GetInt("bestScore", 0), settlement.Score);
+            Profile["bestLevel"] = Math.Max(Profile.GetInt("bestLevel", 0), Session.Stats.LevelsCleared);
+            Profile["runs"] = Profile.GetInt("runs", 0) + 1;
+            Profile["deaths"] = Profile.GetInt("deaths", 0) + 1;
+            Profile["lastSeed"] = Session.Seed;
+            Profile["lastScore"] = settlement.Score;
+
+            var meta = MetaProgression.FromJson(Profile);
+            var metaJson = meta.ToJson();
+            foreach (var pair in metaJson) Profile[pair.Key] = pair.Value;
+            Saves.Save("profile", Profile);
+
+            Debug.Log($"[Save] run ended score={settlement.Score} metaGold={settlement.MetaGold} " +
+                      $"totalGold={Profile.GetInt("metaGold")} levels={Session.Stats.LevelsCleared}");
+        }
+
+        private JsonObject LoadProfile()
+        {
+            if (Saves != null && Saves.TryLoad("profile", out var document, out _)) return document.Data;
+            return new JsonObject
+            {
+                ["version"] = 3,
+                ["metaGold"] = 0,
+                ["bestScore"] = 0,
+                ["bestLevel"] = 0,
+                ["runs"] = 0,
+                ["deaths"] = 0,
+                ["lastSeed"] = 0
+            };
         }
 
         private void StartDebugServer()
@@ -120,67 +203,6 @@ namespace Rougelike.Game
 #else
             return "off";
 #endif
-        }
-
-        private void ReadInput()
-        {
-            if (Session == null) return;
-            var keyboard = Keyboard.current;
-            if (keyboard == null) return;
-
-            if (keyboard.upArrowKey.wasPressedThisFrame || keyboard.wKey.wasPressedThisFrame) Step(Direction.Up);
-            else if (keyboard.downArrowKey.wasPressedThisFrame || keyboard.sKey.wasPressedThisFrame) Step(Direction.Down);
-            else if (keyboard.leftArrowKey.wasPressedThisFrame || keyboard.aKey.wasPressedThisFrame) Step(Direction.Left);
-            else if (keyboard.rightArrowKey.wasPressedThisFrame || keyboard.dKey.wasPressedThisFrame) Step(Direction.Right);
-
-            if (keyboard.rKey.wasPressedThisFrame) RestartRun();
-            if (keyboard.enterKey.wasPressedThisFrame || keyboard.nKey.wasPressedThisFrame) Session.TryNextLevel();
-        }
-
-public TurnResult Step(Direction direction)
-        {
-            var result = Session?.Step(direction) ?? default;
-            if (Session != null && Session.Run.Status == RunStatus.Dead) RecordRunEnd();
-            return result;
-        }
-
-        public void RestartRun()
-        {
-            if (Session == null) return;
-            Session.Restart();
-            _runRecorded = false;
-        }
-
-        /// <summary>Score formula lives in one place; the numbers are still a placeholder.</summary>
-        private int ComputeScore() => Session.Run.FoodEaten * 10 + Math.Max(0, Session.Level - 1) * 100;
-
-        private void RecordRunEnd()
-        {
-            if (_runRecorded || Saves == null) return;
-            _runRecorded = true;
-
-            var score = ComputeScore();
-            Profile["runs"] = Profile.GetInt("runs", 0) + 1;
-            Profile["deaths"] = Profile.GetInt("deaths", 0) + 1;
-            Profile["bestScore"] = Math.Max(Profile.GetInt("bestScore", 0), score);
-            Profile["bestLevel"] = Math.Max(Profile.GetInt("bestLevel", 0), Session.Level);
-            Profile["lastSeed"] = Session.Seed;
-            Saves.Save("profile", Profile);
-            Debug.Log($"[Save] run ended score={score} best={Profile.GetInt("bestScore")} runs={Profile.GetInt("runs")}");
-        }
-
-        private JsonObject LoadProfile()
-        {
-            if (Saves != null && Saves.TryLoad("profile", out var document, out _))
-                return document.Data;
-            return new JsonObject
-            {
-                ["bestScore"] = 0,
-                ["bestLevel"] = 0,
-                ["runs"] = 0,
-                ["deaths"] = 0,
-                ["lastSeed"] = 0
-            };
         }
 
         private string ReadContentFile(string folder, string file)

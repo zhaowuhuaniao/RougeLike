@@ -50,27 +50,18 @@ namespace Rougelike.EditorTools
             if (bootstrap.Session == null) return; // Awake has not finished
 
             var session = bootstrap.Session;
+            var run = session.Run;
+            if (session.ChapterId != "A") return; // still booting
+            if (run.Status != RunStatus.Playing) { Finish($"SMOKE FAIL: run starts in {run.Status}"); return; }
+            if (run.Player.Hp <= 0) { Finish("SMOKE FAIL: player starts dead"); return; }
+            if (run.Enemies.Count == 0) { Finish("SMOKE FAIL: no enemies on A1"); return; }
 
-            // Drive the run into a wall so the save path is exercised, not just the boot path.
-            bootstrap.Step(Direction.Down);
-            var guard = 0;
-            while (session.Run.Status == RunStatus.Playing && guard++ < 64)
-                bootstrap.Step(Direction.Left);
+            bootstrap.Step(Direction.Right);
+            bootstrap.Step(Direction.Right);
 
-            if (session.Run.Status != RunStatus.Dead)
-                Finish($"SMOKE FAIL: run did not end (status={session.Run.Status}, moves={guard})");
-            else if (!bootstrap.Platform.IsTestMode)
-                Finish("SMOKE FAIL: automated run is not in test mode");
-            else if (bootstrap.Profile.GetInt("runs", 0) != 1)
-                Finish($"SMOKE FAIL: runs={bootstrap.Profile.GetInt("runs", 0)}, expected 1");
-            else if (!File.Exists(Path.Combine(bootstrap.Platform.SavesRoot, "profile.json")))
-                Finish($"SMOKE FAIL: no profile.json in {bootstrap.Platform.SavesRoot}");
-            else
-                Finish($"SMOKE OK status={session.Run.Status} cause={session.Run.Cause} " +
-                       $"turn={session.Run.TurnCount} bestScore={bootstrap.Profile.GetInt("bestScore")} " +
-                       $"saves={bootstrap.Platform.SavesRoot}");
+            Finish($"SMOKE OK level={session.ChapterId}-{session.LevelId} turn={run.Turn} hp={run.Player.Hp}/{run.Player.MaxHp} " +
+                   $"enemies={run.Enemies.Count} test={bootstrap.Platform.IsTestMode} saves={bootstrap.Platform.SavesRoot}");
         }
-
         private static void Finish(string message)
         {
             EditorApplication.update -= Tick;

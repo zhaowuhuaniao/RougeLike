@@ -1,6 +1,8 @@
 using System;
 using System.IO;
+using Rougelike.Core.I18n;
 using Rougelike.Game;
+using Rougelike.Model;
 using Rougelike.Model.Content;
 using Rougelike.Screens;
 using UnityEditor;
@@ -11,9 +13,8 @@ using Object = UnityEngine.Object;
 namespace Rougelike.EditorTools
 {
     /// <summary>
-    /// --shot entry point: opens the real Game scene, builds the same session the game
-    /// builds, renders one frame offscreen and writes a PNG. Exits non-zero on failure so
-    /// run-game.ps1 can tell "no image" from "blank image".
+    /// --shot entry point: opens the real Game scene, builds the actor-based session and
+    /// renders one frame offscreen. Exits non-zero on failure.
     /// </summary>
     public static class ShotTool
     {
@@ -33,8 +34,11 @@ namespace Rougelike.EditorTools
                 var palettePath = Rougelike.Core.Unity.ContentPaths.Data("palette.json");
                 var palette = File.Exists(palettePath) ? Palette.Load(File.ReadAllText(palettePath)) : new Palette();
 
-                if (!File.Exists(SceneBuilder.ScenePath))
-                    SceneBuilder.BuildGameScene();
+                var localization = new Localization(content.Config.DefaultLanguage);
+                var csvPath = Rougelike.Core.Unity.ContentPaths.I18n("ui.csv");
+                if (File.Exists(csvPath)) localization.LoadCsv(File.ReadAllText(csvPath));
+
+                if (!File.Exists(SceneBuilder.ScenePath)) SceneBuilder.BuildGameScene();
                 EditorSceneManager.OpenScene(SceneBuilder.ScenePath);
 
                 var camera = Object.FindFirstObjectByType<Camera>();
@@ -45,16 +49,19 @@ namespace Rougelike.EditorTools
                     go.transform.position = new Vector3(0f, 0f, -10f);
                 }
 
-                var localization = new Rougelike.Core.I18n.Localization(content.Config.DefaultLanguage);
-                var uiPath = Rougelike.Core.Unity.ContentPaths.I18n("ui.csv");
-                if (File.Exists(uiPath)) localization.LoadCsv(File.ReadAllText(uiPath));
-                var session = GameSession.Create(content, palette, localization, seed, null, camera);
+                var meta = MetaProgression.FromJson(new Rougelike.Core.Json.JsonObject());
+                var session = new CombatSession(content, meta, seed);
+                var view = CombatView.Create(null, session.Run, palette);
+                view.ConfigureCamera(camera);
+                var hud = CombatHud.Create(null, localization, session.Run.Board.Rows, palette);
+                hud.Render(session.Run, session.ChapterId, session.LevelId);
+
                 var png = Render(camera, width, height);
                 var full = Path.GetFullPath(path);
                 var dir = Path.GetDirectoryName(full);
                 if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
                 File.WriteAllBytes(full, png);
-                Debug.Log($"SHOT OK {full} {width}x{height} seed={seed} level={session.Level}");
+                Debug.Log($"SHOT OK {full} {width}x{height} seed={seed} level={session.ChapterId}-{session.LevelId}");
                 EditorApplication.Exit(0);
             }
             catch (Exception ex)
