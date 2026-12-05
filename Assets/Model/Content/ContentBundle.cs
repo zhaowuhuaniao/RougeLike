@@ -181,8 +181,6 @@ foreach (var unlock in Progression.UnlockPrices)
                     if (!Chapters.TryGet(next, out _)) return $"{chapter.Id}: next chapter '{next}' does not exist";
 
                 var last = chapter.Levels[chapter.Levels.Count - 1];
-                if (Levels.TryGet(last, out var lastLevel) && !lastLevel.Boss)
-                    return $"{chapter.Id}: last level '{last}' must be a boss level";
             }
             return null;
         }

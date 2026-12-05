@@ -3,7 +3,6 @@
                    {
                        "id":  "A1",
                        "chapter":  "A",
-                       "boss":  false,
                        "player":  {
                                       "x":  2,
                                       "y":  4
@@ -23,7 +22,7 @@
                                        {
                                            "x":  10,
                                            "y":  4,
-                                           "weapon":  "wp_sword"
+                                           "unit":  "unit_sword"
                                        }
                                    ],
                        "items":  [
@@ -47,7 +46,6 @@
                    {
                        "id":  "A2",
                        "chapter":  "A",
-                       "boss":  false,
                        "player":  {
                                       "x":  2,
                                       "y":  4
@@ -67,12 +65,12 @@
                                        {
                                            "x":  11,
                                            "y":  2,
-                                           "weapon":  "wp_sword"
+                                           "unit":  "unit_sword"
                                        },
                                        {
                                            "x":  11,
                                            "y":  6,
-                                           "weapon":  "wp_sword"
+                                           "unit":  "unit_sword"
                                        }
                                    ],
                        "items":  [
@@ -96,7 +94,6 @@
                    {
                        "id":  "A3",
                        "chapter":  "A",
-                       "boss":  false,
                        "player":  {
                                       "x":  2,
                                       "y":  4
@@ -116,7 +113,7 @@
                                        {
                                            "x":  12,
                                            "y":  2,
-                                           "weapon":  "wp_bow"
+                                           "unit":  "unit_bow"
                                        }
                                    ],
                        "items":  [
@@ -140,7 +137,6 @@
                    {
                        "id":  "A4",
                        "chapter":  "A",
-                       "boss":  false,
                        "player":  {
                                       "x":  2,
                                       "y":  4
@@ -160,12 +156,12 @@
                                        {
                                            "x":  12,
                                            "y":  4,
-                                           "weapon":  "wp_sword"
+                                           "unit":  "unit_sword"
                                        },
                                        {
                                            "x":  7,
                                            "y":  7,
-                                           "weapon":  "wp_sword"
+                                           "unit":  "unit_sword"
                                        }
                                    ],
                        "items":  [
@@ -189,7 +185,6 @@
                    {
                        "id":  "A5",
                        "chapter":  "A",
-                       "boss":  true,
                        "player":  {
                                       "x":  2,
                                       "y":  4
@@ -209,15 +204,12 @@
                                        {
                                            "x":  11,
                                            "y":  4,
-                                           "weapon":  "wp_sword",
-                                           "boss":  true,
-                                           "size":  2,
                                            "unit":  "unit_boss_a5"
                                        },
                                        {
                                            "x":  7,
                                            "y":  2,
-                                           "weapon":  "wp_bow"
+                                           "unit":  "unit_bow"
                                        }
                                    ],
                        "items":  [
@@ -241,7 +233,6 @@
                    {
                        "id":  "B1",
                        "chapter":  "B",
-                       "boss":  false,
                        "player":  {
                                       "x":  2,
                                       "y":  4
@@ -261,12 +252,12 @@
                                        {
                                            "x":  11,
                                            "y":  2,
-                                           "weapon":  "wp_bow"
+                                           "unit":  "unit_bow"
                                        },
                                        {
                                            "x":  12,
                                            "y":  6,
-                                           "weapon":  "wp_sword"
+                                           "unit":  "unit_sword"
                                        }
                                    ],
                        "items":  [
@@ -290,7 +281,6 @@
                    {
                        "id":  "B2",
                        "chapter":  "B",
-                       "boss":  false,
                        "player":  {
                                       "x":  2,
                                       "y":  4
@@ -310,17 +300,17 @@
                                        {
                                            "x":  11,
                                            "y":  2,
-                                           "weapon":  "wp_sword"
+                                           "unit":  "unit_sword"
                                        },
                                        {
                                            "x":  11,
                                            "y":  6,
-                                           "weapon":  "wp_sword"
+                                           "unit":  "unit_sword"
                                        },
                                        {
                                            "x":  5,
                                            "y":  6,
-                                           "weapon":  "wp_bow"
+                                           "unit":  "unit_bow"
                                        }
                                    ],
                        "items":  [
@@ -344,7 +334,6 @@
                    {
                        "id":  "B3",
                        "chapter":  "B",
-                       "boss":  false,
                        "player":  {
                                       "x":  2,
                                       "y":  4
@@ -364,12 +353,12 @@
                                        {
                                            "x":  12,
                                            "y":  1,
-                                           "weapon":  "wp_bow"
+                                           "unit":  "unit_bow"
                                        },
                                        {
                                            "x":  12,
                                            "y":  7,
-                                           "weapon":  "wp_sword"
+                                           "unit":  "unit_sword"
                                        }
                                    ],
                        "items":  [
@@ -393,7 +382,6 @@
                    {
                        "id":  "B4",
                        "chapter":  "B",
-                       "boss":  false,
                        "player":  {
                                       "x":  2,
                                       "y":  4
@@ -413,17 +401,17 @@
                                        {
                                            "x":  12,
                                            "y":  4,
-                                           "weapon":  "wp_sword"
+                                           "unit":  "unit_sword"
                                        },
                                        {
                                            "x":  8,
                                            "y":  1,
-                                           "weapon":  "wp_bow"
+                                           "unit":  "unit_bow"
                                        },
                                        {
                                            "x":  8,
                                            "y":  7,
-                                           "weapon":  "wp_sword"
+                                           "unit":  "unit_sword"
                                        }
                                    ],
                        "items":  [
@@ -447,7 +435,6 @@
                    {
                        "id":  "B5",
                        "chapter":  "B",
-                       "boss":  true,
                        "player":  {
                                       "x":  2,
                                       "y":  4
@@ -467,20 +454,17 @@
                                        {
                                            "x":  10,
                                            "y":  4,
-                                           "weapon":  "wp_sword",
-                                           "boss":  true,
-                                           "size":  2,
                                            "unit":  "unit_boss_b5"
                                        },
                                        {
                                            "x":  7,
                                            "y":  2,
-                                           "weapon":  "wp_bow"
+                                           "unit":  "unit_bow"
                                        },
                                        {
                                            "x":  7,
                                            "y":  6,
-                                           "weapon":  "wp_sword"
+                                           "unit":  "unit_sword"
                                        }
                                    ],
                        "items":  [

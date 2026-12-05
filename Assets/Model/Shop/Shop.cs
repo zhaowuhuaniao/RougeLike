@@ -18,6 +18,11 @@ namespace Rougelike.Model
     /// </summary>
     public sealed class Shop
     {
+        public const int HealSmallPrice = 10;
+        public const int HealSmallAmount = 5;
+        public const int HealLargePrice = 18;
+        public const int HealLargeAmount = 10;
+
         private readonly List<ShopOffer> _offers = new List<ShopOffer>();
 
         public IReadOnlyList<ShopOffer> Offers => _offers;
@@ -25,8 +30,8 @@ namespace Rougelike.Model
         public static Shop CreateDefault()
         {
             var shop = new Shop();
-            shop._offers.Add(new ShopOffer { Id = "heal_small", NameKey = "shop.heal_small", Price = 10, Heal = 5 });
-            shop._offers.Add(new ShopOffer { Id = "heal_large", NameKey = "shop.heal_large", Price = 18, Heal = 10 });
+            shop._offers.Add(new ShopOffer { Id = "heal_small", NameKey = "shop.heal_small", Price = HealSmallPrice, Heal = HealSmallAmount });
+            shop._offers.Add(new ShopOffer { Id = "heal_large", NameKey = "shop.heal_large", Price = HealLargePrice, Heal = HealLargeAmount });
             return shop;
         }
 

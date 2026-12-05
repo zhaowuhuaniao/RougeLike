@@ -3,12 +3,6 @@ using System.Collections.Generic;
 
 namespace Rougelike.Model
 {
-    public enum RunStatus
-    {
-        Playing,
-        Dead,
-        Cleared
-    }
     /// <summary>
     /// 一次 Run 所拥有的全部内容：棋盘、玩家、敌人、回合计数器
     /// 以及 Run 状态。各系统接收这个对象，彼此之间不直接访问对方内部。

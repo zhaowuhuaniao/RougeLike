@@ -23,10 +23,39 @@ namespace Rougelike.Model.Content
                 return errors;
             }
 
+            var weapons = LoadWeaponIds(contentRoot, errors);
             var behaviors = LoadBehaviors(contentRoot, errors);
-            var units = LoadUnits(contentRoot, behaviors, errors);
+            var units = LoadUnits(contentRoot, behaviors, weapons, errors);
             ValidateLevels(contentRoot, units, errors);
             return errors;
+        }
+
+        private static HashSet<string> LoadWeaponIds(string contentRoot, List<string> errors)
+        {
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            var path = Path.Combine(contentRoot, "data", "weapons.json");
+            if (!File.Exists(path))
+            {
+                errors.Add($"weapons.json: missing file {path}");
+                return ids;
+            }
+
+            try
+            {
+                var list = J.ParseObject(File.ReadAllText(path)).GetArray("weapons");
+                if (list == null)
+                {
+                    errors.Add("weapons.json: missing 'weapons' array");
+                    return ids;
+                }
+                foreach (var entry in list)
+                    if (entry is JsonObject weapon) ids.Add(weapon.GetString("id"));
+            }
+            catch (Exception ex)
+            {
+                errors.Add($"weapons.json: {ex.Message}");
+            }
+            return ids;
         }
 
         private static BehaviorLibrary LoadBehaviors(string contentRoot, List<string> errors)
@@ -43,14 +72,15 @@ namespace Rougelike.Model.Content
             return library;
         }
 
-        private static HashSet<string> LoadUnits(string contentRoot, BehaviorLibrary behaviors, List<string> errors)
+        private static Dictionary<string, UnitDef> LoadUnits(string contentRoot, BehaviorLibrary behaviors,
+            HashSet<string> weapons, List<string> errors)
         {
-            var ids = new HashSet<string>(StringComparer.Ordinal);
+            var units = new Dictionary<string, UnitDef>(StringComparer.Ordinal);
             var path = Path.Combine(contentRoot, "data", "units.json");
             if (!File.Exists(path))
             {
                 errors.Add($"units.json: missing file {path}");
-                return ids;
+                return units;
             }
 
             JsonArray entries;
@@ -61,13 +91,13 @@ namespace Rougelike.Model.Content
             catch (Exception ex)
             {
                 errors.Add($"units.json: {ex.Message}");
-                return ids;
+                return units;
             }
 
             if (entries == null)
             {
                 errors.Add("units.json: missing 'units' array");
-                return ids;
+                return units;
             }
 
             for (var i = 0; i < entries.Count; i++)
@@ -83,21 +113,37 @@ namespace Rougelike.Model.Content
                     errors.Add($"units.json: units[{i}] is missing 'id'");
                     continue;
                 }
-                if (!ids.Add(id))
+                if (units.ContainsKey(id))
                 {
                     errors.Add($"units.json: duplicate unit id '{id}'");
                     continue;
                 }
 
-                var behavior = unit.GetString("behavior");
-                if (!string.IsNullOrEmpty(behavior) && !behaviors.Contains(behavior))
-                    errors.Add($"units.json: unit '{id}' references unknown behavior '{behavior}'");
+                var def = new UnitDef
+                {
+                    Id = id,
+                    NameKey = unit.GetString("nameKey"),
+                    BehaviorId = unit.GetString("behavior"),
+                    Weapon = unit.GetString("weapon"),
+                    Size = Math.Max(1, unit.GetInt("size", 1))
+                };
+                if (unit.ContainsKey("hp")) def.Hp = unit.GetInt("hp", 0);
+                if (unit.ContainsKey("attack")) def.Attack = unit.GetInt("attack", 0);
+                units[id] = def;
+
+                if (string.IsNullOrEmpty(def.Weapon))
+                    errors.Add($"units.json: unit '{id}' needs 'weapon'");
+                else if (!weapons.Contains(def.Weapon))
+                    errors.Add($"units.json: unit '{id}' references unknown weapon '{def.Weapon}'");
+
+                if (!string.IsNullOrEmpty(def.BehaviorId) && !behaviors.Contains(def.BehaviorId))
+                    errors.Add($"units.json: unit '{id}' references unknown behavior '{def.BehaviorId}'");
             }
 
-            return ids;
+            return units;
         }
 
-        private static void ValidateLevels(string contentRoot, HashSet<string> units, List<string> errors)
+        private static void ValidateLevels(string contentRoot, Dictionary<string, UnitDef> units, List<string> errors)
         {
             var path = Path.Combine(contentRoot, "data", "levels.json");
             if (!File.Exists(path))
@@ -127,20 +173,54 @@ namespace Rougelike.Model.Content
             {
                 if (entry is not JsonObject level) continue;
                 var levelId = level.GetString("id") ?? "?";
+                var player = level.GetObject("player");
+                var playerX = player?.GetInt("x", -1) ?? -1;
+                var playerY = player?.GetInt("y", -1) ?? -1;
+                var rows = level.GetArray("rows");
                 var enemies = level.GetArray("enemies");
                 if (enemies == null) continue;
 
                 for (var i = 0; i < enemies.Count; i++)
                 {
                     if (enemies[i] is not JsonObject enemy) continue;
-                    var unit = enemy.GetString("unit");
-                    if (string.IsNullOrEmpty(unit)) continue; // 旧的内联敌人写法：允许
+                    var where = $"levels.json: level '{levelId}' enemy {i}";
 
-                    if (!units.Contains(unit))
-                        errors.Add($"levels.json: level '{levelId}' enemy {i} references unknown unit '{unit}'");
+                    foreach (var inlineField in new[] { "weapon", "boss", "size", "hp", "attack" })
+                        if (enemy.ContainsKey(inlineField))
+                            errors.Add($"{where} has inline '{inlineField}'; define it in units.json instead");
 
-                    if (enemy.ContainsKey("hp") || enemy.ContainsKey("attack"))
-                        errors.Add($"levels.json: level '{levelId}' enemy {i} mixes 'unit' with inline hp/attack");
+                    var unitId = enemy.GetString("unit");
+                    if (string.IsNullOrEmpty(unitId))
+                    {
+                        errors.Add($"{where} is missing 'unit'");
+                        continue;
+                    }
+                    if (!units.TryGetValue(unitId, out var unit))
+                    {
+                        errors.Add($"{where} references unknown unit '{unitId}'");
+                        continue;
+                    }
+
+                    var x = enemy.GetInt("x", -1);
+                    var y = enemy.GetInt("y", -1);
+                    for (var dy = 0; dy < unit.Size; dy++)
+                    {
+                        for (var dx = 0; dx < unit.Size; dx++)
+                        {
+                            var cellX = x + dx;
+                            var cellY = y + dy;
+                            if (rows == null || cellY < 0 || cellY >= rows.Count || cellX < 0 ||
+                                cellX >= (rows[cellY] as string)?.Length)
+                            {
+                                errors.Add($"{where} footprint ({cellX},{cellY}) is outside the map");
+                                continue;
+                            }
+                            if ((rows[cellY] as string)[cellX] != '.')
+                                errors.Add($"{where} footprint ({cellX},{cellY}) is not floor");
+                            if (cellX == playerX && cellY == playerY)
+                                errors.Add($"{where} footprint overlaps the player spawn");
+                        }
+                    }
                 }
             }
         }

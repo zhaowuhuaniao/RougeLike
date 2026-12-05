@@ -92,10 +92,10 @@ public int MaxLevel;
                         levels++;
                         gold += run.RunGold;
                         hp = run.Player.Hp;
-                        while (gold >= 10 && hp < run.Player.MaxHp)
+                        while (gold >= Shop.HealSmallPrice && hp < run.Player.MaxHp)
                         {
-                            gold -= 10;
-                            hp = System.Math.Min(run.Player.MaxHp, hp + 5);
+                            gold -= Shop.HealSmallPrice;
+                            hp = System.Math.Min(run.Player.MaxHp, hp + Shop.HealSmallAmount);
                         }
                         continue;
                     }

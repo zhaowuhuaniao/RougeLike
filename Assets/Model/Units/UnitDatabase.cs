@@ -13,6 +13,8 @@ namespace Rougelike.Model
         public string NameKey;
         public int? Hp;
         public int? Attack;
+        public string Weapon;
+        public int Size = 1;
         public string BehaviorId;
         public BtNode Behavior;
 
@@ -67,7 +69,9 @@ namespace Rougelike.Model
                 {
                     Id = obj.GetString("id"),
                     NameKey = obj.GetString("nameKey"),
-                    BehaviorId = obj.GetString("behavior")
+                    BehaviorId = obj.GetString("behavior"),
+                    Weapon = obj.GetString("weapon"),
+                    Size = Math.Max(1, obj.GetInt("size", 1))
                 };
                 if (obj.ContainsKey("hp")) def.Hp = obj.GetInt("hp", 0);
                 if (obj.ContainsKey("attack")) def.Attack = obj.GetInt("attack", 0);

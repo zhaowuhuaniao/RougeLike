@@ -35,15 +35,15 @@ namespace Rougelike.Model
             {
                 UnitDef unit = null;
                 if (units != null && !string.IsNullOrEmpty(spawn.UnitId)) units.TryGet(spawn.UnitId, out unit);
-                var enemyHp = unit?.Hp ?? (spawn.Boss ? combat.BossHp : combat.EnemyHp);
-                var enemyAttack = unit?.Attack ?? (spawn.Boss ? combat.BossAttack : combat.EnemyAttack);
+                var enemyHp = unit?.Hp ?? (unit?.Size > 1 ? combat.BossHp : combat.EnemyHp);
+                var enemyAttack = unit?.Attack ?? (unit?.Size > 1 ? combat.BossAttack : combat.EnemyAttack);
                 var enemy = new Actor($"enemy_{index++}", ActorKind.Enemy, new Cell(spawn.X, spawn.Y),
                     enemyHp, enemyAttack, combat.EnemyDefense)
                 {
-                    Size = Math.Max(1, spawn.Size),
+                    Size = Math.Max(1, unit?.Size ?? 1),
                     Behavior = unit?.Behavior
                 };
-                if (weapons != null && weapons.TryGet(spawn.WeaponId, out var weaponDef))
+                if (weapons != null && !string.IsNullOrEmpty(unit?.Weapon) && weapons.TryGet(unit.Weapon, out var weaponDef))
                     enemy.Weapon = new WeaponState(weaponDef);
                 enemies.Add(enemy);
             }

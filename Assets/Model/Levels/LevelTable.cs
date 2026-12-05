@@ -9,9 +9,6 @@ namespace Rougelike.Model
     {
         public int X;
         public int Y;
-        public string WeaponId;
-        public bool Boss;
-        public int Size = 1;
         public string UnitId;
     }
 
@@ -27,7 +24,6 @@ namespace Rougelike.Model
     {
         public string Id;
         public string Chapter;
-        public bool Boss;
         public string[] Rows;
         public int PlayerX;
         public int PlayerY;
@@ -43,8 +39,7 @@ namespace Rougelike.Model
             {
                 Id = root.GetString("id"),
                 Chapter = root.GetString("chapter"),
-                Boss = root.GetBool("boss")
-            };
+                            };
 
             var rows = root.GetArray("rows");
             if (rows != null)
@@ -88,9 +83,6 @@ var items = root.GetArray("items");
                     {
                         X = spawn.GetInt("x", -1),
                         Y = spawn.GetInt("y", -1),
-                        WeaponId = spawn.GetString("weapon"),
-                        Boss = spawn.GetBool("boss"),
-                        Size = spawn.GetInt("size", 1),
                         UnitId = spawn.GetString("unit")
                     });
                 }
@@ -123,25 +115,9 @@ for (var i = 0; i < Items.Count; i++)
 
             for (var i = 0; i < Enemies.Count; i++)
             {
-                var boss = Enemies[i];
-                if (boss.Size < 1) return $"{Id}: enemy {i} size must be >= 1";
-                if (!boss.Boss && boss.Size > 1) return $"{Id}: enemy {i} has size but is not a boss";
-                for (var dy = 0; dy < boss.Size; dy++)
-                {
-                    for (var dx = 0; dx < boss.Size; dx++)
-                    {
-                        var cellX = boss.X + dx;
-                        var cellY = boss.Y + dy;
-                        if (!IsFloor(cellX, cellY)) return $"{Id}: boss footprint ({cellX},{cellY}) is not floor";
-                        if (cellX == PlayerX && cellY == PlayerY) return $"{Id}: boss footprint overlaps the player spawn";
-                    }
-                }
-            }
-            for (var i = 0; i < Enemies.Count; i++)
-            {
                 var spawn = Enemies[i];
                 if (!IsFloor(spawn.X, spawn.Y)) return $"{Id}: enemy {i} spawn ({spawn.X},{spawn.Y}) is not floor";
-                if (string.IsNullOrEmpty(spawn.WeaponId)) return $"{Id}: enemy {i} needs a weapon id";
+                if (string.IsNullOrEmpty(spawn.UnitId)) return $"{Id}: enemy {i} needs a unit id";
             }
 
             return null;

@@ -1,18 +1,32 @@
 {
-  "units": [
-    {
-      "id": "unit_boss_a5",
-      "nameKey": "unit.boss_a5",
-      "hp": 24,
-      "attack": 4,
-      "behavior": "tree.boss_basic"
-    },
-    {
-      "id": "unit_boss_b5",
-      "nameKey": "unit.boss_b5",
-      "hp": 24,
-      "attack": 4,
-      "behavior": "tree.boss_basic"
-    }
-  ]
+    "units":  [
+                  {
+                      "id":  "unit_sword",
+                      "nameKey":  "unit.sword",
+                      "weapon":  "wp_sword"
+                  },
+                  {
+                      "id":  "unit_bow",
+                      "nameKey":  "unit.bow",
+                      "weapon":  "wp_bow"
+                  },
+                  {
+                      "id":  "unit_boss_a5",
+                      "nameKey":  "unit.boss_a5",
+                      "hp":  24,
+                      "attack":  4,
+                      "weapon":  "wp_sword",
+                      "size":  2,
+                      "behavior":  "tree.boss_basic"
+                  },
+                  {
+                      "id":  "unit_boss_b5",
+                      "nameKey":  "unit.boss_b5",
+                      "hp":  24,
+                      "attack":  4,
+                      "weapon":  "wp_sword",
+                      "size":  2,
+                      "behavior":  "tree.boss_basic"
+                  }
+              ]
 }

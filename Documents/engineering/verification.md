@@ -562,3 +562,36 @@ TEST-CHECKS OK (10 cases)
 - 规则：只改 `//`、`///`、`/* */` 的文字，代码/字符串/标识符/缩进/换行不动；`<summary>` 等 XML 标签与 `<see cref>` 符号保留；
 - 校验：脚本逐行对比 diff，所有变更行都是注释行（行尾注释的代码前缀在 HEAD 中存在）；`--check`、`--selftest 79`、Unity 编译、`--shot`、smoke 全部通过；
 - 保留原文：`BFS`、`JSON`、`Tick`、`HUD`、`--check`、类名/字段名/资源路径等专有名词。
+## 35. 结构重构（2026-12-05）
+
+纯重构，不改变玩法行为；79 条自检与 11 条反向用例保持通过。
+
+**1. 测试按域拆分**：`tools/ModelHarness/SelfTest.cs` 保留 `Run`、`Check`、计数器与共享夹具，其余测试移到 `tools/ModelHarness/Tests/`：
+
+- `RulesTests.cs`（Rng/Combat/SnakeBody/Weapon/Enemy/Pathfinder）
+- `LevelTests.cs`（LevelData/Boss/Portal/Item/TravelAndPickup）
+- `ProgressionTests.cs`（Progression/Shop/Equipment）
+- `AiTests.cs`（行为树）
+- `SaveTests.cs`（Save/i18n/JSON/AssetKey/Content/Purity）
+- csproj 增加 `Tests/**/*.cs` 编译项。
+
+**2. TurnEngine 拆分**（`Assets/Model/Levels/`，partial class，公开 API 不变）：
+
+- `PlayerPhase.cs`（`TryPlayerAction`：移动/撞击/拾取 + 掉落/道具拾取）
+- `WeaponPhase.cs`（玩家开火、发射角度、子弹推进）
+- `EnvironmentPhase.cs`（敌人决策、`ApplyIntent`、BFS 移动、蓄力/敌弹、技能记账）
+- `TurnEngine.cs` 只留 `Move` 编排、快照与少量查询（463 → 125 行）。
+
+**3. CombatView 拆分**（`Assets/Screens/`）：
+
+- `BoardRenderer.cs`（背景 + 墙/地板）
+- `ActorAnimator.cs`（精灵池、补间、闪白、缩放）
+- `IrisTransition.cs`（圆形蒙版收放）
+- `StartPrompt.cs`（开场提示）
+- `CombatView.cs` 退回编排者（409 → 86 行），公开 API 与视觉效果不变。
+
+**4. 敌人单轨化**：所有敌人改为 `units.json` 定义（`unit_sword`/`unit_bow`/`unit_boss_a5`/`unit_boss_b5`），`levels.json` 只保留 `x/y/unit`；删除 `EnemySpawn.WeaponId/Boss/Size` 与 `LevelDef.Boss`，`LevelBuilder` 从 unit 取 hp/attack/weapon/size/behavior。`ContentValidator` 新增：unit 必填、禁止内联字段、weapon/behavior 引用存在、Boss 足迹在地板内；反向用例 11 条（含“内联字段被拒绝”“缺少 unit”）。
+
+**5. 收口与命名**：`RunStatus`、`EnemyIntent` 拆到同名文件；模拟器回血改用 `Shop.HealSmallPrice/HealSmallAmount`，不再复制定价；`ContentValidator` 顶部注明旧校验尚未搬家。
+
+验证：`--check` OK（51 key）/ `--selftest` 79 / `test-checks` 11 / Unity compile 0 / board、start、iris、boss 截图 OK / smoke OK。

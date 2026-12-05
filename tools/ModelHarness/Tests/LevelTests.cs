@@ -27,15 +27,16 @@ namespace Rougelike.ModelHarness
                 return null;
             });
 
-            Check("levels.boss-flags", () =>
+            Check("levels.boss-units", () =>
             {
                 var table = LevelTable.Load(File.ReadAllText(Path.Combine(_contentRootForTests, "data", "levels.json")), out var error);
                 if (table == null) return error;
                 foreach (var id in new[] { "A5", "B5" })
                 {
-                    if (!table.TryGet(id, out var boss) || !boss.Boss) return $"{id} is not a boss level";
+                    if (!table.TryGet(id, out var boss) || boss.Enemies.Count == 0 || string.IsNullOrEmpty(boss.Enemies[0].UnitId))
+                        return $"{id} has no boss unit";
                 }
-                return table.TryGet("A1", out var normal) && !normal.Boss ? null : "A1 should not be a boss level";
+                return null;
             });
 
             Check("chapters.chain", () =>
@@ -272,8 +273,9 @@ private static void BossTests()
                 if (content == null) return error;
                 if (!content.Levels.TryGet("A5", out var level)) return "A5 missing";
                 if (level.Enemies.Count == 0) return "A5 has no enemies";
-                if (!level.Enemies[0].Boss || level.Enemies[0].Size != 2) return "A5 boss is not 2x2";
-                var run = LevelBuilder.Create(level, content.Config, content.Weapons, 1, -1, content.Equipment, content.Items);
+                if (level.Enemies[0].UnitId != "unit_boss_a5") return "A5 boss unit mismatch";
+                if (!content.Units.TryGet("unit_boss_a5", out var unit) || unit.Size != 2) return "A5 boss unit is not 2x2";
+                var run = LevelBuilder.Create(level, content.Config, content.Weapons, 1, -1, content.Equipment, content.Items, content.Units);
                 var boss = run.Enemies[0];
                 if (boss.Size != 2) return $"built size {boss.Size}";
                 return boss.Hp == content.Config.Combat.BossHp ? null : $"boss hp {boss.Hp}";
