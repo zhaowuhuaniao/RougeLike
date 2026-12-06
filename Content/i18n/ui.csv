@@ -106,6 +106,7 @@ equip.spikes.desc,攻击 +1 的尖刺。,Spiked plating: +1 attack.
 equip.plate.desc,防御 +2 的铁板。,Iron plate: +2 defense.
 ui.hub.title,肉鸽贪吃蛇,Roguelike Snake
 ui.hub.start,开始游戏,Start Game
+ui.hub.continue,继续游戏,Continue
 ui.hub.exit,退出游戏,Quit Game
 ui.hud.exit,退出,Exit
 ui.hub.result.dead,本局结束,Run over
@@ -114,6 +115,7 @@ ui.hub.result.quit,主动退出,Quit run
 ui.hub.result.level,到达层数 {0},Level reached {0}
 ui.hub.result.kills,击杀 {0},Kills {0}
 ui.hub.result.gold,局内金币 {0},Run gold {0}
+ui.hub.save.corrupt,存档已损坏，已清除,Save corrupted - cleared
 ui.hub.hint,Enter 开始 · Esc 退出,Enter start · Esc quit
 ui.hub.hint.controls,WASD/方向键移动 · 撞击=攻击,WASD/Arrows move · Ram = attack
 ui.hub.hint.controls2,空格跳过 · Tab 商店 · 鼠标悬停查看目标,Space skip · Tab shop · Hover to inspect

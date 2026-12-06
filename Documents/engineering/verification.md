@@ -2633,3 +2633,101 @@ Unity batchmode 编译                                     -> 0 error CS
   `ui.hint.first`、`ui.combat.ending`。
 - 更新 key：`ui.shop.title`（加入「点击」）。
 - 未改 `Assets/Model/`、关卡、数值表或 tuning CSV。
+
+### 61.1 单存档槽 + 继续游戏
+
+- 新增 `Assets/Game/RunSave.cs`：独立槽位 `run`，写 `version / seed / levelIndex`、`RunCarry` 全字段与 `RunStats` 六项；读取失败返回错误文本，绝不把坏档异常抛进游戏循环。
+- `CombatSession.TryResume` 与私有恢复构造函数：按存档 seed/levelIndex 从该关开头重建，`RunStats` 可注入；地图与敌人按种子重生成，玩家 HP/身体节/装备/武器/金币/香蕉/永久道具按 `RunCarry` 恢复。
+- `GameBootstrap`：`StartRunFromHub` 先删旧档再写新档；`ExitRunToHub` 先写档再回 Hub；`AdvanceLevel` 切关成功后写档；死亡、B5 通关删档；Hub 有档时显示「继续游戏」并参与鼠标命中。`/state` 增加 `hasRunSave / runSave`，新增 `continue_run` 动作。
+- `HubView`：新增 `ui.hub.continue`（中英）与 Continue 按钮；无档时 `SetActive(false)` 且 `HitTest` 跳过，有档时隐藏两行操作提示避免三按钮挤压。
+- `Assets/Editor/ShotTool.cs` 增加 `hub-save`（构造真实 run 存档后渲染 Hub），`--shot hub` 读取实际槽位；`Assets/Editor/PlaySmoke.cs` 增加「退出写档 → 继续恢复 → 新局覆盖」检查。
+
+### 61.2 测试存档路径修正
+
+项目 `Temp/` 会在 Unity 启动时被清空（用 sentinel 文件实测：启动后目录消失），跨进程验证「继续游戏」时上一次的 `run.json` 会先被 Unity 删掉。因此测试模式存档根目录改到 `UserSettings/TestSaves/`：同样被 `.gitignore` 忽略、与玩家真实存档隔离，但跨进程保留；正式运行仍用 `persistentDataPath/saves`。`GameBootstrap.SavesRootFor` 是唯一入口，`/shot` 与 PlaySmoke 复用同一路径。
+
+### 61.3 存档 JSON 示例（真实 `UserSettings/TestSaves/run.json`，节选）
+
+```json
+{
+  "version": 3,
+  "savedAtUtc": "2026-12-06T09:36:40.2998950Z",
+  "data": {
+    "version": 1,
+    "seed": 12346,
+    "levelIndex": 0,
+    "carry": {
+      "maxHp": 26,
+      "hp": 26,
+      "bodyLength": 2,
+      "segmentHp": [8],
+      "segmentMaxHp": [8],
+      "equipment": [null],
+      "weaponId": "wp_sword",
+      "runGold": 2,
+      "extraActionTurns": 0,
+      "itemCounts": { "item.favicon": 1 }
+    },
+    "stats": {
+      "kills": 1,
+      "eliteKills": 0,
+      "bossKills": 0,
+      "itemsGained": 0,
+      "levelsCleared": 0,
+      "runGold": 2
+    }
+  }
+}
+```
+
+### 61.4 验证结果
+
+```
+dotnet build Rougelike.sln                         -> 11 warning / 0 error（Unity 生成工程引用警告，非本次新增）
+dotnet build tools/ModelHarness/ModelHarness.csproj -> 0 warning / 0 error
+.\tools\run-game.ps1 --check                       -> check: 121 ui keys, languages: zh, en; CHECK OK
+.\tools\run-game.ps1 --selftest                    -> SELFTEST PASSED 147
+.\tools\run-game.ps1 --simulate --runs 10（两次）  -> 逐字一致，avg levels 7.00 / kills 13.00 / turns 136.00 / deaths 10
+.\tools\run-game.ps1 --shot hub out\hub-nosave.png -> SHOT OK ... screen=hub hasRunSave=False
+.\tools\run-game.ps1 --shot hub-save out\hub-save.png -> SHOT OK ... screen=hub-save hasRunSave=True
+.\tools\run-game.ps1 --shot hub out\hub-after-save.png -> SHOT OK ... screen=hub hasRunSave=True; SHOT HIT ui.hub.continue OK
+PlaySmoke                                          -> SMOKE OK ... save=exit+continue+overwrite
+Unity batchmode 编译                               -> 0 error CS / Compilation failed
+```
+
+真实 PlaySession 端到端（`-batchmode -executeMethod PlaySession.Start`）：
+
+```
+BOOT          screen=run seed=12345 hasRunSave=false
+HUB_START     screen=run seed=12346 hasRunSave=true
+PICKUP+MOVE   head=(2,1) turn=14 gold=2 item.favicon=1（香蕉生效又到期）
+EXIT_RUN      screen=hub hasRunSave=true; runSave={seed:12346,hp:26,runGold:2,kills:1,itemCounts:{item.favicon:1}}
+CONTINUE_RUN  screen=run seed=12346 levelIndex=0 hp=26 gold=2 kills=1 items={item.favicon:1}
+RESTART_PROC  pid 10224 -> 13776；/state hasRunSave=true -> continue_run 仍恢复 seed=12346 hp=26 gold=2 item.favicon=1
+HUB_START     seed 12347；runSave.seed 由 12346 覆盖为 12347
+DEATH         wait x116 -> screen=hub hp=0 status=dead hasRunSave=false
+END_B5        goto_level B5 + win_level -> screen=hub hasRunSave=false
+CORRUPT       run.json='{not valid json' -> continue_run ok=false, 回到 Hub, 文件被 SaveService.Delete 删除，进程仍存活
+NO_SAVE       continue_run -> ok=false error="save slot 'run' does not exist"，停留 Hub
+```
+
+截图：`out/hub-nosave.png`（只有开始/退出）、`out/hub-save.png`（三按钮，Continue 可点）、`out/hub-after-save.png`（用真实存档文件再次渲染）、`out/hub-result-continue.png`（退出结算 + 继续按钮）。
+
+### 61.5 反验
+
+把 `RunSave.ToJson` 的 `hp` 临时固定写成 `0f`：
+
+```
+SMOKE FAIL: resumed hp 1, expected 26（exit 1）
+```
+
+改回 `carry.Hp` 后 PlaySmoke 恢复 `SMOKE OK ... save=exit+continue+overwrite`（exit 0）。
+
+### 61.6 文件与 key
+
+- 新增：`Assets/Game/RunSave.cs`、`Assets/Game/RunSave.cs.meta`。
+- 修改：`Assets/Game/CombatSession.cs`、`Assets/Game/GameBootstrap.cs`、`Assets/Game/GameDebugSurface.cs`、
+  `Assets/Screens/HubView.cs`、`Assets/Editor/PlaySmoke.cs`、`Assets/Editor/ShotTool.cs`、`Content/i18n/ui.csv`、
+  `tools/run-game.ps1`、`AGENTS.md`。
+- 新增 key：`ui.hub.continue`、`ui.hub.save.corrupt`。
+- 未改 `Assets/Model/`（规则/数值）、关卡、tuning CSV 或共享层 `Packages/com.rougelike.core`。

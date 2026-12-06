@@ -1,6 +1,9 @@
 using System;
 using System.IO;
 using Rougelike.Core.I18n;
+using Rougelike.Core.Json;
+using Rougelike.Core.Save;
+using Rougelike.Core.Unity;
 using Rougelike.Game;
 using Rougelike.Model;
 using Rougelike.Model.Content;
@@ -54,21 +57,54 @@ namespace Rougelike.EditorTools
                 }
 
                 // hub 画面不建会话：--shot board 仍然直接渲染关卡，绕过开局房间。
-                if (screen == "hub")
+                // hub-save 会先构造一份真实的 run 存档，用来验证有档时「继续游戏」按钮出现。
+                if (screen == "hub" || screen == "hub-save")
                 {
+                    var platform = new UnityPlatform();
+                    // 与游戏完全相同的槽位服务；batchmode 下根目录自动隔离到 UserSettings/TestSaves。
+                    var saves = new SaveService(new FileSaveStorage(GameBootstrap.SavesRootFor(platform)), 3);
+                    if (screen == "hub-save")
+                    {
+                        var hubMeta = MetaProgression.FromJson(new JsonObject());
+                        var hubSession = new CombatSession(content, hubMeta, seed);
+                        // 让存档摘要不是满血/0 金，截图与调试输出更容易辨认。
+                        hubSession.Run.Player.TakeDamage(3);
+                        hubSession.Run.RunGold = 7;
+                        hubSession.Stats.RunGold = 7;
+                        if (!RunSave.TrySave(saves, hubSession, out var saveError))
+                            throw new InvalidOperationException(saveError);
+                    }
+
                     var hub = HubView.Create(null, palette, localization);
                     hub.ConfigureCamera(camera);
+                    var hasRunSave = RunSave.TryLoad(saves, out _, out _);
+                    if (screen == "hub-save" && !hasRunSave)
+                        throw new InvalidOperationException("constructed run save could not be reloaded");
+                    Debug.Log($"SHOT HUB SAVES root={GameBootstrap.SavesRootFor(platform)} test={platform.IsTestMode} hasRunSave={hasRunSave}");
+                    hub.ShowContinue(hasRunSave);
+                    hub.ShowResult(null);
+
                     // 交互画面要模拟一次按钮点击：先把按钮世界坐标换算成屏幕坐标，
                     // 再按 GameBootstrap 的同一路径换算回世界坐标，命中失败直接判 FAIL。
                     RequireClick(camera, hub.StartButtonWorld,
                         world => hub.HitTest(world) == HubAction.Start, "ui.hub.start");
                     RequireClick(camera, hub.ExitButtonWorld,
                         world => hub.HitTest(world) == HubAction.Exit, "ui.hub.exit");
+                    if (hasRunSave)
+                    {
+                        RequireClick(camera, hub.ContinueButtonWorld,
+                            world => hub.HitTest(world) == HubAction.Continue, "ui.hub.continue");
+                    }
+                    else if (hub.HitTest(hub.ContinueButtonWorld) == HubAction.Continue)
+                    {
+                        throw new InvalidOperationException("continue button is clickable without a run save");
+                    }
+
                     // 操作提示必须来自 ui.csv，横幅在截图里能直接看到。
                     Debug.Log($"SHOT HUB HINT '{localization.T("ui.hub.hint.controls")} | {localization.T("ui.hub.hint.controls2")}'");
                     var hubPng = Render(camera, width, height);
                     SavePng(path, hubPng);
-                    Debug.Log($"SHOT OK {Path.GetFullPath(path)} {width}x{height} seed={seed} screen=hub");
+                    Debug.Log($"SHOT OK {Path.GetFullPath(path)} {width}x{height} seed={seed} screen={screen} hasRunSave={hasRunSave}");
                     EditorApplication.Exit(0);
                     return;
                 }

@@ -38,14 +38,51 @@ namespace Rougelike.Game
                 {
                     ["ok"] = true,
                     ["screen"] = "run",
-                    ["seed"] = _game.Session.Seed
+                    ["seed"] = _game.Session.Seed,
+                    ["hasRunSave"] = _game.HasRunSave
                 });
+            }
+
+            if (act == "continue_run")
+            {
+                // 继续游戏不要求当前停在 Hub：重启进程后测试模式可能已经自动开了一局，
+                // 这里直接按 run 存档替换回上次退出的关卡开头。
+                var ok = _game.ContinueRunFromHub(out var error);
+                var result = new JsonObject
+                {
+                    ["ok"] = ok,
+                    ["error"] = error,
+                    ["screen"] = _game.Screen.ToString().ToLowerInvariant(),
+                    ["hasRunSave"] = _game.HasRunSave
+                };
+                if (ok)
+                {
+                    var resumed = _game.Session;
+                    result["seed"] = resumed.Seed;
+                    result["levelIndex"] = resumed.LevelIndex;
+                    result["chapter"] = resumed.ChapterId;
+                    result["level"] = resumed.LevelId;
+                    result["hp"] = DisplayValue(resumed.Run.Player.Hp);
+                    result["maxHp"] = DisplayValue(resumed.Run.Player.MaxHp);
+                    result["gold"] = resumed.Run.RunGold;
+                    result["kills"] = resumed.Stats.Kills;
+                    var items = new JsonObject();
+                    foreach (var pair in resumed.Run.ItemCounts) items[pair.Key] = pair.Value;
+                    result["items"] = items;
+                }
+                return J.Stringify(result);
             }
 
             if (act == "exit_run")
             {
                 _game.ExitRunToHub();
-                return J.Stringify(new JsonObject { ["ok"] = true, ["screen"] = "hub" });
+                return J.Stringify(new JsonObject
+                {
+                    ["ok"] = true,
+                    ["screen"] = "hub",
+                    ["hasRunSave"] = _game.HasRunSave,
+                    ["runSave"] = _game.DescribeRunSave()
+                });
             }
 
             var session = _game.Session;
@@ -316,7 +353,12 @@ namespace Rougelike.Game
                 ["screen"] = _game.Screen.ToString().ToLowerInvariant(),
                 ["seed"] = _game.Session?.Seed ?? 0,
                 ["chapter"] = _game.Session?.ChapterId,
-                ["level"] = _game.Session?.LevelId
+                ["level"] = _game.Session?.LevelId,
+                // run 存档摘要与屏幕状态无关：重启后停在 Hub/自动开局也能看到上次留下什么。
+                ["hasRunSave"] = _game.HasRunSave,
+                ["runSave"] = _game.DescribeRunSave(),
+                // 实际使用的存档根目录；测试模式是隔离目录，方便外部确认没有碰到玩家存档。
+                ["savesRoot"] = _game.SavesRoot
             };
 
             var run = _game.Session?.Run;

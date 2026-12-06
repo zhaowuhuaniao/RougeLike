@@ -31,6 +31,8 @@ namespace Rougelike.Game
         private HubView _hub;
         private SpriteLibrary _sprites;
         private string _overlayMode = string.Empty;
+        // 回 Hub 时要显示的一次性提示（目前只有坏档清理）；显示后清空。
+        private string _hubNotice;
         private UnityAudioService _audio;
         private GameScreen _screen = GameScreen.Hub;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -45,12 +47,17 @@ namespace Rougelike.Game
         public Palette Palette { get; private set; }
         public Localization Localization { get; private set; }
         public SaveService Saves { get; private set; }
+        /// <summary>实际使用的存档根目录；测试模式与玩家真实存档隔离，但对下一次进程仍然保留。</summary>
+        public string SavesRoot { get; private set; }
         public MetaProgression Meta { get; private set; }
         public JsonObject Profile { get; private set; }
         public CombatSession Session { get; private set; }
         public Camera ViewCamera { get; private set; }
         public string StartupError { get; private set; }
         public bool RunRecorded { get; private set; }
+
+        /// <summary>run 槽位是否存在；Hub 的「继续游戏」按钮只看这个值（坏档会在 ShowHub 时清掉）。</summary>
+        public bool HasRunSave => Saves != null && Saves.Has(RunSave.Slot);
 
         /// <summary>当前 Hub 上显示的本局结算快照；没有结算块时为 null，供 /state 与验收读取。</summary>
         public HubResult? CurrentHubResult { get; private set; }
@@ -112,7 +119,8 @@ namespace Rougelike.Game
             if (csv != null) Localization.LoadCsv(csv);
 
             // 存档版本号是迁移链的唯一事实来源；读到旧档时 SaveService 会逐版升级。
-            Saves = new SaveService(new FileSaveStorage(Platform.SavesRoot), 3);
+            SavesRoot = SavesRootFor(Platform);
+            Saves = new SaveService(new FileSaveStorage(SavesRoot), 3);
             Profile = LoadProfile();
             Meta = MetaProgression.FromJson(Profile);
 
@@ -129,29 +137,103 @@ namespace Rougelike.Game
             ViewCamera = camera;
 
             // 正式启动先停在开局房间；测试模式（PlaySmoke/自动化）直接进关卡，
-            // 否则等按钮的检查会被 Hub 挡住。
-            if (Platform.IsTestMode) StartRun(SeedArg(), showIntro: false);
+            // 否则等按钮的检查会被 Hub 挡住。测试模式的自动开局不写 run 存档：
+            // 重启进程后还要能靠上一次留下的存档继续，不能被自动开局覆盖。
+            if (Platform.IsTestMode) StartRun(SeedArg(), showIntro: false, saveRun: false);
             else ReturnToHub();
             StartDebugServer();
             var run = Session;
             var level = run != null ? $"{run.ChapterId}-{run.LevelId}" : "-";
             Debug.Log($"[Bootstrap] pid={System.Diagnostics.Process.GetCurrentProcess().Id} seed={run?.Seed ?? 0} level={level} " +
-                      $"screen={Screen.ToString().ToLowerInvariant()} test={Platform.IsTestMode} saves={Platform.SavesRoot} debug={DebugEndpointOrOff()}");
+                      $"screen={Screen.ToString().ToLowerInvariant()} test={Platform.IsTestMode} saves={SavesRoot} debug={DebugEndpointOrOff()}");
+        }
+
+        /// <summary>
+        /// 存档根目录：正式运行仍用平台目录（persistentDataPath/saves）。
+        /// 测试模式改到 UserSettings/TestSaves：项目 Temp/ 会在 Unity 启动时被清空，
+        /// 放在那里无法验证「重启进程后继续游戏」；UserSettings 同样被 gitignore，
+        /// 与玩家真实存档完全隔离，且跨进程保留。
+        /// </summary>
+        public static string SavesRootFor(UnityPlatform platform)
+        {
+            if (platform == null) return null;
+            return platform.IsTestMode
+                ? Path.Combine(platform.ProjectRoot, "UserSettings", "TestSaves")
+                : platform.SavesRoot;
         }
 
         /// <summary>
         /// 以给定种子开新局，并重建本局的视图、HUD 与覆盖层。
         /// showIntro=false 用于从开局房间进入：房间按钮已经承担了「开始」，
         /// 关卡里不再要求第二次点击；测试模式也用它直接看到关卡。
+        /// saveRun=false 只用于测试模式的自动开局：它不能覆盖上一次留下的 run 存档。
         /// </summary>
-        public void StartRun(int runSeed, bool showIntro = true)
+        public void StartRun(int runSeed, bool showIntro = true, bool saveRun = true)
+        {
+            Session = new CombatSession(Content, Meta, runSeed);
+            EnterRun(showIntro);
+            if (saveRun) SaveRun();
+        }
+
+        /// <summary>
+        /// 开局房间的「开始游戏」：种子在当前局基础上 +1；还没有局时用场景种子。
+        /// 新开一局是覆盖语义：先删旧档，再在开局后保存新的 run 存档。
+        /// </summary>
+        public void StartRunFromHub()
+        {
+            var runSeed = Session != null ? Session.Seed + 1 : seed;
+            DeleteRunSave();
+            StartRun(runSeed, showIntro: false);
+        }
+
+        /// <summary>
+        /// 开局房间的「继续游戏」：读取 run 存档，从存档关卡开头重建会话。
+        /// 坏档/缺档会回到 Hub 并给出提示，不会把异常抛进游戏循环。
+        /// </summary>
+        public bool ContinueRunFromHub(out string error)
+        {
+            error = null;
+            if (Saves == null)
+            {
+                error = "save service is not ready";
+                return false;
+            }
+            if (!Saves.Has(RunSave.Slot))
+            {
+                // 没有档时只报错，不显示「已损坏」提示；正常 UI 也不会给出可点的继续按钮。
+                error = $"save slot '{RunSave.Slot}' does not exist";
+                return false;
+            }
+
+            if (!TryLoadRunSave(out var save, out error))
+            {
+                RecoverFromBrokenRunSave(error);
+                return false;
+            }
+
+            if (!CombatSession.TryResume(Content, Meta, save.Seed, save.LevelIndex, save.Carry, save.Stats,
+                    out var session, out error))
+            {
+                RecoverFromBrokenRunSave(error);
+                return false;
+            }
+
+            Session = session;
+            EnterRun(showIntro: false);
+            return true;
+        }
+
+        /// <summary>
+        /// 进入关卡后的公共表现层装配：切换画面状态、销毁 Hub、创建视图/HUD/覆盖层。
+        /// 新开局与继续游戏共用这一段，避免两条路径的初始化顺序出现偏差。
+        /// </summary>
+        private void EnterRun(bool showIntro)
         {
             _screen = GameScreen.Run;
             _overlayMode = string.Empty;
             _introPending = false;
             CurrentHubResult = null;
             DestroyHub();
-            Session = new CombatSession(Content, Meta, runSeed);
             _bufferedDirection = null;
             RunRecorded = false;
 
@@ -183,21 +265,15 @@ namespace Rougelike.Game
         }
 
         /// <summary>
-        /// 开局房间的「开始游戏」：种子在当前局基础上 +1；还没有局时用场景种子。
-        /// </summary>
-        public void StartRunFromHub()
-        {
-            var runSeed = Session != null ? Session.Seed + 1 : seed;
-            StartRun(runSeed, showIntro: false);
-        }
-
-        /// <summary>
         /// 放弃当前局并回到开局房间（关卡内右上角退出按钮 / 调试 exit_run 都走这里）。
-        /// 会先按「未死亡」结束本局记账，避免中途退出把 deaths 也算进去。
+        /// 先把当前角色状态与统计写成 run 存档，再按「未死亡」结束本局记账；
+        /// 这样退出后 Hub 仍能「继续游戏」，且中途退出不会把 deaths 也算进去。
         /// </summary>
         public void ExitRunToHub()
         {
             if (_screen != GameScreen.Run) return;
+            // 死亡由 FinishTurn 处理并已删档，这里不再写；其余情况保存当前关开头可恢复的状态。
+            if (Session != null && Session.Run.Status != RunStatus.Dead) SaveRun();
             if (Session != null && !RunRecorded) RecordRunEnd(died: false);
             ReturnToHub("ui.hub.result.quit");
         }
@@ -229,9 +305,59 @@ namespace Rougelike.Game
             _introPending = false;
             CurrentHubResult = result;
             DestroyRunViews();
+
+            // 打开房间前先确认 run 存档可解析：坏档直接清掉并提示，按钮不会指向坏档。
+            RefreshRunSave();
+
             if (_hub == null) _hub = HubView.Create(transform, Palette, Localization);
             _hub.ConfigureCamera(ViewCamera);
+            _hub.ShowContinue(HasRunSave);
             _hub.ShowResult(result);
+            _hub.ShowNotice(_hubNotice);
+            _hubNotice = null;
+        }
+
+        /// <summary>
+        /// 校验 run 槽位；不存在时什么都不做。解析失败/关卡序号越界视为坏档：
+        /// 用 SaveService.Delete 清掉，并留下一条回 Hub 后显示的提示。
+        /// </summary>
+        private void RefreshRunSave()
+        {
+            if (Saves == null || !Saves.Has(RunSave.Slot)) return;
+            if (TryLoadRunSave(out _, out var error)) return;
+
+            DeleteRunSave();
+            _hubNotice = Localization.T("ui.hub.save.corrupt");
+            Debug.LogWarning($"[Save] invalid run save deleted: {error}");
+        }
+
+        /// <summary>读取并校验 run 存档：结构解析交给 RunSave，关卡序号由本类按内容编排检查。</summary>
+        private bool TryLoadRunSave(out RunSaveData save, out string error)
+        {
+            save = null;
+            error = null;
+            if (Saves == null)
+            {
+                error = "save service is not ready";
+                return false;
+            }
+            if (!RunSave.TryLoad(Saves, out save, out error)) return false;
+            if (!CombatSession.IsLevelIndexValid(Content, save.LevelIndex))
+            {
+                error = $"run save level index {save.LevelIndex} is out of range";
+                save = null;
+                return false;
+            }
+            return true;
+        }
+
+        /// <summary>坏档处理：删槽位、记录错误、回 Hub 并提示；调用方随后返回 false。</summary>
+        private void RecoverFromBrokenRunSave(string error)
+        {
+            DeleteRunSave();
+            Debug.LogWarning($"[Save] run save cannot be resumed: {error}");
+            ReturnToHub();
+            _hub?.ShowNotice(Localization.T("ui.hub.save.corrupt"));
         }
 
         /// <summary>销毁关卡内的表现对象，切换状态或重开一局前复用。</summary>
@@ -301,8 +427,9 @@ namespace Rougelike.Game
         {
             if (Session.Run.Status == RunStatus.Dead)
             {
-                // 死亡不再停在关卡里等 R：先记账，再带着本局结算回开局房间。
+                // 死亡不再停在关卡里等 R：先记账并删档，再带着本局结算回开局房间。
                 RecordRunEnd();
+                DeleteRunSave();
                 ReturnToHub("ui.hub.result.dead");
                 return;
             }
@@ -321,16 +448,17 @@ namespace Rougelike.Game
             return string.IsNullOrEmpty(key) ? null : Localization.T(key);
         }
 
-        /// <summary>抵达结局：结算本局并把「通关」结算块带回开局房间，同时把成绩写进档案。</summary>
+        /// <summary>抵达结局：结算本局并把「通关」结算块带回开局房间，同时把成绩写进档案并删档。</summary>
         public void ShowEnding()
         {
             if (Session == null) return;
             RecordRunEnd(died: false);
+            DeleteRunSave();
             ReturnToHub("ui.hub.result.clear");
         }
 
         /// <summary>
-        /// 清层且还有下一关时切关：黑场淡出 → 会话推进 → 重建视图 → 淡入。
+        /// 清层且还有下一关时切关：黑场淡出 → 会话推进 → 重建视图 → 写入新关存档 → 淡入。
         /// 过渡期间用 _transitioning 挡住输入，避免重复触发。
         /// </summary>
         public bool AdvanceLevel()
@@ -341,9 +469,13 @@ namespace Rougelike.Game
             _bufferedDirection = null;
             _view?.FadeOut(() =>
             {
-                Session.TryAdvance();
-                RebuildViews();
-                _view?.FadeIn();
+                // 只有真正切到下一关才写档；失败时保留上一关开头的存档，下一帧仍可重试。
+                if (Session.TryAdvance())
+                {
+                    RebuildViews();
+                    _view?.FadeIn();
+                    SaveRun();
+                }
                 _transitioning = false;
             });
             return true;
@@ -673,8 +805,9 @@ namespace Rougelike.Game
         }
 
         /// <summary>
-        /// 开局房间输入：Enter 开始、Esc 退出；鼠标左键命中两个按钮时走同一条
-        /// StartRunFromHub / Platform.Quit 路径。按钮命中在世界坐标里判定。
+        /// 开局房间输入：Enter 开始、Esc 退出；鼠标左键命中开始/继续/退出按钮时
+        /// 走 StartRunFromHub / ContinueRunFromHub / Platform.Quit 的正式路径。
+        /// 「继续游戏」只在 run 存档存在时由 HubView 显示并参与命中。
         /// </summary>
         private void ReadHubInput()
         {
@@ -692,6 +825,9 @@ namespace Rougelike.Game
             {
                 case HubAction.Start:
                     StartRunFromHub();
+                    break;
+                case HubAction.Continue:
+                    ContinueRunFromHub(out _);
                     break;
                 case HubAction.Exit:
                     QuitFromHub();
@@ -781,6 +917,69 @@ namespace Rougelike.Game
             Debug.Log($"[Save] run ended score={settlement.Score} metaGold={settlement.MetaGold} " +
                       $"totalGold={Profile.GetInt("metaGold")} levels={Session.Stats.LevelsCleared}");
         }
+
+        /// <summary>
+        /// 把当前会话写进独立的 run 槽位；失败只记录警告，不影响本帧游戏。
+        /// 存档内容永远从当前 RunState 重新拍快照，不缓存上一关的旧快照。
+        /// </summary>
+        public bool SaveRun()
+        {
+            if (Saves == null || Session == null) return false;
+            if (RunSave.TrySave(Saves, Session, out var error)) return true;
+            Debug.LogWarning($"[Save] run save failed: {error}");
+            return false;
+        }
+
+        /// <summary>删除 run 槽位（死亡/通关/新开局/坏档时调用）；不存在时 SaveService 内部会直接跳过。</summary>
+        private void DeleteRunSave()
+        {
+            if (Saves == null) return;
+            try
+            {
+                Saves.Delete(RunSave.Slot);
+            }
+            catch (Exception ex)
+            {
+                // 删除失败不阻塞流程：下一次 Save 会覆盖，或下次打开房间时再清理。
+                Debug.LogWarning($"[Save] cannot delete run save: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// /state 的 run 存档摘要：存在时返回版本/种子/关卡/关键资源，坏档返回 valid=false。
+        /// 只读，不修改槽位；真正的坏档清理发生在回 Hub 与继续游戏时。
+        /// </summary>
+        public JsonObject DescribeRunSave()
+        {
+            if (!HasRunSave) return null;
+            if (!TryLoadRunSave(out var save, out var error))
+                return new JsonObject { ["valid"] = false, ["error"] = error };
+
+            var summary = new JsonObject
+            {
+                ["valid"] = true,
+                ["version"] = save.Version,
+                ["seed"] = save.Seed,
+                ["levelIndex"] = save.LevelIndex,
+                ["hp"] = DisplayValue(save.Carry.Hp),
+                ["maxHp"] = DisplayValue(save.Carry.MaxHp),
+                ["bodyLength"] = save.Carry.BodyLength,
+                ["weaponId"] = save.Carry.WeaponId,
+                ["runGold"] = save.Carry.RunGold,
+                ["extraActionTurns"] = save.Carry.ExtraActionTurns,
+                ["kills"] = save.Stats.Kills,
+                ["levelsCleared"] = save.Stats.LevelsCleared,
+                ["savedAtUtc"] = save.SavedAtUtc == DateTime.MinValue ? null : save.SavedAtUtc.ToString("o")
+            };
+            var items = new JsonObject();
+            foreach (var pair in save.Carry.ItemCounts) items[pair.Key] = pair.Value;
+            summary["itemCounts"] = items;
+            return summary;
+        }
+
+        /// <summary>调试 JSON 的数值显示：与 HUD/其他状态字段一致，保留 1 位小数。</summary>
+        private static double DisplayValue(float value)
+            => Math.Round(value, 1, MidpointRounding.AwayFromZero);
 
         /// <summary>把局外进度写回 profile 槽位；写之前先合并 Meta 的最新字段。</summary>
         public void SaveProfile()

@@ -66,8 +66,74 @@ namespace Rougelike.EditorTools
             bootstrap.Step(Direction.Right);
             bootstrap.Step(Direction.Right);
 
-            Finish($"SMOKE OK level={session.ChapterId}-{session.LevelId} turn={run.Turn} hp={run.Player.Hp}/{run.Player.MaxHp} " +
-                   $"enemies={run.Enemies.Count} test={bootstrap.Platform.IsTestMode} saves={bootstrap.Platform.SavesRoot}");
+            // run 存档端到端：退出时写档 → 继续游戏恢复 → 新开局覆盖旧档。
+            // 全部走 GameBootstrap 的正式公共方法，不在检查里另写一份存档逻辑。
+            var savedHp = run.Player.Hp;
+            var savedGold = run.RunGold;
+            var savedBody = run.Player.Body?.Count ?? 0;
+            var savedItems = run.ItemCounts.Count;
+
+            bootstrap.ExitRunToHub();
+            if (bootstrap.Screen != GameScreen.Hub)
+            {
+                Finish("SMOKE FAIL: exit_run did not return to the hub");
+                return;
+            }
+            if (!bootstrap.HasRunSave)
+            {
+                Finish("SMOKE FAIL: exit_run did not write a run save");
+                return;
+            }
+            if (!bootstrap.ContinueRunFromHub(out var saveError))
+            {
+                Finish($"SMOKE FAIL: continue_run failed: {saveError}");
+                return;
+            }
+            if (bootstrap.Screen != GameScreen.Run)
+            {
+                Finish("SMOKE FAIL: continue_run did not enter the run screen");
+                return;
+            }
+
+            var resumed = bootstrap.Session.Run;
+            if (Math.Abs(resumed.Player.Hp - savedHp) > 0.001f)
+            {
+                Finish($"SMOKE FAIL: resumed hp {resumed.Player.Hp}, expected {savedHp}");
+                return;
+            }
+            if (resumed.RunGold != savedGold)
+            {
+                Finish($"SMOKE FAIL: resumed gold {resumed.RunGold}, expected {savedGold}");
+                return;
+            }
+            if ((resumed.Player.Body?.Count ?? 0) != savedBody)
+            {
+                Finish($"SMOKE FAIL: resumed body {resumed.Player.Body?.Count ?? 0}, expected {savedBody}");
+                return;
+            }
+            if (resumed.ItemCounts.Count != savedItems)
+            {
+                Finish($"SMOKE FAIL: resumed items {resumed.ItemCounts.Count}, expected {savedItems}");
+                return;
+            }
+
+            var resumedSeed = bootstrap.Session.Seed;
+            bootstrap.StartRunFromHub();
+            if (!bootstrap.HasRunSave)
+            {
+                Finish("SMOKE FAIL: a new run did not write its run save");
+                return;
+            }
+            if (bootstrap.Session.Seed == resumedSeed)
+            {
+                Finish("SMOKE FAIL: a new run did not replace the previous run save");
+                return;
+            }
+
+            var current = bootstrap.Session;
+            Finish($"SMOKE OK level={current.ChapterId}-{current.LevelId} turn={current.Run.Turn} " +
+                   $"hp={current.Run.Player.Hp}/{current.Run.Player.MaxHp} enemies={current.Run.Enemies.Count} " +
+                   $"save=exit+continue+overwrite test={bootstrap.Platform.IsTestMode} saves={bootstrap.SavesRoot}");
         }
         /// <summary>
         /// 按消息前缀判定成败、输出日志、退出播放模式，并以 0/1 退出编辑器。

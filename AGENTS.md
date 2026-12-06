@@ -27,7 +27,7 @@
 3. **平台差异关在接口后面**：Steam / 手机 / 主机的差异只出现在 `com.rougelike.core` 的平台接口实现里；玩法代码不写平台宏，不写 `UNITY_EDITOR` / `DEVELOPMENT_BUILD` 分支。
 4. **调试工具不进发行版**：调试接口、调试面板、开发者菜单用编译开关包裹，发行构建必须剔除。
 5. **接口代替鼠标**：自动化（Agent、CI、自检）只通过只监听 `127.0.0.1` 的调试接口读状态、执行动作、截图、退出。**禁止**用截屏、点窗口、发按键的方式操作游戏；接口不够就补接口。重启游戏后先确认连上的是新进程（比对 pid / 启动序号）。
-6. **测试不打扰人**：测试模式的默认行为是静音、不显示窗口、不抢焦点、使用隔离的测试存档目录（`Temp/TestSaves/`），绝不读写玩家的真实存档。这些是程序默认值，不靠每次加参数。
+6. **测试不打扰人**：测试模式的默认行为是静音、不显示窗口、不抢焦点、使用隔离的测试存档目录（`UserSettings/TestSaves/`；Unity 启动会清空项目 `Temp/`，所以测试存档不能放那里），绝不读写玩家的真实存档。这些是程序默认值，不靠每次加参数。
 7. **约定要能落地**：一条前提被破坏会静默出错时，必须有一条无窗口检查能抓到它，不能只写在注释里。
 8. **检查调用真实代码**：检查调用正式代码路径，不在检查里把公式重新推一遍。
 9. **每条检查都反着验一次**：故意改坏 → 确认它报错 → 改回 → 确认通过。新检查写进 `Documents/engineering/verification.md`。
@@ -165,7 +165,7 @@
 
 验证结果与「改坏→报错→改回」的记录在 `Documents/engineering/verification.md`。
 
-存档：死亡时把 `bestScore / bestLevel / runs / deaths / lastSeed` 写进 `profile` 槽位（`GameBootstrap.RecordRunEnd`）；测试模式落在 `Temp/TestSaves/`，不会碰玩家存档。
+存档：死亡时把 `bestScore / bestLevel / runs / deaths / lastSeed` 写进 `profile` 槽位（`GameBootstrap.RecordRunEnd`）；每关开始/主动退出把继续游戏所需状态写进独立的 `run` 槽位（`RunSave`）。测试模式落在 `UserSettings/TestSaves/`（项目 `Temp/` 会被 Unity 启动清空），不会碰玩家存档。
 
 `--check` / `--simulate` / `--play` 走 `dotnet` 控制台（秒级，不需要 Unity）；`--shot` 走 Unity batchmode 离屏渲染。
 

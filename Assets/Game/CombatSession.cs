@@ -28,9 +28,77 @@ namespace Rougelike.Game
             LoadIndex(0);
         }
 
+        /// <summary>
+        /// 从存档恢复：沿用存档里的种子与编排序号，用跨关快照重建该关开局；
+        /// 地图/敌人按种子重新生成，玩家与局内资源按快照恢复。
+        /// 构造函数不向外抛异常，失败时由 <see cref="TryResume"/> 返回错误文本。
+        /// </summary>
+        private CombatSession(ContentBundle content, MetaProgression meta, int seed, int startLevelIndex,
+            RunCarry carry, RunStats stats, List<(string Chapter, string Level)> order)
+        {
+            Content = content;
+            Meta = meta;
+            Seed = seed;
+            Stats = stats ?? new RunStats();
+            _config = MetaBoosts.Apply(content.Config, meta, content.Progression);
+            _order.AddRange(order);
+            // 必须在 LoadIndex 之前挂上快照：LevelBuilder 靠它重建蛇头/身体节/武器/金币/道具。
+            _carry = carry;
+            LoadIndex(startLevelIndex);
+        }
+
+        /// <summary>
+        /// 无异常恢复入口：校验关卡序号后按存档种子与快照重建会话。
+        /// 失败时 error 给出可读原因，session 为 null；调用方负责提示/删除坏档。
+        /// </summary>
+        public static bool TryResume(ContentBundle content, MetaProgression meta, int seed, int levelIndex,
+            RunCarry carry, RunStats stats, out CombatSession session, out string error)
+        {
+            session = null;
+            error = null;
+            if (content?.Config == null)
+            {
+                error = "content is not loaded";
+                return false;
+            }
+            if (carry == null)
+            {
+                error = "run save has no carry snapshot";
+                return false;
+            }
+
+            var order = BuildOrder(content);
+            if (levelIndex < 0 || levelIndex >= order.Count)
+            {
+                error = $"level index {levelIndex} is out of range 0..{order.Count - 1}";
+                return false;
+            }
+
+            try
+            {
+                session = new CombatSession(content, meta, seed, levelIndex, carry, stats, order);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                error = $"cannot restore run: {ex.Message}";
+                session = null;
+                return false;
+            }
+        }
+
+        /// <summary>该存档的编排序号是否落在当前章节编排内；供存档校验使用。</summary>
+        public static bool IsLevelIndexValid(ContentBundle content, int levelIndex)
+        {
+            var count = BuildOrder(content).Count;
+            return levelIndex >= 0 && levelIndex < count;
+        }
+
         public ContentBundle Content { get; }
         public MetaProgression Meta { get; }
-        public RunStats Stats { get; } = new RunStats();
+
+        /// <summary>本局统计；恢复时由存档注入，正常开局使用一份新的空统计。</summary>
+        public RunStats Stats { get; set; } = new RunStats();
         public RunState Run { get; private set; }
         public TurnEngine Engine { get; private set; }
         public string ChapterId { get; private set; }
@@ -132,13 +200,26 @@ namespace Rougelike.Game
         /// <summary>沿 chapters.json 的 next 链展开关卡顺序；遇到终章或没有后继就停。</summary>
         private void BuildOrder()
         {
+            _order.AddRange(BuildOrder(Content));
+        }
+
+        /// <summary>
+        /// 只读地展开章节编排，供恢复校验复用；内容尚未加载时返回空列表。
+        /// 章节顺序与 BuildOrder 完全一致，不在这里复制一份规则。
+        /// </summary>
+        private static List<(string Chapter, string Level)> BuildOrder(ContentBundle content)
+        {
+            var order = new List<(string, string)>();
+            if (content?.Chapters == null) return order;
+
             var chapterId = "A";
-            while (Content.Chapters.TryGet(chapterId, out var chapter))
+            while (content.Chapters.TryGet(chapterId, out var chapter))
             {
-                foreach (var levelId in chapter.Levels) _order.Add((chapter.Id, levelId));
+                foreach (var levelId in chapter.Levels) order.Add((chapter.Id, levelId));
                 if (chapter.IsFinal || chapter.Next.Count == 0) break;
                 chapterId = chapter.Next[0];
             }
+            return order;
         }
 
         /// <summary>载入指定序号的关卡，并把上一关的完整跨关快照带进新关卡。</summary>

@@ -8,6 +8,7 @@ namespace Rougelike.Screens
     {
         None,
         Start,
+        Continue,
         Exit
     }
 
@@ -73,13 +74,21 @@ namespace Rougelike.Screens
 
         // 两个按钮在 HubView 本地坐标里的中心，命中判定直接和它们比较。
         private Vector3 _startCenter;
+        private Vector3 _continueCenter;
         private Vector3 _exitCenter;
         // 结算块出现时按钮要上移让出空间，因此保留按钮根对象随时改位置。
         private GameObject _startRoot;
+        private GameObject _continueRoot;
         private GameObject _exitRoot;
+        // 继续按钮只在 run 存档存在时显示；隐藏时也不参与 HitTest。
+        private bool _hasContinue;
+        private bool _hasResult;
 
         /// <summary>开始按钮的世界坐标，供 --shot 模拟一次“屏幕→世界”的真实点击换算。</summary>
         public Vector3 StartButtonWorld => transform.TransformPoint(_startCenter);
+
+        /// <summary>继续按钮的世界坐标；隐藏时仍是合法坐标，供截图检查确认它点不中。</summary>
+        public Vector3 ContinueButtonWorld => transform.TransformPoint(_continueCenter);
 
         /// <summary>退出按钮的世界坐标，供 --shot 验证按钮可点。</summary>
         public Vector3 ExitButtonWorld => transform.TransformPoint(_exitCenter);
@@ -113,39 +122,71 @@ namespace Rougelike.Screens
             panel.transform.localScale = new Vector3(PanelWidth, PanelHeight, 1f);
             BuildPanelBorder(PanelWidth, PanelHeight);
 
-            _title = NewText("title", transform, font, 0.2f, _palette.SnakeHead, TextAnchor.MiddleCenter);
-            _title.transform.localPosition = new Vector3(0f, 2.35f, 0f);
+            _title = NewText("title", transform, font, 0.18f, _palette.SnakeHead, TextAnchor.MiddleCenter);
+            _title.transform.localPosition = new Vector3(0f, 2.55f, 0f);
             _title.text = _localization.T("ui.hub.title");
 
             _startCenter = BuildButton("start", "ui.hub.start", 0.55f, _palette.SnakeHead, font, out _startRoot);
+            // 继续按钮默认隐藏；有 run 存档时由 Game 层调用 ShowContinue(true) 显示并前移。
+            _continueCenter = BuildButton("continue", "ui.hub.continue", 0f, _palette.Stairs, font, out _continueRoot);
+            _continueRoot.SetActive(false);
             _exitCenter = BuildButton("exit", "ui.hub.exit", -1.15f, _palette.Food, font, out _exitRoot);
 
             _hint = NewText("hint", transform, font, 0.07f, _palette.Wall, TextAnchor.MiddleCenter);
-            _hint.transform.localPosition = new Vector3(0f, -2.15f, 0f);
+            _hint.transform.localPosition = new Vector3(0f, -2.3f, 0f);
             _hint.text = _localization.T("ui.hub.hint");
 
             // 操作提示放在 Enter/Esc 提示下方，分两行避免超出 12 格宽的面板。
             _controls = NewText("controls", transform, font, 0.052f, _palette.Stairs, TextAnchor.MiddleCenter);
-            _controls.transform.localPosition = new Vector3(0f, -2.68f, 0f);
+            _controls.transform.localPosition = new Vector3(0f, -2.78f, 0f);
             _controls.text = _localization.T("ui.hub.hint.controls");
             _controls2 = NewText("controls2", transform, font, 0.052f, _palette.Stairs, TextAnchor.MiddleCenter);
-            _controls2.transform.localPosition = new Vector3(0f, -3.08f, 0f);
+            _controls2.transform.localPosition = new Vector3(0f, -3.18f, 0f);
             _controls2.text = _localization.T("ui.hub.hint.controls2");
 
             // 死亡/结局/主动退出回到房间时，用按钮下方这一块显示本局结算。
-            _resultTitle = NewText("result_title", transform, font, 0.09f, _palette.SnakeHead, TextAnchor.MiddleCenter);
-            _resultTitle.transform.localPosition = new Vector3(0f, -1.35f, 0f);
+            _resultTitle = NewText("result_title", transform, font, 0.07f, _palette.SnakeHead, TextAnchor.MiddleCenter);
+            _resultTitle.transform.localPosition = new Vector3(0f, -2.5f, 0f);
             _resultRows = new[]
             {
-                NewText("result_level", transform, font, 0.06f, _palette.Stairs, TextAnchor.MiddleCenter),
-                NewText("result_kills", transform, font, 0.06f, _palette.Stairs, TextAnchor.MiddleCenter),
-                NewText("result_gold", transform, font, 0.06f, _palette.Stairs, TextAnchor.MiddleCenter)
+                NewText("result_level", transform, font, 0.035f, _palette.Stairs, TextAnchor.MiddleCenter),
+                NewText("result_kills", transform, font, 0.035f, _palette.Stairs, TextAnchor.MiddleCenter),
+                NewText("result_gold", transform, font, 0.035f, _palette.Stairs, TextAnchor.MiddleCenter)
             };
-            _resultRows[0].transform.localPosition = new Vector3(0f, -2.05f, 0f);
-            _resultRows[1].transform.localPosition = new Vector3(0f, -2.6f, 0f);
-            _resultRows[2].transform.localPosition = new Vector3(0f, -3.15f, 0f);
+            _resultRows[0].transform.localPosition = new Vector3(0f, -3.0f, 0f);
+            _resultRows[1].transform.localPosition = new Vector3(0f, -3.22f, 0f);
+            _resultRows[2].transform.localPosition = new Vector3(0f, -3.44f, 0f);
             // 首次启动还没有本局：先隐藏整块，只显示标题、按钮和键盘提示。
             ShowResult(null);
+        }
+
+        /// <summary>
+        /// 显示或隐藏「继续游戏」按钮。没有 run 存档时必须隐藏，且 HitTest 不能命中，
+        /// 否则玩家会点到一个没有存档可读的按钮。
+        /// </summary>
+        public void ShowContinue(bool visible)
+        {
+            _hasContinue = visible;
+            if (_continueRoot != null) _continueRoot.SetActive(visible);
+            ApplyLayout(_hasResult, visible);
+        }
+
+        /// <summary>
+        /// 在底部提示位显示一条一次性消息（例如坏档提示）；传 null 恢复常规 Enter/Esc 提示。
+        /// 只有回 Hub 的路径会调用，不影响关卡内 HUD。
+        /// </summary>
+        public void ShowNotice(string text)
+        {
+            if (_hint == null) return;
+            if (string.IsNullOrEmpty(text))
+            {
+                // 没有一次性消息时恢复常规提示；有结算块时提示行仍然让位。
+                _hint.text = _localization.T("ui.hub.hint");
+                _hint.gameObject.SetActive(!_hasResult);
+                return;
+            }
+            _hint.text = text;
+            _hint.gameObject.SetActive(true);
         }
 
         /// <summary>
@@ -155,8 +196,10 @@ namespace Rougelike.Screens
         public void ShowResult(HubResult? result)
         {
             var hasResult = result.HasValue;
-            // 有结算块时把两个按钮上移，给标题和三行统计让出面板下半部。
-            ApplyLayout(hasResult);
+            _hasResult = hasResult;
+            // 有结算块时把按钮上移，给标题和三行统计让出面板下半部；
+            // 有继续按钮时三个按钮按固定间距排开。
+            ApplyLayout(hasResult, _hasContinue);
             if (_resultTitle != null)
             {
                 _resultTitle.text = hasResult ? _localization.T(result.Value.TitleKey) : string.Empty;
@@ -181,29 +224,56 @@ namespace Rougelike.Screens
             }
 
             if (_hint != null) _hint.gameObject.SetActive(!hasResult);
-            if (_controls != null) _controls.gameObject.SetActive(!hasResult);
-            if (_controls2 != null) _controls2.gameObject.SetActive(!hasResult);
+            // 三个按钮同时出现时底部空间不够，两行操作提示让位，只保留 Enter/Esc 提示。
+            if (_controls != null) _controls.gameObject.SetActive(!hasResult && !_hasContinue);
+            if (_controls2 != null) _controls2.gameObject.SetActive(!hasResult && !_hasContinue);
         }
 
         /// <summary>
-        /// 按是否显示结算块摆放按钮：无结算时保持原来的上下位置；
-        /// 有结算时整体上移，让标题与三行统计都落在面板内且不压住按钮。
+        /// 按是否显示结算块与继续按钮摆放按钮：
+        /// 无结算时保持原来的上下位置；有结算时整体上移。
+        /// 三个按钮同时存在时按 1.25 格间距排开，避免互相压住。
         /// </summary>
-        private void ApplyLayout(bool hasResult)
+        private void ApplyLayout(bool hasResult, bool hasContinue)
         {
-            _startCenter = new Vector3(0f, hasResult ? 0.9f : 0.55f, 0f);
-            _exitCenter = new Vector3(0f, hasResult ? -0.4f : -1.15f, 0f);
+            if (hasContinue)
+            {
+                // 三个按钮按 1.25 格间距排开；有结算块时整体上移，给结算文本让位。
+                _startCenter = new Vector3(0f, 0.9f, 0f);
+                _continueCenter = new Vector3(0f, -0.35f, 0f);
+                _exitCenter = new Vector3(0f, -1.6f, 0f);
+            }
+            else
+            {
+                _startCenter = new Vector3(0f, hasResult ? 0.9f : 0.55f, 0f);
+                _continueCenter = new Vector3(0f, hasResult ? 1.5f : 1.2f, 0f);
+                _exitCenter = new Vector3(0f, hasResult ? -0.4f : -1.15f, 0f);
+            }
+
             if (_startRoot != null) _startRoot.transform.localPosition = _startCenter;
+            if (_continueRoot != null)
+            {
+                _continueRoot.transform.localPosition = _continueCenter;
+                _continueRoot.SetActive(hasContinue);
+            }
             if (_exitRoot != null) _exitRoot.transform.localPosition = _exitCenter;
+
+            // 三个按钮同时出现时底部空间不够，两行操作提示让位；Enter/Esc 提示也随之下移。
+            if (_controls != null) _controls.gameObject.SetActive(!hasResult && !hasContinue);
+            if (_controls2 != null) _controls2.gameObject.SetActive(!hasResult && !hasContinue);
+            if (_hint != null)
+                _hint.transform.localPosition = new Vector3(0f, hasContinue ? -2.65f : -2.3f, 0f);
         }
 
         /// <summary>
-        /// 世界坐标命中测试：返回鼠标落在哪个按钮上，供 Game 层决定开始还是退出。
+        /// 世界坐标命中测试：返回鼠标落在哪个按钮上，供 Game 层决定开始/继续/退出。
+        /// 继续按钮隐藏时不参与命中。
         /// </summary>
         public HubAction HitTest(Vector3 world)
         {
             var local = transform.InverseTransformPoint(world);
             if (Inside(local, _startCenter)) return HubAction.Start;
+            if (_hasContinue && Inside(local, _continueCenter)) return HubAction.Continue;
             if (Inside(local, _exitCenter)) return HubAction.Exit;
             return HubAction.None;
         }
