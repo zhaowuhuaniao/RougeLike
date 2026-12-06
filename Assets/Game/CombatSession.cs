@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Rougelike.Model;
 using Rougelike.Model.Content;
@@ -80,6 +81,47 @@ namespace Rougelike.Game
             LoadIndex(_index + 1);
             return true;
         }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        /// <summary>
+        /// 调试/自动化专用：按 levelId 跳到本局编排里的某一关。
+        /// 会先把当前角色状态拍成跨关快照，效果等同于从上一关正常推进到目标关；
+        /// 正常游玩路径不调用这里。
+        /// </summary>
+        public bool TryGotoLevel(string levelId, out string error)
+        {
+            error = null;
+            if (string.IsNullOrEmpty(levelId))
+            {
+                error = "level id is empty";
+                return false;
+            }
+            for (var i = 0; i < _order.Count; i++)
+                if (string.Equals(_order[i].Level, levelId, StringComparison.Ordinal))
+                    return TryGotoLevel(i, out error);
+            error = $"unknown level '{levelId}'";
+            return false;
+        }
+
+        /// <summary>
+        /// 调试/自动化专用：按编排序号跳关。跳过的层数记入 LevelsCleared，
+        /// 让结算显示与正常推进到该关时一致；随后用当前快照重建目标关。
+        /// </summary>
+        public bool TryGotoLevel(int index, out string error)
+        {
+            error = null;
+            if (index < 0 || index >= _order.Count)
+            {
+                error = $"level index {index} out of range 0..{_order.Count - 1}";
+                return false;
+            }
+
+            _carry = RunCarry.Capture(Run);
+            Stats.LevelsCleared = Math.Max(Stats.LevelsCleared, index);
+            LoadIndex(index);
+            return true;
+        }
+#endif
 
         /// <summary>购买商店 offer：成功则扣掉局内金币并治疗蛇头。</summary>
         public bool TryBuy(string offerId, out string error) => Shop.TryBuy(offerId, Run, Stats, out error);

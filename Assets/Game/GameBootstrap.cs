@@ -26,6 +26,8 @@ namespace Rougelike.Game
         private CombatView _view;
         private CombatHud _hud;
         private CombatOverlay _overlay;
+        // 商店用可点击面板而不是纯文本覆盖层；局外成长仍沿用 CombatOverlay。
+        private ShopView _shopView;
         private HubView _hub;
         private SpriteLibrary _sprites;
         private string _overlayMode = string.Empty;
@@ -49,6 +51,9 @@ namespace Rougelike.Game
         public Camera ViewCamera { get; private set; }
         public string StartupError { get; private set; }
         public bool RunRecorded { get; private set; }
+
+        /// <summary>当前 Hub 上显示的本局结算快照；没有结算块时为 null，供 /state 与验收读取。</summary>
+        public HubResult? CurrentHubResult { get; private set; }
 
         /// <summary>当前外壳画面；Hub 为开局房间，Run 为关卡内。</summary>
         public GameScreen Screen => _screen;
@@ -142,7 +147,9 @@ namespace Rougelike.Game
         public void StartRun(int runSeed, bool showIntro = true)
         {
             _screen = GameScreen.Run;
+            _overlayMode = string.Empty;
             _introPending = false;
+            CurrentHubResult = null;
             DestroyHub();
             Session = new CombatSession(Content, Meta, runSeed);
             _bufferedDirection = null;
@@ -167,7 +174,9 @@ namespace Rougelike.Game
             }
             _hud = CombatHud.Create(transform, Localization, Session.Run.Board.Columns, Session.Run.Board.Rows, Palette, _sprites);
             _overlay = CombatOverlay.Create(transform, Session.Run.Board.Rows, Palette);
-            _hud.Render(Session.Run, Session.ChapterId, Session.LevelId);
+            _hud.Render(Session.Run, Session.ChapterId, Session.LevelId, CurrentEndingText());
+            // 第一关进入时提示一次操作；之后换关不再重复，计时结束自动消失，不阻塞输入。
+            if (Session.LevelIndex == 0) _hud.ShowTip(Localization.T("ui.hint.first"), 8f);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             _hover = DebugHoverTooltip.Create(transform, Palette, Localization);
 #endif
@@ -218,6 +227,7 @@ namespace Rougelike.Game
             _bufferedDirection = null;
             _transitioning = false;
             _introPending = false;
+            CurrentHubResult = result;
             DestroyRunViews();
             if (_hub == null) _hub = HubView.Create(transform, Palette, Localization);
             _hub.ConfigureCamera(ViewCamera);
@@ -230,6 +240,7 @@ namespace Rougelike.Game
             if (_view != null) Destroy(_view.gameObject);
             if (_hud != null) Destroy(_hud.gameObject);
             if (_overlay != null) Destroy(_overlay.gameObject);
+            DestroyShopView();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (_hover != null) Destroy(_hover.gameObject);
             _hover = null;
@@ -237,6 +248,14 @@ namespace Rougelike.Game
             _view = null;
             _hud = null;
             _overlay = null;
+        }
+
+        /// <summary>销毁商店面板；切关、回 Hub 或关闭覆盖层时调用，避免残留可点行。</summary>
+        private void DestroyShopView()
+        {
+            if (_shopView == null) return;
+            Destroy(_shopView.gameObject);
+            _shopView = null;
         }
 
         /// <summary>销毁开局房间面板；进入关卡后不再保留。</summary>
@@ -257,7 +276,7 @@ namespace Rougelike.Game
             _view?.Render(Session.Run, animate: true);
             // 事件按结算顺序转给表现层：攻击突进、受击闪白、死亡隐藏、弹道。
             _view?.PlayEvents(result.Events);
-            _hud?.Render(Session.Run, Session.ChapterId, Session.LevelId);
+            _hud?.Render(Session.Run, Session.ChapterId, Session.LevelId, CurrentEndingText());
             FinishTurn();
             return result;
         }
@@ -272,7 +291,7 @@ namespace Rougelike.Game
             _view?.Render(Session.Run, animate: true);
             // 跳过回合时武器仍会开火，事件里的 ShotFired 必须照常消费。
             _view?.PlayEvents(result.Events);
-            _hud?.Render(Session.Run, Session.ChapterId, Session.LevelId);
+            _hud?.Render(Session.Run, Session.ChapterId, Session.LevelId, CurrentEndingText());
             FinishTurn();
             return result;
         }
@@ -289,6 +308,17 @@ namespace Rougelike.Game
             }
             if (Session.IsAtEnding) ShowEnding();
             else if (Session.Run.PortalEntered && Session.HasNextLevel) AdvanceLevel();
+        }
+
+        /// <summary>
+        /// 终章清层后要让 HUD 显示结局文本而不是“走进传送门”；其他状态返回 null，
+        /// HUD 保持原来的清层/死亡提示。
+        /// </summary>
+        private string CurrentEndingText()
+        {
+            if (Session == null || !Session.IsAtEnding) return null;
+            var key = Session.EndingKey;
+            return string.IsNullOrEmpty(key) ? null : Localization.T(key);
         }
 
         /// <summary>抵达结局：结算本局并把「通关」结算块带回开局房间，同时把成绩写进档案。</summary>
@@ -324,6 +354,7 @@ namespace Rougelike.Game
         {
             if (_view != null) Destroy(_view.gameObject);
             if (_hud != null) Destroy(_hud.gameObject);
+            DestroyShopView();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (_hover != null) Destroy(_hover.gameObject);
 #endif
@@ -337,23 +368,31 @@ namespace Rougelike.Game
                 _view.ShowStartPrompt(Localization.T("ui.start.prompt"));
             }
             _hud = CombatHud.Create(transform, Localization, Session.Run.Board.Columns, Session.Run.Board.Rows, Palette, _sprites);
-            _hud.Render(Session.Run, Session.ChapterId, Session.LevelId);
+            _hud.Render(Session.Run, Session.ChapterId, Session.LevelId, CurrentEndingText());
+            if (Session.LevelIndex == 0) _hud.ShowTip(Localization.T("ui.hint.first"), 8f);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             _hover = DebugHoverTooltip.Create(transform, Palette, Localization);
 #endif
         }
 
-        /// <summary>打开商店覆盖层，内容取自本局商店的 offer 列表。</summary>
-public void ShowShop()
+        /// <summary>打开商店面板：内容取自本局 offer 列表，每行都可点击，键盘 1/2 仍保留。</summary>
+        public void ShowShop()
         {
+            if (Session == null || _screen != GameScreen.Run) return;
             _overlayMode = "shop";
-            _overlay?.Show(OverlayText.Shop(Session.Shop, Session.Stats, Localization));
+            _overlay?.Show(null);
+            if (_shopView == null)
+                _shopView = ShopView.Create(transform, Session.Shop, Session.Stats, Session.Run,
+                    Session.Run.Board.Columns, Session.Run.Board.Rows, Palette, Localization);
+            _shopView.Render(Session.Shop, Session.Stats, Session.Run);
+            _shopView.ShowDefaultHint();
         }
 
-        /// <summary>打开局外成长覆盖层，展示已解锁进度与价格。</summary>
+        /// <summary>打开局外成长覆盖层，展示已解锁进度与价格；商店面板先收起。</summary>
         public void ShowMeta()
         {
             _overlayMode = "meta";
+            DestroyShopView();
             _overlay?.Show(OverlayText.Meta(Meta, Content.Progression, Localization));
         }
 
@@ -361,17 +400,138 @@ public void ShowShop()
         public void HideOverlay()
         {
             _overlayMode = string.Empty;
+            DestroyShopView();
             _overlay?.Show(null);
         }
 
-        /// <summary>按序号购买商店 offer；仍在商店界面时立刻刷新覆盖层。</summary>
-        public bool BuyOffer(int index)
+        /// <summary>按序号购买商店 offer；仍在商店界面时立刻刷新面板。</summary>
+        public bool BuyOffer(int index) => BuyOffer(index, out _);
+
+        /// <summary>
+        /// 按序号购买商店 offer。失败时通过 errorKey 返回可本地化的原因（生命已满/金币不足），
+        /// 并在面板底部显示同一条提示；真正扣钱与治疗仍走 CombatSession.TryBuy。
+        /// </summary>
+        public bool BuyOffer(int index, out string errorKey)
         {
-            if (Session == null || index < 0 || index >= Session.Shop.Offers.Count) return false;
-            var ok = Session.TryBuy(Session.Shop.Offers[index].Id, out _);
-            if (ok && _overlayMode == "shop") ShowShop();
+            errorKey = null;
+            if (Session == null || index < 0 || index >= Session.Shop.Offers.Count)
+            {
+                errorKey = "ui.shop.error";
+                _shopView?.ShowFeedback(Localization.T(errorKey), Palette.Food);
+                return false;
+            }
+
+            var offer = Session.Shop.Offers[index];
+            var run = Session.Run;
+            // 生命已满时治疗不会生效，界面层直接拦下，避免玩家白花金币；Model 的商店规则不改。
+            if (run == null || run.Player.Hp >= run.Player.MaxHp - 0.0001f)
+            {
+                errorKey = "ui.shop.disabled.full";
+                _shopView?.ShowFeedback(Localization.T(errorKey), Palette.Hazard);
+                return false;
+            }
+
+            var ok = Session.TryBuy(offer.Id, out _);
+            if (ok)
+            {
+                _shopView?.ShowFeedback(
+                    Localization.T("ui.shop.bought", Localization.T(offer.NameKey)), Palette.SnakeHead);
+                RefreshShop();
+            }
+            else
+            {
+                errorKey = "ui.shop.disabled.gold";
+                _shopView?.ShowFeedback(Localization.T(errorKey), Palette.Food);
+            }
             return ok;
         }
+
+        /// <summary>购买后按最新金币与生命重画商店行；没有打开面板时什么也不做。</summary>
+        private void RefreshShop()
+        {
+            if (_shopView == null || Session == null) return;
+            _shopView.Render(Session.Shop, Session.Stats, Session.Run);
+        }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        /// <summary>
+        /// 调试/自动化专用：按 levelId 或编排序号直接跳关，复用正式的重建视图路径。
+        /// levelId 非空时优先按 id 查找；否则使用 index。正常游玩不会调用。
+        /// </summary>
+        public bool DebugGotoLevel(string levelId, int index, out string error)
+        {
+            error = null;
+            if (Session == null || _screen != GameScreen.Run)
+            {
+                error = "not in run";
+                return false;
+            }
+
+            var ok = !string.IsNullOrEmpty(levelId)
+                ? Session.TryGotoLevel(levelId, out error)
+                : Session.TryGotoLevel(index, out error);
+            if (!ok) return false;
+
+            // 调试跳关不等待开场点击/过渡：直接收掉提示与缓存输入，再重建目标关视图。
+            _introPending = false;
+            _introDone = true;
+            _transitioning = false;
+            _bufferedDirection = null;
+            HideOverlay();
+            RebuildViews();
+            // 跳关是调试动作，不播 0.35s 收拢/展开动画，直接展开光圈让截图立即可见。
+            _view?.ShowIris(2f);
+            return true;
+        }
+
+        /// <summary>
+        /// 调试/自动化专用：击败当前关所有敌人，再走一次正式的回合结算。
+        /// settle=true 时继续走 FinishTurn（B5 会触发结局并回 Hub）；
+        /// settle=false 停在清层态，便于先截 B5 清层图再触发结局。
+        /// </summary>
+        public bool DebugWinLevel(bool settle, out int defeated, out string error)
+        {
+            defeated = 0;
+            error = null;
+            if (Session == null || _screen != GameScreen.Run)
+            {
+                error = "not in run";
+                return false;
+            }
+
+            var run = Session.Run;
+            if (run.Status == RunStatus.Dead)
+            {
+                error = "run is dead";
+                return false;
+            }
+            if (run.PortalEntered)
+            {
+                error = "level already left";
+                return false;
+            }
+
+            foreach (var enemy in run.Enemies)
+            {
+                if (!enemy.IsAlive) continue;
+                // 直接扣满当前 HP：伤害仍走 Actor.TakeDamage 的正式入口，不自造死亡状态。
+                enemy.TakeDamage((int)Math.Ceiling(enemy.Hp));
+                defeated++;
+            }
+
+            // 调试跳关清层时丢掉飞行中的敌弹，避免清层后还被上一状态误杀；正常结算不受影响。
+            run.EnemyBullets.Clear();
+
+            // 用 Session.Wait 走正式五阶段结算：清层/开传送门/回合推进/行动点重置都在这里发生。
+            var result = Session.Wait();
+            _view?.Render(run, animate: false);
+            _view?.PlayEvents(result.Events);
+            _hud?.Render(run, Session.ChapterId, Session.LevelId, CurrentEndingText());
+
+            if (settle) FinishTurn();
+            return true;
+        }
+#endif
 
 /// <summary>移动动画期间只保留一个方向，补间结束后立即执行。</summary>
         private void RequestMove(Direction direction)
@@ -408,8 +568,8 @@ public void ShowShop()
 
         /// <summary>
         /// 输入分发：Hub 只认开始/退出；Run 里方向键/WASD 走一步，空格跳过回合，
-        /// R 重开，Tab/M 开商店/成长，Esc 关覆盖层，1/2 在商店里买对应 offer。
-        /// 鼠标左键只用于关卡内右上角退出按钮，不会和 Q/E 技能槽、Tab、Space 抢输入。
+        /// R 重开，Tab/M 开商店/成长，Esc 关覆盖层，1/2 或鼠标点行在商店里购买。
+        /// 鼠标左键只用于商店行与关卡内右上角退出按钮，不会和 Q/E 技能槽、Tab、Space 抢输入。
         /// 开场提示未消失前只认启动输入：空格在这一阶段只负责开始游戏，不会顺手跳过一个回合。
         /// </summary>
         private void ReadInput()
@@ -446,6 +606,14 @@ public void ShowShop()
                 return;
             }
 
+            // 覆盖层打开时暂停战斗输入：商店里鼠标点行或 1/2 购买，Tab/Esc 关闭，M 切局外；
+            // 局外面板里 Tab 切商店、M/Esc 关闭。覆盖层期间不移动，也不会误触右上角退出。
+            if (!string.IsNullOrEmpty(_overlayMode))
+            {
+                HandleOverlayInput(keyboard);
+                return;
+            }
+
             // 关卡内右上角退出：只有鼠标点击命中按钮才回房间，键盘仍保持原有键位。
             if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame &&
                 !_transitioning && _hud != null && TryMouseWorld(out var world) && _hud.HitExit(world))
@@ -465,14 +633,43 @@ public void ShowShop()
             if ((keyboard.enterKey.wasPressedThisFrame || keyboard.nKey.wasPressedThisFrame) && Session.IsAtEnding)
                 StartRun(Session.Seed + 1);
             if (keyboard.rKey.wasPressedThisFrame) StartRun(seed++);
-            if (keyboard.tabKey.wasPressedThisFrame) { if (_overlayMode == "shop") HideOverlay(); else ShowShop(); }
-            if (keyboard.mKey.wasPressedThisFrame) { if (_overlayMode == "meta") HideOverlay(); else ShowMeta(); }
+            if (keyboard.tabKey.wasPressedThisFrame) ShowShop();
+            if (keyboard.mKey.wasPressedThisFrame) ShowMeta();
             if (keyboard.escapeKey.wasPressedThisFrame) HideOverlay();
+        }
+
+        /// <summary>
+        /// 覆盖层输入：商店行用世界坐标命中，命中后回到 BuyOffer 的正式购买路径；
+        /// 键盘 1/2 与鼠标共用同一个入口。所有分支都 return，避免同帧再触发战斗动作。
+        /// </summary>
+        private void HandleOverlayInput(Keyboard keyboard)
+        {
+            var mouse = Mouse.current;
             if (_overlayMode == "shop")
             {
-                if (keyboard.digit1Key.wasPressedThisFrame) BuyOffer(0);
-                if (keyboard.digit2Key.wasPressedThisFrame) BuyOffer(1);
+                if (mouse != null && mouse.leftButton.wasPressedThisFrame && !_transitioning &&
+                    _shopView != null && TryMouseWorld(out var world))
+                {
+                    var offerIndex = _shopView.HitTest(world);
+                    if (offerIndex >= 0) BuyOffer(offerIndex);
+                    return;
+                }
+
+                if (keyboard == null) return;
+                if (keyboard.tabKey.wasPressedThisFrame || keyboard.escapeKey.wasPressedThisFrame)
+                {
+                    HideOverlay();
+                    return;
+                }
+                if (keyboard.digit1Key.wasPressedThisFrame) { BuyOffer(0); return; }
+                if (keyboard.digit2Key.wasPressedThisFrame) { BuyOffer(1); return; }
+                if (keyboard.mKey.wasPressedThisFrame) ShowMeta();
+                return;
             }
+
+            if (keyboard == null) return;
+            if (keyboard.tabKey.wasPressedThisFrame) { ShowShop(); return; }
+            if (keyboard.mKey.wasPressedThisFrame || keyboard.escapeKey.wasPressedThisFrame) HideOverlay();
         }
 
         /// <summary>

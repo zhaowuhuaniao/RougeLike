@@ -64,6 +64,8 @@ namespace Rougelike.EditorTools
                         world => hub.HitTest(world) == HubAction.Start, "ui.hub.start");
                     RequireClick(camera, hub.ExitButtonWorld,
                         world => hub.HitTest(world) == HubAction.Exit, "ui.hub.exit");
+                    // 操作提示必须来自 ui.csv，横幅在截图里能直接看到。
+                    Debug.Log($"SHOT HUB HINT '{localization.T("ui.hub.hint.controls")} | {localization.T("ui.hub.hint.controls2")}'");
                     var hubPng = Render(camera, width, height);
                     SavePng(path, hubPng);
                     Debug.Log($"SHOT OK {Path.GetFullPath(path)} {width}x{height} seed={seed} screen=hub");
@@ -83,7 +85,13 @@ namespace Rougelike.EditorTools
                     view.ShowStartPrompt(localization.T("ui.start.prompt"));
                 }
                 var hud = CombatHud.Create(null, localization, session.Run.Board.Columns, session.Run.Board.Rows, palette, sprites);
-hud.Render(session.Run, session.ChapterId, session.LevelId);
+                hud.Render(session.Run, session.ChapterId, session.LevelId);
+                // A1 是玩家进入的第一关：截图也要显示一次性新手提示。
+                if (screen == "board")
+                {
+                    hud.ShowTip(localization.T("ui.hint.first"), 8f);
+                    Debug.Log($"SHOT BOARD TIP '{hud.TipText}'");
+                }
                 var overlay = CombatOverlay.Create(null, session.Run.Board.Rows, palette);
 if (screen == "portal")
                 {
@@ -140,7 +148,38 @@ else if (screen == "boss")
                               $"telegraph={boss.TelegraphDirection} recover={boss.RecoverTurns} " +
                               $"pos=({boss.Position.X},{boss.Position.Y})");
                 }
-                else if (screen == "shop") overlay.Show(OverlayText.Shop(session.Shop, session.Stats, localization));
+                else if (screen == "shop")
+                {
+                    // 模拟一个真实可操作商店：12 金只够小回血，并把 HP 打掉 6，行不会因满血变灰。
+                    session.Stats.RunGold = 12;
+                    session.Run.Player.TakeDamage(6);
+                    hud.Render(session.Run, session.ChapterId, session.LevelId);
+
+                    var shopView = ShopView.Create(null, session.Shop, session.Stats, session.Run,
+                        session.Run.Board.Columns, session.Run.Board.Rows, palette, localization);
+                    shopView.Render(session.Shop, session.Stats, session.Run);
+
+                    // 每一行都必须真的可点：世界坐标 → 屏幕 → 世界坐标，再交给同一命中测试。
+                    RequireClick(camera, shopView.OfferWorld(0),
+                        world => shopView.HitTest(world) == 0, "shop-row1");
+                    RequireClick(camera, shopView.OfferWorld(1),
+                        world => shopView.HitTest(world) == 1, "shop-row2");
+
+                    // 12 金买得起 10 金的小回血、买不起 18 金的大回血，截图同时体现可买与灰态。
+                    if (!shopView.IsOfferEnabled(0))
+                        throw new InvalidOperationException("shop row 1 should be enabled with 12 gold and 20/26 HP");
+                    if (shopView.IsOfferEnabled(1))
+                        throw new InvalidOperationException("shop row 2 should be disabled with 12 gold");
+                    // 面板必须留在棋盘内：顶边低于 HUD 提示行，底边不越出棋盘。
+                    if (shopView.PanelTop >= session.Run.Board.Rows + 0.5f)
+                        throw new InvalidOperationException("shop panel overlaps the HUD");
+                    if (shopView.PanelBottom <= -0.5f)
+                        throw new InvalidOperationException("shop panel leaves the board");
+
+                    Debug.Log($"SHOT SHOP OK gold={session.Stats.RunGold} hp={session.Run.Player.Hp:0.#}/{session.Run.Player.MaxHp:0.#} " +
+                              $"row1='{shopView.OfferText(0)}' [{shopView.OfferStatus(0)}] " +
+                              $"row2='{shopView.OfferText(1)}' [{shopView.OfferStatus(1)}] panel={shopView.PanelBottom:0.##}..{shopView.PanelTop:0.##}");
+                }
                 else if (screen == "meta") overlay.Show(OverlayText.Meta(meta, content.Progression, localization));
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
                 else if (screen == "hover")

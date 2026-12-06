@@ -104,6 +104,61 @@ namespace Rougelike.Game
                     });
                 }
 
+                case "goto_level":
+                {
+                    // 调试/自动化跳关：levelId（默认 B5 等按 id）优先，否则用 index。
+                    var levelId = args.GetString("levelId") ?? args.GetString("level") ?? args.GetString("id");
+                    var index = args.GetInt("index", -1);
+                    if (string.IsNullOrEmpty(levelId) && index < 0)
+                        return J.Stringify(new JsonObject { ["ok"] = false, ["error"] = "need 'levelId' or 'index'" });
+                    if (!_game.DebugGotoLevel(levelId, index, out var error))
+                        return J.Stringify(new JsonObject { ["ok"] = false, ["error"] = error });
+                    return J.Stringify(new JsonObject
+                    {
+                        ["ok"] = true,
+                        ["screen"] = _game.Screen.ToString().ToLowerInvariant(),
+                        ["chapter"] = session.ChapterId,
+                        ["level"] = session.LevelId,
+                        ["status"] = session.Run.Status.ToString().ToLowerInvariant(),
+                        ["hp"] = DisplayValue(session.Run.Player.Hp),
+                        ["maxHp"] = DisplayValue(session.Run.Player.MaxHp),
+                        ["enemies"] = session.Run.Enemies.Count
+                    });
+                }
+
+                case "win_level":
+                {
+                    // 先真实击败所有敌人，再由 DebugWinLevel 走正式结算；settle=false 只停在清层态。
+                    var settle = args.GetBool("settle", true);
+                    if (!_game.DebugWinLevel(settle, out var defeated, out var error))
+                        return J.Stringify(new JsonObject { ["ok"] = false, ["error"] = error });
+                    var result = new JsonObject
+                    {
+                        ["ok"] = true,
+                        ["settle"] = settle,
+                        ["defeated"] = defeated,
+                        ["screen"] = _game.Screen.ToString().ToLowerInvariant(),
+                        ["chapter"] = session.ChapterId,
+                        ["level"] = session.LevelId,
+                        ["status"] = session.Run.Status.ToString().ToLowerInvariant(),
+                        ["hp"] = DisplayValue(session.Run.Player.Hp),
+                        ["portal"] = session.Run.Portal.HasValue ? (object)CellJson(session.Run.Portal.Value) : null
+                    };
+                    if (_game.CurrentHubResult.HasValue)
+                    {
+                        var hub = _game.CurrentHubResult.Value;
+                        result["hubResult"] = new JsonObject
+                        {
+                            ["titleKey"] = hub.TitleKey,
+                            ["title"] = _game.Localization.T(hub.TitleKey),
+                            ["levelReached"] = hub.LevelReached,
+                            ["kills"] = hub.Kills,
+                            ["runGold"] = hub.RunGold
+                        };
+                    }
+                    return J.Stringify(result);
+                }
+
                 case "restart":
                     _game.StartRun(session.Seed + 1);
                     return J.Stringify(new JsonObject { ["ok"] = true, ["seed"] = _game.Session.Seed });
@@ -138,6 +193,41 @@ namespace Rougelike.Game
                         ["error"] = error,
                         ["gold"] = session.Stats.RunGold,
                         ["hp"] = DisplayValue(session.Run.Player.Hp)
+                    });
+                }
+
+                case "buy_offer":
+                {
+                    // 无鼠标验收：index 或 id 都可以，购买与商店行共用 GameBootstrap.BuyOffer。
+                    var index = args.GetInt("index", -1);
+                    var id = args.GetString("id");
+                    if (index < 0 && !string.IsNullOrEmpty(id))
+                    {
+                        for (var i = 0; i < session.Shop.Offers.Count; i++)
+                        {
+                            if (string.Equals(session.Shop.Offers[i].Id, id, StringComparison.Ordinal))
+                            {
+                                index = i;
+                                break;
+                            }
+                        }
+                    }
+                    var ok = _game.BuyOffer(index, out var errorKey);
+                    var offer = index >= 0 && index < session.Shop.Offers.Count
+                        ? session.Shop.Offers[index]
+                        : null;
+                    return J.Stringify(new JsonObject
+                    {
+                        ["ok"] = ok,
+                        ["error"] = errorKey,
+                        ["message"] = string.IsNullOrEmpty(errorKey) ? null : _game.Localization.T(errorKey),
+                        ["index"] = index,
+                        ["offer"] = offer?.Id,
+                        ["price"] = offer?.Price ?? 0,
+                        ["heal"] = offer?.Heal ?? 0,
+                        ["gold"] = session.Stats.RunGold,
+                        ["hp"] = DisplayValue(session.Run.Player.Hp),
+                        ["maxHp"] = DisplayValue(session.Run.Player.MaxHp)
                     });
                 }
 
@@ -238,6 +328,28 @@ namespace Rougelike.Game
             }
 
             state["status"] = run.Status.ToString().ToLowerInvariant();
+
+            // 回 Hub 后 Session 仍保留 B5 的结束状态；这里单独暴露结算块，便于验收“显示通关”。
+            if (_game.Screen == GameScreen.Hub)
+            {
+                if (_game.CurrentHubResult.HasValue)
+                {
+                    var hub = _game.CurrentHubResult.Value;
+                    state["hubResult"] = new JsonObject
+                    {
+                        ["titleKey"] = hub.TitleKey,
+                        ["title"] = _game.Localization.T(hub.TitleKey),
+                        ["levelReached"] = hub.LevelReached,
+                        ["kills"] = hub.Kills,
+                        ["runGold"] = hub.RunGold
+                    };
+                }
+                else
+                {
+                    state["hubResult"] = null;
+                }
+            }
+
             state["turn"] = run.Turn;
             state["hp"] = DisplayValue(run.Player.Hp);
             state["maxHp"] = DisplayValue(run.Player.MaxHp);

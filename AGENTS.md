@@ -176,7 +176,7 @@
 | 方法 | 路径 | 用途 |
 |---|---|---|
 | GET | `/state` | 当前状态（回合、蛇、食物、陷阱、层数、种子、pid） |
-| POST | `/action` | `{"action":"move","args":{"dir":"down"}}`，另有 `restart`、`next_level` |
+| POST | `/action` | `{"action":"move","args":{"dir":"down"}}`，另有 `restart`、`advance`、`shop`、`buy`、`buy_offer`、`upgrade`、`unlock`、`equip`、`goto_level`、`win_level`（后两者仅开发/测试） |
 | GET | `/shot?width=960&height=720` | 当前画面 PNG（主线程离屏渲染） |
 | POST | `/quit` | 退出进程 |
 | GET | `/pid` | 进程号，重启后用它确认连的是新进程 |

@@ -20,6 +20,7 @@ ui.combat.turn,回合 {0},Turn {0}
 ui.combat.weapon,武器 {0} 冷却 {1},Weapon {0} CD {1}
 ui.combat.intents,敌人：{0},Intents: {0}
 ui.combat.cleared,本层清空 — 走进传送门,Cleared - enter the portal
+ui.combat.ending,本层清空 — {0},Cleared - {0}
 ui.combat.dead,已死亡 — 按 R 重开,Dead - press R
 ui.intent.idle,待机,idle
 ui.intent.move,移动,move
@@ -29,9 +30,16 @@ ui.intent.recover,后摇,recovering
 chapter.a,第一章,Chapter A
 chapter.b,第二章,Chapter B
 ending.b,结局 B,Ending B
-ui.shop.title,商店（1/2 购买，Tab 关闭）,Shop (1/2 buy, Tab close)
+ui.shop.title,商店（点击 / 1/2 购买，Tab 关闭）,Shop (click / 1-2 buy, Tab close)
 ui.shop.line,{0}  {1} 金  治疗 {2},{0}  {1}g  heal {2}
 ui.shop.hint,局内金币 {0},Run gold {0}
+ui.shop.row,{0}) {1},{0}) {1}
+ui.shop.click,点击购买,Click to buy
+ui.shop.disabled.gold,金币不足,Not enough gold
+ui.shop.disabled.full,生命已满,HP full
+ui.shop.panel.hint,点击一行购买 · Tab 关闭,Click a row to buy · Tab to close
+ui.shop.bought,已购买 {0},Bought {0}
+ui.shop.error,无法购买,Cannot buy
 ui.meta.title,局外成长（M 关闭）,Meta (M close)
 ui.meta.line,{0}  Lv{1}/{2}  下一级 {3} 金,{0}  Lv{1}/{2}  next {3}g
 ui.meta.gold,局外金币 {0},Meta gold {0}
@@ -107,3 +115,6 @@ ui.hub.result.level,到达层数 {0},Level reached {0}
 ui.hub.result.kills,击杀 {0},Kills {0}
 ui.hub.result.gold,局内金币 {0},Run gold {0}
 ui.hub.hint,Enter 开始 · Esc 退出,Enter start · Esc quit
+ui.hub.hint.controls,WASD/方向键移动 · 撞击=攻击,WASD/Arrows move · Ram = attack
+ui.hub.hint.controls2,空格跳过 · Tab 商店 · 鼠标悬停查看目标,Space skip · Tab shop · Hover to inspect
+ui.hint.first,撞击敌人即攻击 · 空格跳过 · Tab 商店,Ram enemies to attack · Space skip · Tab shop

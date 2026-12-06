@@ -65,6 +65,9 @@ namespace Rougelike.Screens
         private Localization _localization;
         private TextMesh _title;
         private TextMesh _hint;
+        // 房间底部的操作提示分两行：一行放移动/攻击/跳过，一行放商店与悬停。
+        private TextMesh _controls;
+        private TextMesh _controls2;
         private TextMesh _resultTitle;
         private TextMesh[] _resultRows;
 
@@ -118,8 +121,16 @@ namespace Rougelike.Screens
             _exitCenter = BuildButton("exit", "ui.hub.exit", -1.15f, _palette.Food, font, out _exitRoot);
 
             _hint = NewText("hint", transform, font, 0.07f, _palette.Wall, TextAnchor.MiddleCenter);
-            _hint.transform.localPosition = new Vector3(0f, -2.55f, 0f);
+            _hint.transform.localPosition = new Vector3(0f, -2.15f, 0f);
             _hint.text = _localization.T("ui.hub.hint");
+
+            // 操作提示放在 Enter/Esc 提示下方，分两行避免超出 12 格宽的面板。
+            _controls = NewText("controls", transform, font, 0.052f, _palette.Stairs, TextAnchor.MiddleCenter);
+            _controls.transform.localPosition = new Vector3(0f, -2.68f, 0f);
+            _controls.text = _localization.T("ui.hub.hint.controls");
+            _controls2 = NewText("controls2", transform, font, 0.052f, _palette.Stairs, TextAnchor.MiddleCenter);
+            _controls2.transform.localPosition = new Vector3(0f, -3.08f, 0f);
+            _controls2.text = _localization.T("ui.hub.hint.controls2");
 
             // 死亡/结局/主动退出回到房间时，用按钮下方这一块显示本局结算。
             _resultTitle = NewText("result_title", transform, font, 0.09f, _palette.SnakeHead, TextAnchor.MiddleCenter);
@@ -170,6 +181,8 @@ namespace Rougelike.Screens
             }
 
             if (_hint != null) _hint.gameObject.SetActive(!hasResult);
+            if (_controls != null) _controls.gameObject.SetActive(!hasResult);
+            if (_controls2 != null) _controls2.gameObject.SetActive(!hasResult);
         }
 
         /// <summary>

@@ -2513,3 +2513,123 @@ Unity batchmode 编译日志无 `error CS` / `Compilation failed`。模拟结果
 - `tools/ModelHarness/Tests/BossRhythmTests.cs`：3 条新检查；`SelfTest.cs` 注册。
 - `Documents/engineering/verification.md`：本节。
 - 未改关卡、数值表、行为树或无关 UI。
+
+## 60. Demo 外壳 B1：商店鼠标可点 / 新手提示 / B5 端到端（2026-12-06）
+
+### 60.1 商店鼠标可点
+
+- 新增 `Assets/Screens/ShopView.cs`：在棋盘中央画一个固定面板，每条 offer 一行，显示「序号 + 名称 + 价格 + 治疗量」和右侧状态（点击购买/金币不足/生命已满）。
+- 鼠标命中只做几何判定，真正的屏幕→世界换算仍留在 `GameBootstrap.TryMouseWorld`；点击命中行后调用 `GameBootstrap.BuyOffer(index)`，内部仍走 `CombatSession.TryBuy`（不改 Model 商店规则）。
+- 键盘 1/2 与鼠标共用同一个 `BuyOffer` 入口；Tab/Esc 关闭；M 切局外；覆盖层打开时不处理移动，也不会误触右上角退出。
+- 买不起的行变灰并显示「金币不足」；生命已满的行显示「生命已满」且界面层拦下购买（避免白花金币）。购买成功显示「已购买 {0}」并立即刷新金币/行状态。
+- 面板固定在棋盘内部（960×720 下 `panel=1.4..6.6`），不压住 HUD 三行文字与 Q/E 技能槽。
+- 调试接口新增 `buy_offer`：支持 `index` 或 `id`，返回 `ok/error/message/gold/hp/offer`，供无鼠标验收。
+
+真实进程验证（0 金 + 满血 / 残血）：
+
+```
+buy_offer index=0, hp=26/26  -> ok=false error=ui.shop.disabled.full  message=生命已满
+buy_offer index=0, hp=25/26  -> ok=false error=ui.shop.disabled.gold  message=金币不足
+```
+
+### 60.2 新手提示
+
+- Hub 底部新增两行操作提示：`ui.hub.hint.controls` + `ui.hub.hint.controls2`，合起来是
+  「WASD/方向键移动 · 撞击=攻击 · 空格跳过 · Tab 商店 · 鼠标悬停查看目标」；原 Enter/Esc 提示保留。
+- 第一关（`Session.LevelIndex == 0`）进入时，`CombatHud` 在棋盘上沿与技能槽之间显示一次
+  `ui.hint.first`「撞击敌人即攻击 · 空格跳过 · Tab 商店」，8 秒后自动消失，不拦输入、不重复显示。
+- 结算块出现时 Hub 的三行提示隐藏，避免和「通关/本局结束」叠字。
+
+### 60.3 结局文本修复
+
+- 原先 B5 清层后 HUD 仍显示 `ui.combat.cleared`「本层清空 — 走进传送门」，但终章没有下一关。
+- 新增 `ui.combat.ending`「本层清空 — {0}」；`GameBootstrap.CurrentEndingText()` 在 `Session.IsAtEnding` 时把章节结局 key（`ending.b` → 「结局 B」）传给 HUD。
+- 回 Hub 路径保持 brick-66 的结算块：`ReturnToHub("ui.hub.result.clear")`，`/state` 增加 `hubResult` 字段（`titleKey/title/levelReached/kills/runGold`）。
+
+### 60.4 B5 端到端（真实 Unity 进程）
+
+启动：`Unity.exe -batchmode -projectPath . -executeMethod Rougelike.EditorTools.PlaySession.Start`，
+日志 `[Bootstrap] pid=19376 ... debug=http://127.0.0.1:8787/`。
+
+```
+BOOT        screen=run  level=A1
+EXIT_RUN    screen=hub
+HUB_START   screen=run  seed=12346
+GOTO_B5     ok=True level=B5 status=playing enemies=3
+WIN_HOLD    ok=True defeated=3 screen=run status=cleared portal=13,7
+WIN_SETTLE  ok=True screen=hub title=通关 levelReached=10
+STATE       screen=hub level=B5 status=cleared hubTitle=通关 hubLevel=10
+```
+
+`/state` 关键片段（完整输出见 `out/b1-e2e-final-hub-ending.json`）：
+
+```json
+{
+  "screen": "hub",
+  "chapter": "B",
+  "level": "B5",
+  "status": "cleared",
+  "hp": 26,
+  "maxHp": 26,
+  "hubResult": {
+    "titleKey": "ui.hub.result.clear",
+    "title": "通关",
+    "levelReached": 10,
+    "kills": 0,
+    "runGold": 0
+  }
+}
+```
+
+调试动作：
+
+- `goto_level`：`{"action":"goto_level","args":{"levelId":"B5"}}` 或 `{"index":9}`；跳关时把当前角色状态拍成 `RunCarry` 快照并重建目标关，`LevelsCleared` 记为跳过的层数。
+- `win_level`：先对所有存活敌人调用 `Actor.TakeDamage`，再调用 `CombatSession.Wait()` 走正式五阶段结算；`settle=true`（默认）继续 `FinishTurn` 触发结局/回 Hub，`settle=false` 停在清层态供截图。
+
+截图（真实进程 `/shot`）：
+
+- `out/ending-b5.png`：B5 清层，HUD 显示「本层清空 — 结局 B」，传送门已开。
+- `out/hub-ending.png`：回到 Hub，显示「通关 / 到达层数 10」。
+
+### 60.5 反验
+
+把 `ShopView.HitTest` 强制改成始终返回 -1：
+
+```
+SHOT FAIL: button 'shop-row1' is not clickable
+FAIL（exit 1）
+```
+
+改回后 `--shot shop` 恢复 `SHOT OK`，并输出：
+
+```
+SHOT SHOP OK gold=12 hp=20/26 row1='1) 小回血  10 金  治疗 5' [点击购买] row2='2) 大回血  18 金  治疗 10' [金币不足] panel=1.4..6.6
+SHOT HIT shop-row1 OK
+SHOT HIT shop-row2 OK
+```
+
+### 60.6 全量验收
+
+```
+dotnet build tools/ModelHarness/ModelHarness.csproj   -> 0 警告 / 0 错误
+.\tools\run-game.ps1 --check                           -> check: 119 ui keys, languages: zh, en; CHECK OK
+.\tools\run-game.ps1 --selftest                        -> SELFTEST PASSED 147
+.\tools\run-game.ps1 --simulate --runs 10（两次逐字一致）
+  avg levels 7.00 / 10, max level 7, avg kills 13.00, avg turns 136.00, deaths 10, total kills 130
+.\tools\run-game.ps1 --shot shop out\shop-b1.png       -> SHOT OK, screen=shop
+.\tools\run-game.ps1 --shot hub  out\hub-b1.png        -> SHOT OK, screen=hub
+.\tools\run-game.ps1 --shot board out\board-b1.png     -> SHOT OK, screen=board
+PlaySmoke                                               -> SMOKE OK level=A-A1 turn=2 test=True
+Unity batchmode 编译                                     -> 0 error CS
+```
+
+### 60.7 文件与文案 key
+
+- 新增：`Assets/Screens/ShopView.cs`、`Assets/Screens/ShopView.cs.meta`。
+- 修改：`Assets/Game/GameBootstrap.cs`、`Assets/Game/GameDebugSurface.cs`、`Assets/Game/CombatSession.cs`、
+  `Assets/Screens/CombatHud.cs`、`Assets/Screens/HubView.cs`、`Assets/Editor/ShotTool.cs`、`Content/i18n/ui.csv`。
+- 新增 key：`ui.shop.row`、`ui.shop.click`、`ui.shop.disabled.gold`、`ui.shop.disabled.full`、
+  `ui.shop.panel.hint`、`ui.shop.bought`、`ui.shop.error`、`ui.hub.hint.controls`、`ui.hub.hint.controls2`、
+  `ui.hint.first`、`ui.combat.ending`。
+- 更新 key：`ui.shop.title`（加入「点击」）。
+- 未改 `Assets/Model/`、关卡、数值表或 tuning CSV。

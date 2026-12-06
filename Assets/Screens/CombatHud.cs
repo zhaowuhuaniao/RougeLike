@@ -56,6 +56,9 @@ namespace Rougelike.Screens
         private TextMesh _status;
         private TextMesh _intent;
         private TextMesh _hint;
+        // 第一关进入时的一次性提示：显示在棋盘上方、HUD 三行与技能槽下方，不挡输入。
+        private TextMesh _tip;
+        private float _tipTimer;
         private SkillSlot _skillQ;
         private SkillSlot _skillE;
         private GameObject _exitRoot;
@@ -95,6 +98,12 @@ namespace Rougelike.Screens
             _intent.transform.localPosition = new Vector3(0f, top - 0.7f, 0f);
             _hint.transform.localPosition = new Vector3(0f, top - 1.4f, 0f);
 
+            // 提示行夹在棋盘上沿与 Q/E 技能槽之间：top-1.95 对应 rows+0.45，不压住任何 HUD。
+            _tip = NewText("tip", _font, palette.Food);
+            _tip.characterSize = 0.055f;
+            _tip.transform.localPosition = new Vector3(0f, rows + 0.45f, 0f);
+            HideTip();
+
             _skillQ = BuildSkillSlot("skill_q", "ui.hud.skill.q", _font, palette);
             _skillE = BuildSkillSlot("skill_e", "ui.hud.skill.e", _font, palette);
             LayoutSkillSlots(columns, rows);
@@ -105,7 +114,7 @@ namespace Rougelike.Screens
         /// <summary>
         /// 按 RunState 刷新三行 HUD：关卡、血量、回合、武器冷却与行动点，敌人意图，以及死亡/清层提示。
         /// </summary>
-        public void Render(RunState run, string chapterId, string levelId)
+        public void Render(RunState run, string chapterId, string levelId, string endingText = null)
         {
             if (_status == null || run == null) return;
 
@@ -135,8 +144,41 @@ namespace Rougelike.Screens
             _intent.text = _localization.T("ui.combat.intents", intents) + skip;
 
             if (run.Status == RunStatus.Dead) _hint.text = _localization.T("ui.combat.dead");
-            else if (run.Status == RunStatus.Cleared) _hint.text = _localization.T("ui.combat.cleared");
+            else if (run.Status == RunStatus.Cleared)
+                // 终章清层没有下一关，不能再提示“走进传送门”；改显示结局文本。
+                _hint.text = string.IsNullOrEmpty(endingText)
+                    ? _localization.T("ui.combat.cleared")
+                    : _localization.T("ui.combat.ending", endingText);
             else _hint.text = "";
+        }
+
+        /// <summary>显示一次性提示；seconds 秒后自动隐藏，期间不拦任何输入。</summary>
+        public void ShowTip(string text, float seconds)
+        {
+            if (_tip == null) return;
+            _tip.text = text ?? string.Empty;
+            _tip.gameObject.SetActive(!string.IsNullOrEmpty(text));
+            _tipTimer = seconds > 0f ? seconds : 0f;
+        }
+
+        /// <summary>立即收起一次性提示。</summary>
+        public void HideTip()
+        {
+            _tipTimer = 0f;
+            if (_tip == null) return;
+            _tip.text = string.Empty;
+            _tip.gameObject.SetActive(false);
+        }
+
+        /// <summary>当前提示文字，供 --shot 与调试检查确认新手提示确实显示过。</summary>
+        public string TipText => _tip != null ? _tip.text : string.Empty;
+
+        /// <summary>计时器只在提示可见时推进；用 unscaledDeltaTime，暂停/慢动作下也按真实秒数消失。</summary>
+        private void Update()
+        {
+            if (_tipTimer <= 0f) return;
+            _tipTimer -= Time.unscaledDeltaTime;
+            if (_tipTimer <= 0f) HideTip();
         }
 
         /// <summary>
