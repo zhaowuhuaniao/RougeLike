@@ -12,7 +12,36 @@ namespace Rougelike.Screens
     }
 
     /// <summary>
-    /// 开局房间（Hub）：一块纯色面板 + 标题 +「开始游戏」/「退出游戏」两个按钮。
+    /// 回开局房间时展示的本局结算快照。Game 层在销毁关卡视图前把统计拷进来，
+    /// Hub 只读这份快照，不访问已经结束的会话。
+    /// </summary>
+    public readonly struct HubResult
+    {
+        /// <summary>记录标题文案 key、到达层数、击杀数与局内金币。</summary>
+        public HubResult(string titleKey, int levelReached, int kills, int runGold)
+        {
+            TitleKey = titleKey;
+            LevelReached = levelReached;
+            Kills = kills;
+            RunGold = runGold;
+        }
+
+        /// <summary>结算标题的文案 key（ui.hub.result.dead / clear / quit）。</summary>
+        public string TitleKey { get; }
+
+        /// <summary>本局到达的层数，从 1 开始。</summary>
+        public int LevelReached { get; }
+
+        /// <summary>本局累计击杀数。</summary>
+        public int Kills { get; }
+
+        /// <summary>本局结束时手里的金币。</summary>
+        public int RunGold { get; }
+    }
+
+    /// <summary>
+    /// 开局房间（Hub）：一块纯色面板 + 标题 +「开始游戏」/「退出游戏」两个按钮，
+    /// 有本局结算时在按钮下方补一个标题加三行统计的结算块。
     /// 这一层只负责摆放和命中判定，不读鼠标、不改游戏状态；Game 层把屏幕坐标
     /// 换算成世界坐标后调用 HitTest，避免 Screens 反向依赖输入设备。
     /// </summary>
@@ -22,7 +51,7 @@ namespace Rougelike.Screens
         private const float PanelHeight = 7f;
         private const float PanelBorder = 0.06f;
         private const float ButtonWidth = 4.6f;
-        private const float ButtonHeight = 1.15f;
+        private const float ButtonHeight = 1.0f;
         private const float ButtonInset = 0.06f;
         private const float CameraSize = 5.6f;
 
@@ -36,11 +65,15 @@ namespace Rougelike.Screens
         private Localization _localization;
         private TextMesh _title;
         private TextMesh _hint;
-        private TextMesh _message;
+        private TextMesh _resultTitle;
+        private TextMesh[] _resultRows;
 
         // 两个按钮在 HubView 本地坐标里的中心，命中判定直接和它们比较。
         private Vector3 _startCenter;
         private Vector3 _exitCenter;
+        // 结算块出现时按钮要上移让出空间，因此保留按钮根对象随时改位置。
+        private GameObject _startRoot;
+        private GameObject _exitRoot;
 
         /// <summary>开始按钮的世界坐标，供 --shot 模拟一次“屏幕→世界”的真实点击换算。</summary>
         public Vector3 StartButtonWorld => transform.TransformPoint(_startCenter);
@@ -81,31 +114,74 @@ namespace Rougelike.Screens
             _title.transform.localPosition = new Vector3(0f, 2.35f, 0f);
             _title.text = _localization.T("ui.hub.title");
 
-            _startCenter = BuildButton("start", "ui.hub.start", 0.55f, _palette.SnakeHead, font);
-            _exitCenter = BuildButton("exit", "ui.hub.exit", -1.15f, _palette.Food, font);
+            _startCenter = BuildButton("start", "ui.hub.start", 0.55f, _palette.SnakeHead, font, out _startRoot);
+            _exitCenter = BuildButton("exit", "ui.hub.exit", -1.15f, _palette.Food, font, out _exitRoot);
 
             _hint = NewText("hint", transform, font, 0.07f, _palette.Wall, TextAnchor.MiddleCenter);
             _hint.transform.localPosition = new Vector3(0f, -2.55f, 0f);
             _hint.text = _localization.T("ui.hub.hint");
 
-            // 死亡/结局回到房间时用这一行显示「本局结束 · 到达第 N 层」。
-            _message = NewText("message", transform, font, 0.075f, _palette.Stairs, TextAnchor.MiddleCenter);
-            _message.transform.localPosition = new Vector3(0f, -2.9f, 0f);
-            _message.text = string.Empty;
-            _message.gameObject.SetActive(false);
+            // 死亡/结局/主动退出回到房间时，用按钮下方这一块显示本局结算。
+            _resultTitle = NewText("result_title", transform, font, 0.09f, _palette.SnakeHead, TextAnchor.MiddleCenter);
+            _resultTitle.transform.localPosition = new Vector3(0f, -1.35f, 0f);
+            _resultRows = new[]
+            {
+                NewText("result_level", transform, font, 0.06f, _palette.Stairs, TextAnchor.MiddleCenter),
+                NewText("result_kills", transform, font, 0.06f, _palette.Stairs, TextAnchor.MiddleCenter),
+                NewText("result_gold", transform, font, 0.06f, _palette.Stairs, TextAnchor.MiddleCenter)
+            };
+            _resultRows[0].transform.localPosition = new Vector3(0f, -2.05f, 0f);
+            _resultRows[1].transform.localPosition = new Vector3(0f, -2.6f, 0f);
+            _resultRows[2].transform.localPosition = new Vector3(0f, -3.15f, 0f);
+            // 首次启动还没有本局：先隐藏整块，只显示标题、按钮和键盘提示。
+            ShowResult(null);
         }
 
         /// <summary>
-        /// 显示一行本局结束信息；传空则隐藏该行。
-        /// 显示结果时把键盘提示收回，避免两行文字在面板底部叠在一起。
+        /// 显示或隐藏本局结算块。传 null 时收起标题与三行统计，并恢复底部提示；
+        /// 传快照时把标题和「到达层数 / 击杀 / 局内金币」一起显示，提示暂时让位。
         /// </summary>
-        public void ShowMessage(string message)
+        public void ShowResult(HubResult? result)
         {
-            if (_message == null) return;
-            var hasMessage = !string.IsNullOrEmpty(message);
-            _message.text = message ?? string.Empty;
-            _message.gameObject.SetActive(hasMessage);
-            if (_hint != null) _hint.gameObject.SetActive(!hasMessage);
+            var hasResult = result.HasValue;
+            // 有结算块时把两个按钮上移，给标题和三行统计让出面板下半部。
+            ApplyLayout(hasResult);
+            if (_resultTitle != null)
+            {
+                _resultTitle.text = hasResult ? _localization.T(result.Value.TitleKey) : string.Empty;
+                _resultTitle.gameObject.SetActive(hasResult);
+            }
+
+            if (_resultRows != null)
+            {
+                if (hasResult)
+                {
+                    var snapshot = result.Value;
+                    _resultRows[0].text = _localization.T("ui.hub.result.level", snapshot.LevelReached);
+                    _resultRows[1].text = _localization.T("ui.hub.result.kills", snapshot.Kills);
+                    _resultRows[2].text = _localization.T("ui.hub.result.gold", snapshot.RunGold);
+                }
+
+                foreach (var row in _resultRows)
+                {
+                    if (!hasResult) row.text = string.Empty;
+                    row.gameObject.SetActive(hasResult);
+                }
+            }
+
+            if (_hint != null) _hint.gameObject.SetActive(!hasResult);
+        }
+
+        /// <summary>
+        /// 按是否显示结算块摆放按钮：无结算时保持原来的上下位置；
+        /// 有结算时整体上移，让标题与三行统计都落在面板内且不压住按钮。
+        /// </summary>
+        private void ApplyLayout(bool hasResult)
+        {
+            _startCenter = new Vector3(0f, hasResult ? 0.9f : 0.55f, 0f);
+            _exitCenter = new Vector3(0f, hasResult ? -0.4f : -1.15f, 0f);
+            if (_startRoot != null) _startRoot.transform.localPosition = _startCenter;
+            if (_exitRoot != null) _exitRoot.transform.localPosition = _exitCenter;
         }
 
         /// <summary>
@@ -164,10 +240,11 @@ namespace Rougelike.Screens
 
         /// <summary>
         /// 创建一个按钮：底色块 + 内嵌亮块 + 居中文字，返回按钮中心本地坐标。
+        /// root 回传给调用方，结算块出现时可以整体上移按钮。
         /// </summary>
-        private Vector3 BuildButton(string name, string labelKey, float y, Color labelColor, Font font)
+        private Vector3 BuildButton(string name, string labelKey, float y, Color labelColor, Font font, out GameObject root)
         {
-            var root = new GameObject(name);
+            root = new GameObject(name);
             root.transform.SetParent(transform, false);
             root.transform.localPosition = new Vector3(0f, y, 0f);
 

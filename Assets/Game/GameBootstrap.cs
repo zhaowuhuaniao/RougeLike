@@ -190,20 +190,28 @@ namespace Rougelike.Game
         {
             if (_screen != GameScreen.Run) return;
             if (Session != null && !RunRecorded) RecordRunEnd(died: false);
-            ReturnToHub();
+            ReturnToHub("ui.hub.result.quit");
         }
 
         /// <summary>
-        /// 回到开局房间：清掉关卡内的视图、HUD、覆盖层与悬停提示，重建 Hub 面板。
-        /// 死亡/结局会顺带传入一行「本局结束」信息。
+        /// 回到开局房间但不显示结算块：首次启动、或调用方明确没有本局时使用。
         /// </summary>
         public void ReturnToHub() => ShowHub(null);
 
-        /// <summary>带结束信息回开局房间。</summary>
-        public void ReturnToHub(string message) => ShowHub(message);
+        /// <summary>
+        /// 带着本局结算回开局房间。先把 Session 的层数、击杀与金币拷成 HubResult
+        /// 快照，再交给 HubView；Hub 不持有也不访问已经结束的会话。
+        /// </summary>
+        public void ReturnToHub(string titleKey)
+        {
+            var result = Session == null
+                ? (HubResult?)null
+                : new HubResult(titleKey, Session.LevelIndex + 1, Session.Stats.Kills, Session.Stats.RunGold);
+            ShowHub(result);
+        }
 
-        /// <summary>创建或复用 Hub 面板，并把摄像机切到房间取景。</summary>
-        private void ShowHub(string message)
+        /// <summary>创建或复用 Hub 面板，并把摄像机切到房间取景；result 为空时不显示结算块。</summary>
+        private void ShowHub(HubResult? result)
         {
             _screen = GameScreen.Hub;
             _overlayMode = string.Empty;
@@ -213,7 +221,7 @@ namespace Rougelike.Game
             DestroyRunViews();
             if (_hub == null) _hub = HubView.Create(transform, Palette, Localization);
             _hub.ConfigureCamera(ViewCamera);
-            _hub.ShowMessage(message);
+            _hub.ShowResult(result);
         }
 
         /// <summary>销毁关卡内的表现对象，切换状态或重开一局前复用。</summary>
@@ -274,25 +282,21 @@ namespace Rougelike.Game
         {
             if (Session.Run.Status == RunStatus.Dead)
             {
-                // 死亡不再停在关卡里等 R：先记账，再带着「到达第 N 层」回开局房间。
+                // 死亡不再停在关卡里等 R：先记账，再带着本局结算回开局房间。
                 RecordRunEnd();
-                ReturnToHub(Localization.T("ui.hub.dead", Session.LevelIndex + 1));
+                ReturnToHub("ui.hub.result.dead");
                 return;
             }
             if (Session.IsAtEnding) ShowEnding();
             else if (Session.Run.PortalEntered && Session.HasNextLevel) AdvanceLevel();
         }
 
-        /// <summary>抵达结局：结算本局并把结局文本带回开局房间，同时把成绩写进档案。</summary>
+        /// <summary>抵达结局：结算本局并把「通关」结算块带回开局房间，同时把成绩写进档案。</summary>
         public void ShowEnding()
         {
             if (Session == null) return;
-            var endingKey = Session.EndingKey;
-            var endingText = string.IsNullOrEmpty(endingKey)
-                ? Localization.T("ui.ending.title")
-                : Localization.T(endingKey);
             RecordRunEnd(died: false);
-            ReturnToHub(Localization.T("ui.hub.ending", endingText));
+            ReturnToHub("ui.hub.result.clear");
         }
 
         /// <summary>

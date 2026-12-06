@@ -100,6 +100,10 @@ ui.hub.title,肉鸽贪吃蛇,Roguelike Snake
 ui.hub.start,开始游戏,Start Game
 ui.hub.exit,退出游戏,Quit Game
 ui.hud.exit,退出,Exit
-ui.hub.dead,本局结束 · 到达第 {0} 层,Run over - reached level {0}
-ui.hub.ending,本局结束 · {0},Run over - {0}
+ui.hub.result.dead,本局结束,Run over
+ui.hub.result.clear,通关,Cleared
+ui.hub.result.quit,主动退出,Quit run
+ui.hub.result.level,到达层数 {0},Level reached {0}
+ui.hub.result.kills,击杀 {0},Kills {0}
+ui.hub.result.gold,局内金币 {0},Run gold {0}
 ui.hub.hint,Enter 开始 · Esc 退出,Enter start · Esc quit
