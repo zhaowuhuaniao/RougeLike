@@ -2731,3 +2731,106 @@ SMOKE FAIL: resumed hp 1, expected 26（exit 1）
   `tools/run-game.ps1`、`AGENTS.md`。
 - 新增 key：`ui.hub.continue`、`ui.hub.save.corrupt`。
 - 未改 `Assets/Model/`（规则/数值）、关卡、tuning CSV 或共享层 `Packages/com.rougelike.core`。
+
+## 62. 效果系统：数据驱动 effects（2026-12-06）
+
+### 62.1 目标与实现
+
+把 `PlayerPhase.ApplyItem` 里的 `switch (ItemKind)` 换成数据驱动的 `effects`，旧四种道具行为完全不变。
+
+新增 `Assets/Model/Effects/`：
+
+| 文件 | 职责 |
+|---|---|
+| `EffectTrigger.cs` / `EffectTarget.cs` | 触发时机与作用对象枚举 |
+| `EffectTypes.cs` | 内置类型名常量（damage/heal/stat/grant-action/grow-body） |
+| `EffectDef.cs` | 效果定义与 JSON 解析；`Type` 必填，`ChancePercent` 默认 100，`Order` 默认 0 |
+| `EffectContext.cs` | RunState/Source/Target/Cell/Item/Weapon/Turn/Random/HitIndex |
+| `IEffectHandler.cs` | Handler 接口（Type/CanApply/Apply） |
+| `EffectRegistry.cs` | 注册/查找；静态构造里显式注册五个内置 Handler，不用反射 |
+| `EffectService.cs` | `Trigger` / `ApplyAll`；Order 升序稳定排序，概率只用 context.Random、0/100 不消耗随机数；未注册 Type 抛 `EffectException` |
+| `EffectTargetResolver.cs` | 把 Self/TriggerSource/Target/AllEnemies/RandomEnemy/Cell 解析成角色 |
+| `Handlers/` | `DamageEffectHandler` / `HealEffectHandler` / `GrantActionEffectHandler` / `GrowBodyEffectHandler` / `StatEffectHandler` 五个 Handler |
+
+新增 `Assets/Model/Items/ItemService.cs`：`Acquire(RunState, itemId, count)` 返回 `ItemAcquireResult`。AutoUse 立即执行 OnPickup+OnUse；Passive 只登记永久攻击道具并执行 OnPickup；Inventory 是占位（背包未实现，返回失败并保留地上掉落物）。
+
+旧 `kind` → effects 合成规则（JSON 没有 `effects` 时生效）：
+
+| 旧 kind | 合成效果 | 触发 | UseMode |
+|---|---|---|---|
+| `heal` | `heal` amount | OnUse | AutoUse |
+| `extraAction` | `grant-action` durationTurns | OnUse | AutoUse |
+| `grow` | `grow-body` amount | OnUse | AutoUse |
+| `attack` | `stat` / `stat=attack` amount | OnPickup | Passive |
+
+`Content/data/items.json` 四个道具改为显式 effects：
+
+| 道具 | kind（兼容） | useMode | effects |
+|---|---|---|---|
+| `item.apple` | heal | autoUse | heal 5，onUse，self |
+| `item.banana` | extraAction | autoUse | grant-action 5，onUse，self |
+| `item.strawberry` | grow | autoUse | grow-body 1，onUse，self |
+| `item.favicon` | attack | passive | stat attack 3，onPickup，self |
+
+`PlayerPhase.ApplyItem` 现在只调用 `ItemService.Acquire(...).Success`；`RunState.RecomputeItemBonus` 改为按 `ItemDef.PermanentAttackBonus`（effects 里的 stat/attack）重算，`kind` 不再决定执行逻辑。
+
+### 62.2 新增自检（8 条）
+
+```
+PASS effect.registry-has-builtins
+PASS effect.chance-zero-never
+PASS effect.chance-hundred-always
+PASS effect.order-is-stable
+PASS effect.unregistered-type-throws
+PASS item.effects-parse-from-json
+PASS item.legacy-kind-fallback
+PASS item.old-four-behaviors-unchanged
+```
+
+- `effect.order-is-stable` 用测试专用 `RecordingEffectHandler` + 独立 `EffectRegistry`，断言同一 Order 保持列表顺序、OnUse 过滤后顺序仍稳定。
+- `item.old-four-behaviors-unchanged` 走真实 `TurnEngine.Move`：苹果 26→25、香蕉 2 行动/5 回合、草莓 +1 节、favicon Attack+3 且进 ItemCounts/ItemAttackBonus。
+
+### 62.3 验证结果
+
+```
+dotnet build tools/ModelHarness                        -> 0 warning / 0 error
+.\tools\run-game.ps1 --check                           -> check: 130 ui keys, languages: zh, en; CHECK OK
+.\tools\tuning.ps1 -Verify                             -> TUNING OK (7 tables, 15 rows)
+.\tools\run-game.ps1 --selftest                        -> SELFTEST PASSED 155
+.\tools\run-game.ps1 --simulate --runs 10（两次）       -> 逐字一致：
+                                                          avg levels 7.00 / max level 7
+                                                          avg kills 13.00 / avg turns 136.00 / deaths 10
+                                                          skill.move 840 / skill.charge 380 / total kills 130
+cmd /c tools\test-checks.cmd                           -> TEST-CHECKS OK (19 cases)
+.\tools\run-game.ps1 --shot board out\effect-board.png -> SHOT OK ... 960x720 seed=12345 level=A-A1 screen=board
+Unity batchmode 编译                                    -> 日志无 error CS / Compilation failed（SHOT OK）
+```
+
+模拟前后对比：迁移前基线就是 `avg 7.00 / max 7 / kills 13.00 / turns 136.00 / deaths 10`；迁移后两次仍逐字一致，未漂移。`--check` 的 ui key 数保持 130（本次不新增文案）。
+
+### 62.4 反验（改坏 → 点名报错 → 改回）
+
+在系统临时目录复制 `Assets/Model`、`Packages/com.rougelike.core/Runtime`、`tools/ModelHarness`、`Content`，逐条改坏后跑 `--selftest`；每条都命中对应检查并退出 1，临时目录全部清理：
+
+| 改坏点 | 命中检查 |
+|---|---|
+| 删掉 `EffectRegistry` 里 `HealEffectHandler` 的注册 | `effect.registry-has-builtins` |
+| `ChancePercent <= 0` 改为返回 true | `effect.chance-zero-never` |
+| `ChancePercent >= 100` 改为返回 false | `effect.chance-hundred-always` |
+| `OrderBy` 改为 `OrderByDescending` | `effect.order-is-stable` |
+| 未注册 Type 从抛异常改为 `continue` 跳过 | `effect.unregistered-type-throws` |
+| 苹果 effect 的 amount 5 改为 4 | `item.effects-parse-from-json` |
+| 旧 kind attack 合成金额 `def.Amount` 改为 `def.Amount + 1` | `item.legacy-kind-fallback` |
+| `StatEffectHandler` 的 `Attack += effect.Amount` 改为 `+= 0` | `item.old-four-behaviors-unchanged` |
+
+改回后干净树 `SELFTEST PASSED 155`。
+
+### 62.5 文件与边界
+
+- 新增：`Assets/Model/Effects/` 下 15 个 `.cs`（含 `Handlers/` 五个 Handler）、`Assets/Model/Items/ItemService.cs`、
+  `tools/ModelHarness/Tests/EffectTests.cs`，以及对应 `.meta`。
+- 修改：`Assets/Model/Items/ItemDef.cs`、`Assets/Model/Levels/PlayerPhase.cs`、`Assets/Model/Runs/RunState.cs`、
+  `Content/data/items.json`、`tools/ModelHarness/SelfTest.cs`。
+- 文档：`AGENTS.md`（效果系统一节 + 砖 49）、本文件。
+- 未改：关卡、武器、`Content/data/tuning/*.csv`、共享层 `Packages/com.rougelike.core`、ui.csv / keys.json。
+- 未做：背包、掉落、武器选择、新武器、新道具。`ItemUseMode.Inventory` 只保留枚举，`Acquire` 明确返回失败。

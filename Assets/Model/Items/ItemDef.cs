@@ -5,7 +5,7 @@ using J = Rougelike.Core.Json.Json;
 
 namespace Rougelike.Model
 {
-    /// <summary>道具效果种类；items.json 的 kind 文本会映射到这里。</summary>
+    /// <summary>道具效果种类；items.json 的 kind 文本会映射到这里，同时用于旧数据合成 effects。</summary>
     public enum ItemKind
     {
         Heal,
@@ -16,7 +16,21 @@ namespace Rougelike.Model
         Attack
     }
 
-    /// <summary>一件道具的定义：id、显示 key、效果种类与数值；不可变数据，运行时不修改。</summary>
+    /// <summary>道具的使用方式：拾取即用、进背包（当前未实现背包）或永久被动。</summary>
+    public enum ItemUseMode
+    {
+        /// <summary>拾取时立刻执行 OnPickup 与 OnUse，消耗后不写入永久 ItemCounts。</summary>
+        AutoUse,
+        /// <summary>进背包，等玩家主动使用；背包系统尚未实现。</summary>
+        Inventory,
+        /// <summary>拾取后只执行 OnPickup（例如永久攻击加成），并登记进 ItemCounts。</summary>
+        Passive
+    }
+
+    /// <summary>
+    /// 一件道具的定义：id、显示 key、效果列表与使用方式；不可变数据，运行时不修改。
+    /// effects 是执行真相；kind 只用于旧数据兼容与数值表结构。
+    /// </summary>
     public sealed class ItemDef
     {
         public string Id;
@@ -28,18 +42,104 @@ namespace Rougelike.Model
         /// <summary>资源 key；Model 只保存 key，具体贴图由表现层用后续任务补上。</summary>
         public string IconKey;
 
-        /// <summary>从 items.json 的单条记录解析；缺省数值沿用定义里的默认值。</summary>
+        /// <summary>数据驱动的效果列表；JSON 缺 effects 时按 kind 合成等价效果。</summary>
+        public List<EffectDef> Effects = new List<EffectDef>();
+
+        /// <summary>使用方式；缺省时攻击道具为 Passive，其余为 AutoUse。</summary>
+        public ItemUseMode UseMode = ItemUseMode.AutoUse;
+
+        /// <summary>稀有度；可空，当前不参与规则。</summary>
+        public string Rarity;
+
+        /// <summary>
+        /// 每件道具提供的永久攻击加成（stat/attack 且非持续）。
+        /// 跨关重建时按 ItemCounts 用它重算 <see cref="RunState.ItemAttackBonus"/>。
+        /// </summary>
+        public int PermanentAttackBonus
+        {
+            get
+            {
+                var total = 0;
+                foreach (var effect in Effects)
+                {
+                    if (effect == null) continue;
+                    if (!string.Equals(effect.Type, EffectTypes.Stat, StringComparison.OrdinalIgnoreCase)) continue;
+                    if (!string.Equals(effect.Stat, "attack", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (effect.DurationTurns > 0) continue;
+                    total += effect.Amount;
+                }
+                return total;
+            }
+        }
+
+        /// <summary>
+        /// 从 items.json 的单条记录解析；缺省数值沿用定义里的默认值。
+        /// effects 缺失或为空时按 kind 合成旧语义，保证旧 JSON 仍可直接运行。
+        /// </summary>
         public static ItemDef FromJson(JsonObject root)
         {
-            return new ItemDef
+            if (root == null) throw new ArgumentNullException(nameof(root));
+            var def = new ItemDef
             {
                 Id = root.GetString("id"),
                 NameKey = root.GetString("nameKey"),
                 Kind = ParseKind(root.GetString("kind")),
                 Amount = root.GetInt("amount", 5),
                 DurationTurns = root.GetInt("durationTurns", 0),
-                IconKey = root.GetString("iconKey")
+                IconKey = root.GetString("iconKey"),
+                Rarity = root.GetString("rarity")
             };
+            def.UseMode = ParseUseMode(root.GetString("useMode"), def.Kind);
+
+            var effects = root.GetArray("effects");
+            if (effects != null)
+            {
+                foreach (var entry in effects)
+                {
+                    if (!(entry is JsonObject effectObject))
+                        throw new FormatException("items.json: each effect must be an object");
+                    def.Effects.Add(EffectDef.FromJson(effectObject));
+                }
+            }
+            // 旧 JSON 没有 effects：按 kind 生成完全等价的旧行为。
+            if (def.Effects.Count == 0) def.Effects.AddRange(CreateLegacyEffects(def));
+            return def;
+        }
+
+        /// <summary>按 kind 合成旧效果：heal / extraAction / grow / attack 四种映射。</summary>
+        private static IEnumerable<EffectDef> CreateLegacyEffects(ItemDef def)
+        {
+            switch (def.Kind)
+            {
+                case ItemKind.Heal:
+                    yield return new EffectDef
+                    {
+                        Id = $"{def.Id}.heal", Type = EffectTypes.Heal, Trigger = EffectTrigger.OnUse,
+                        Target = EffectTarget.Self, Amount = def.Amount
+                    };
+                    break;
+                case ItemKind.ExtraAction:
+                    yield return new EffectDef
+                    {
+                        Id = $"{def.Id}.grant-action", Type = EffectTypes.GrantAction, Trigger = EffectTrigger.OnUse,
+                        Target = EffectTarget.Self, DurationTurns = def.DurationTurns
+                    };
+                    break;
+                case ItemKind.GrowBody:
+                    yield return new EffectDef
+                    {
+                        Id = $"{def.Id}.grow-body", Type = EffectTypes.GrowBody, Trigger = EffectTrigger.OnUse,
+                        Target = EffectTarget.Self, Amount = def.Amount
+                    };
+                    break;
+                case ItemKind.Attack:
+                    yield return new EffectDef
+                    {
+                        Id = $"{def.Id}.attack", Type = EffectTypes.Stat, Trigger = EffectTrigger.OnPickup,
+                        Target = EffectTarget.Self, Stat = "attack", Amount = def.Amount
+                    };
+                    break;
+            }
         }
 
         /// <summary>把 items.json 里的 kind 文本映射成枚举；未知值仍按治疗处理。</summary>
@@ -55,7 +155,26 @@ namespace Rougelike.Model
             }
         }
 
-        /// <summary>校验道具定义：id/nameKey 必填，回血/增长/攻击量至少 1，持续型效果必须有回合数。</summary>
+        /// <summary>
+        /// 解析 useMode；缺省时攻击道具按 Passive、其它按 AutoUse。
+        /// 未知值抛 FormatException，避免拼错后默默按 AutoUse 处理。
+        /// </summary>
+        private static ItemUseMode ParseUseMode(string text, ItemKind kind)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+                return kind == ItemKind.Attack ? ItemUseMode.Passive : ItemUseMode.AutoUse;
+            switch (text.Trim().ToLowerInvariant())
+            {
+                case "autouse": return ItemUseMode.AutoUse;
+                case "inventory": return ItemUseMode.Inventory;
+                case "passive": return ItemUseMode.Passive;
+                default: throw new FormatException($"unknown item useMode '{text}'");
+            }
+        }
+
+        /// <summary>
+        /// 校验道具定义：id/nameKey 必填，旧 kind 的数值约束保持，effects 逐条校验。
+        /// </summary>
         public string Validate()
         {
             if (string.IsNullOrEmpty(Id)) return "item.id is required";
@@ -64,6 +183,12 @@ namespace Rougelike.Model
             if (Kind == ItemKind.GrowBody && Amount < 1) return $"{Id}: grow amount must be >= 1";
             if (Kind == ItemKind.Attack && Amount < 1) return $"{Id}: attack amount must be >= 1";
             if (Kind == ItemKind.ExtraAction && DurationTurns < 1) return $"{Id}: durationTurns must be >= 1";
+            if (Effects.Count == 0) return $"{Id}: at least one effect is required";
+            for (var i = 0; i < Effects.Count; i++)
+            {
+                var invalid = Effects[i].Validate();
+                if (invalid != null) return $"{Id}: effect {i}: {invalid}";
+            }
             return null;
         }
     }
@@ -99,11 +224,27 @@ namespace Rougelike.Model
             {
                 var obj = entry as JsonObject;
                 if (obj == null) continue;
-                var def = ItemDef.FromJson(obj);
+                ItemDef def;
+                try
+                {
+                    def = ItemDef.FromJson(obj);
+                }
+                catch (Exception ex)
+                {
+                    error = $"items.json: {ex.Message}";
+                    return null;
+                }
                 var invalid = def.Validate();
                 if (invalid != null)
                 {
                     error = invalid;
+                    return null;
+                }
+                // 内容加载阶段就确认 Handler 存在，避免运行到拾取时才报“未注册类型”。
+                foreach (var effect in def.Effects)
+                {
+                    if (EffectRegistry.Default.TryGet(effect.Type, out _)) continue;
+                    error = $"{def.Id}: unregistered effect type '{effect.Type}'";
                     return null;
                 }
                 if (database._byId.ContainsKey(def.Id))

@@ -45,6 +45,8 @@ namespace Rougelike.ModelHarness
             EquipmentTests();
             TravelAndPickupTests();
             ItemTests();
+            EffectTests();
+            ItemEffectTests();
             ItemPlacementTests();
             PortalTests();
             BossTests();

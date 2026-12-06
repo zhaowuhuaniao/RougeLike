@@ -112,6 +112,7 @@ public List<Pickup> Pickups { get; } = new List<Pickup>();
 
         /// <summary>
         /// 按当前 ItemCounts 重算攻击道具加成；道具表缺失时清零。
+        /// 每件道具的加成来自 effects 里的 stat/attack（旧 kind=attack 会在加载时合成为同样的效果），
         /// 新关卡重建后调用，保证攻击加成不会因为换关而丢失。
         /// </summary>
         public void RecomputeItemBonus(ItemDatabase items)
@@ -121,7 +122,7 @@ public List<Pickup> Pickups { get; } = new List<Pickup>();
             foreach (var pair in _itemCounts)
             {
                 if (pair.Value <= 0 || !items.TryGet(pair.Key, out var def)) continue;
-                if (def.Kind == ItemKind.Attack) ItemAttackBonus += def.Amount * pair.Value;
+                ItemAttackBonus += def.PermanentAttackBonus * pair.Value;
             }
         }
 

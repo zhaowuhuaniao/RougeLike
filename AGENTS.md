@@ -129,8 +129,28 @@
 
 - 下一关**不再把身体节回满**，也不清空金币/香蕉/道具；`LevelBuilder.Create` 按快照重建全部字段。
 - 首关 `_carry == null` 用关卡配置；`CombatSession.TryAdvance` 与 `CombatSimulator` 都用 `RunCarry.Capture(RunState)`。
-- 攻击道具（`kind=attack`）拾取时 `Player.Attack += amount`，同时累计 `RunState.ItemAttackBonus`；新关卡按 `ItemCounts` 用 `RecomputeItemBonus` 重算并加回 `Player.Attack`。
+- 攻击道具（`effects` 里的 `stat=attack`，旧 `kind=attack` 会自动合成）拾取时 `Player.Attack += amount`，同时累计 `RunState.ItemAttackBonus`；新关卡按 `ItemCounts` 用 `RecomputeItemBonus` 重算并加回 `Player.Attack`。
 - 回血/额外行动/长身体是**即时消耗品**：生效后不写入 `ItemCounts`；只有永久攻击道具进入库存并跨关携带。
+
+## 效果系统（数据驱动，2026-12-06）
+
+`Assets/Model/Effects/` 用数据驱动效果替代 `PlayerPhase.ApplyItem` 的 `switch (ItemKind)`。旧四种道具的 JSON 已改成显式 `effects`；没有 `effects` 的旧 JSON 仍按 `kind` 合成等价效果，行为不变。
+
+| 文件 | 职责 |
+|---|---|
+| `EffectTrigger.cs` / `EffectTarget.cs` | 触发时机与作用对象枚举 |
+| `EffectDef.cs` | 效果定义（Id/Type/Trigger/Target/Order/ChancePercent/Amount/Stat/StatusId/ItemId/DurationTurns/Params）；`Type` 必填，`ChancePercent` 默认 100，`Order` 默认 0 |
+| `EffectContext.cs` | 一次结算的上下文：RunState/Source/Target/Cell/Item/Weapon/Turn/Random/HitIndex |
+| `IEffectHandler.cs` / `EffectRegistry.cs` | Handler 接口与注册表；内置 Handler 在静态构造里显式注册，不用反射 |
+| `EffectService.cs` | `Trigger(trigger, effects, context)` 与 `ApplyAll(effects, context)`；按 `Order` 升序稳定执行，同 Order 保持列表顺序；概率只读 `context.Random`，0/100 边界不消耗随机数 |
+| `Handlers/` | `DamageEffectHandler` / `HealEffectHandler` / `GrantActionEffectHandler` / `GrowBodyEffectHandler` / `StatEffectHandler` 五个内置 Handler |
+| `Assets/Model/Items/ItemService.cs` | `Acquire(RunState, itemId, count)`：AutoUse 立即执行 OnPickup+OnUse，Passive 只登记永久攻击道具并执行 OnPickup |
+
+- 未注册的 `Type` 会在 `EffectRegistry.Get` 抛 `EffectException`；`ItemDatabase.Load` 在内容加载阶段就检查，`--check` 直接报错，不会运行到拾取时才静默失效。
+- `stat` 当前支持 `attack`：加 `Player.Attack` 并同步 `RunState.ItemAttackBonus`；其余 CharacterStat 没有可写的玩家字段，明确抛异常而不是改错地方。
+- `ItemUseMode.Inventory` 只是占位；背包未实现，`Acquire` 会返回失败，掉落物留在地上。
+- 旧 `kind` → effects 映射：`heal` → `heal`（OnUse）、`extraAction` → `grant-action`（OnUse，DurationTurns）、`grow` → `grow-body`（OnUse）、`attack` → `stat/attack`（OnPickup，UseMode=Passive）。
+- `RecomputeItemBonus` 改为按 `ItemDef.PermanentAttackBonus`（effects 里的 stat/attack）重算，`kind` 不再参与跨关攻击加成。
 
 ## 验证命令
 
@@ -266,3 +286,4 @@
 | 46 | 最大生命 float 结算（示例 52.5），苹果仍只回当前 HP；自检 117 条 | 完成 |
 | 47 | 六项属性统一 float 公式（百分比加法叠加），离散使用处 floor/伤害取整；自检 121 条 | 完成 |
 | 48 | 攻击力改由武器 damage 提供，局外 atk 变为武器加成；自检 125 条 | 完成 |
+| 49 | 效果系统核心：数据驱动 effects 替代 switch(ItemKind)，旧四种道具迁移；自检 155 条 | 完成 |

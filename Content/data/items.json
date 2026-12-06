@@ -5,21 +5,57 @@
       "nameKey": "item.apple.name",
       "descKey": "item.apple.desc",
       "kind": "heal",
-      "amount": 5
+      "amount": 5,
+      "useMode": "autoUse",
+      "effects": [
+        {
+          "id": "effect.apple.heal",
+          "type": "heal",
+          "trigger": "onUse",
+          "target": "self",
+          "order": 0,
+          "chancePercent": 100,
+          "amount": 5
+        }
+      ]
     },
     {
       "id": "item.banana",
       "nameKey": "item.banana.name",
       "descKey": "item.banana.desc",
       "kind": "extraAction",
-      "durationTurns": 5
+      "durationTurns": 5,
+      "useMode": "autoUse",
+      "effects": [
+        {
+          "id": "effect.banana.grant-action",
+          "type": "grant-action",
+          "trigger": "onUse",
+          "target": "self",
+          "order": 0,
+          "chancePercent": 100,
+          "durationTurns": 5
+        }
+      ]
     },
     {
       "id": "item.strawberry",
       "nameKey": "item.strawberry.name",
       "descKey": "item.strawberry.desc",
       "kind": "grow",
-      "amount": 1
+      "amount": 1,
+      "useMode": "autoUse",
+      "effects": [
+        {
+          "id": "effect.strawberry.grow-body",
+          "type": "grow-body",
+          "trigger": "onUse",
+          "target": "self",
+          "order": 0,
+          "chancePercent": 100,
+          "amount": 1
+        }
+      ]
     },
     {
       "id": "item.favicon",
@@ -27,7 +63,20 @@
       "descKey": "item.favicon.desc",
       "kind": "attack",
       "amount": 3,
-      "iconKey": "sprites.item_favicon"
+      "iconKey": "sprites.item_favicon",
+      "useMode": "passive",
+      "effects": [
+        {
+          "id": "effect.favicon.attack",
+          "type": "stat",
+          "trigger": "onPickup",
+          "target": "self",
+          "order": 0,
+          "chancePercent": 100,
+          "stat": "attack",
+          "amount": 3
+        }
+      ]
     }
   ]
 }

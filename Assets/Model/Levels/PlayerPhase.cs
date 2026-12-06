@@ -1,6 +1,4 @@
 using System;
-using System.Collections.Generic;
-using Rougelike.Model.Ai;
 
 namespace Rougelike.Model
 {
@@ -93,52 +91,14 @@ namespace Rougelike.Model
         }
 
         /// <summary>
-        /// 按道具类型生效：回血、额外行动、长身体、攻击加成。返回 false 表示未生效
-        /// （未知类型或数据缺失），调用方据此保留道具，不静默吞掉。
+        /// 拾取道具：执行逻辑全部交给 <see cref="ItemService"/>（数据驱动 effects），
+        /// 返回 false 表示未生效（未知道具/背包模式未实现），调用方据此保留道具，不静默吞掉。
         /// 回血/额外行动/长身体是即时消耗品，生效后不进入 ItemCounts；
-        /// 只有永久攻击道具会登记数量，并在跨关时按 ItemCounts 重新加回攻击。
+        /// 只有永久攻击道具会在 ItemService 的 Passive 分支登记数量。
         /// </summary>
         private bool ApplyItem(Pickup pickup)
         {
-            if (_run.Items == null || !_run.Items.TryGet(pickup.ItemId, out var def)) return false;
-            switch (def.Kind)
-            {
-                case ItemKind.Heal:
-                    _run.Player.Heal(def.Amount);
-                    return true;
-                case ItemKind.ExtraAction:
-                    _run.GrantExtraActions(def.DurationTurns);
-                    return true;
-                case ItemKind.GrowBody:
-                    return GrowBody(def.Amount);
-                case ItemKind.Attack:
-                    // 攻击道具是永久加成：数量记在 RunState，换关时用 ItemCounts 重算并加回。
-                    _run.AddItem(def.Id);
-                    _run.Player.Attack += def.Amount;
-                    _run.AddItemAttackBonus(def.Amount);
-                    return true;
-                default:
-                    return false;
-            }
-        }
-
-        /// <summary>在蛇尾追加一节；位置与朝向取当前蛇尾，血量取关卡配置的 SegmentHp。</summary>
-        private bool GrowBody(int amount)
-        {
-            var body = _run.Player.Body;
-            if (body == null) return false;
-            var tailPosition = _run.Player.Position;
-            var tailFacing = _run.Player.Facing;
-            if (body.Count > 0)
-            {
-                tailPosition = body.Tail;
-                tailFacing = body.Segments[body.Count - 1].Facing;
-            }
-            // 关卡配置缺失时退回 8f，与 CombatConfig.SegmentHp 的默认值一致。
-            var segmentHp = _run.Combat != null ? _run.Combat.SegmentHp : 8f;
-            for (var i = 0; i < Math.Max(1, amount); i++)
-                body.Grow(tailPosition, tailFacing, segmentHp);
-            return true;
+            return ItemService.Acquire(_run, pickup.ItemId).Success;
         }
 
         /// <summary>
