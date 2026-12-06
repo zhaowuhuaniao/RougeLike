@@ -307,3 +307,4 @@
 | 49 | 效果系统核心：数据驱动 effects 替代 switch(ItemKind)，旧四种道具迁移；自检 155 条 | 完成 |
 | 50 | 武器攻击管线：hitCount / onHitEffects / triggers / MoveSteps / CanAttack + 两把测试武器；自检 162 条 | 完成 |
 | 51 | 开始界面→初始房间→传送门流程；设计文档同步并生成补充稿 v3（33 页） | 完成 |
+| 52 | 导出本工作区 4 个主对话到 Documents/chat-history/（子 agent 仅索引） | 完成 |

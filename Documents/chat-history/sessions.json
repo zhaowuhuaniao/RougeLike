@@ -1,0 +1,678 @@
+{
+  "workspace": "E:\\Unity\\Project01",
+  "exportedAt": "2026-12-06T22:39:10.698172+08:00",
+  "mainSessions": [
+    {
+      "id": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "title": "尝试连接Unity 6.3",
+      "createdAt": "2026-12-04 23:51:02",
+      "origin": null,
+      "depth": 0,
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\session-11a69df1-f033-4e43-8e18-f239d5ec5fb4\\session.v4.jsonl.zstd",
+      "transcript": "尝试连接Unity_6.3_11a69df1.md",
+      "records": 9559
+    },
+    {
+      "id": "session-2ad1abba-d91d-4ae8-b025-0207d59399d0",
+      "title": "项目总结请求",
+      "createdAt": "2026-12-06 00:10:26",
+      "origin": null,
+      "depth": 0,
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\session-2ad1abba-d91d-4ae8-b025-0207d59399d0\\session.v4.jsonl.zstd",
+      "transcript": "项目总结请求_2ad1abba.md",
+      "records": 541
+    },
+    {
+      "id": "session-cfd1e7db-d797-4d52-b7e4-51d482cacc72",
+      "title": "测试游戏项目对比设计文档",
+      "createdAt": "2026-12-06 12:54:47",
+      "origin": null,
+      "depth": 0,
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\session-cfd1e7db-d797-4d52-b7e4-51d482cacc72\\session.v4.jsonl.zstd",
+      "transcript": "测试游戏项目对比设计文档_cfd1e7db.md",
+      "records": 546
+    },
+    {
+      "id": "session-ac6527d2-f247-4f04-9b1c-06b17504a61c",
+      "title": "对话数据迁移到另一台电脑",
+      "createdAt": "2026-12-06 18:45:43",
+      "origin": null,
+      "depth": 0,
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\session-ac6527d2-f247-4f04-9b1c-06b17504a61c\\session.v4.jsonl.zstd",
+      "transcript": "对话数据迁移到另一台电脑_ac6527d2.md",
+      "records": 477
+    }
+  ],
+  "subagentSessions": [
+    {
+      "id": "158eb977-d262-4adf-b7b8-6832592d827c",
+      "title": "untitled",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-05 14:50:35",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\158eb977-d262-4adf-b7b8-6832592d827c\\session.v4.jsonl.zstd",
+      "records": 9
+    },
+    {
+      "id": "12a4dafc-0d76-466e-ae76-5a9eb1d30d91",
+      "title": "untitled",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-05 14:50:35",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\12a4dafc-0d76-466e-ae76-5a9eb1d30d91\\session.v4.jsonl.zstd",
+      "records": 9
+    },
+    {
+      "id": "434157db-2ca6-4777-999e-890b0bff16d5",
+      "title": "untitled",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-05 14:50:35",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\434157db-2ca6-4777-999e-890b0bff16d5\\session.v4.jsonl.zstd",
+      "records": 5
+    },
+    {
+      "id": "577697de-041a-41d3-9759-febf5daba701",
+      "title": "untitled",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-05 14:50:35",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\577697de-041a-41d3-9759-febf5daba701\\session.v4.jsonl.zstd",
+      "records": 9
+    },
+    {
+      "id": "75af62c4-e05e-4589-b19d-5e412710879a",
+      "title": "untitled",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-05 14:50:35",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\75af62c4-e05e-4589-b19d-5e412710879a\\session.v4.jsonl.zstd",
+      "records": 9
+    },
+    {
+      "id": "917a8822-62f3-4747-b881-4f2acf3b5122",
+      "title": "untitled",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-05 14:50:35",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\917a8822-62f3-4747-b881-4f2acf3b5122\\session.v4.jsonl.zstd",
+      "records": 5
+    },
+    {
+      "id": "ba49bbe9-fd7d-42d9-916e-b92fe28ddc9c",
+      "title": "untitled",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-05 14:50:35",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\ba49bbe9-fd7d-42d9-916e-b92fe28ddc9c\\session.v4.jsonl.zstd",
+      "records": 9
+    },
+    {
+      "id": "dc6a683e-c52b-42fe-b247-34b1c35a8441",
+      "title": "untitled",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-05 14:50:35",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\dc6a683e-c52b-42fe-b247-34b1c35a8441\\session.v4.jsonl.zstd",
+      "records": 9
+    },
+    {
+      "id": "7669827e-a9bb-4dfb-97b3-7ce8678a51ad",
+      "title": "你在 Windows 项目 E:\\Unity\\Project01",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-05 14:50:45",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\7669827e-a9bb-4dfb-97b3-7ce8678a51ad\\session.v4.jsonl.zstd",
+      "records": 86
+    },
+    {
+      "id": "102d633e-c7d6-4b08-ab74-6f7377befddb",
+      "title": "你在 Windows 项目 E:\\Unity\\Project01",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-05 14:50:45",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\102d633e-c7d6-4b08-ab74-6f7377befddb\\session.v4.jsonl.zstd",
+      "records": 86
+    },
+    {
+      "id": "13d33eca-2f71-4aca-87af-7c7513c7309b",
+      "title": "你在 Windows 项目 E:\\Unity\\Project01",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-05 14:50:45",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\13d33eca-2f71-4aca-87af-7c7513c7309b\\session.v4.jsonl.zstd",
+      "records": 76
+    },
+    {
+      "id": "751988ac-d9e1-467b-8d6e-5160bef45149",
+      "title": "你在 Windows 项目 E:\\Unity\\Project01",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-05 14:50:45",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\751988ac-d9e1-467b-8d6e-5160bef45149\\session.v4.jsonl.zstd",
+      "records": 104
+    },
+    {
+      "id": "823bd3cb-28ff-41e9-a24f-d7a678026242",
+      "title": "你在 Windows 项目 E:\\Unity\\Project01",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-05 14:50:45",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\823bd3cb-28ff-41e9-a24f-d7a678026242\\session.v4.jsonl.zstd",
+      "records": 118
+    },
+    {
+      "id": "d8d75028-0e43-49f6-9946-0bfc5a74d8d9",
+      "title": "你在 Windows 项目 E:\\Unity\\Project01",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-05 14:50:45",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\d8d75028-0e43-49f6-9946-0bfc5a74d8d9\\session.v4.jsonl.zstd",
+      "records": 240
+    },
+    {
+      "id": "1d3ee11f-8e61-4362-9ff2-1af8f1d375b8",
+      "title": "你在 Windows 项目 E:\\Unity\\Project01",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-05 14:52:15",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\1d3ee11f-8e61-4362-9ff2-1af8f1d375b8\\session.v4.jsonl.zstd",
+      "records": 248
+    },
+    {
+      "id": "413e467b-36f4-45c8-9ce2-9d2dc41d2b5c",
+      "title": "你在 Windows 项目 E:\\Unity\\Project01",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-05 14:52:15",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\413e467b-36f4-45c8-9ce2-9d2dc41d2b5c\\session.v4.jsonl.zstd",
+      "records": 112
+    },
+    {
+      "id": "5df543b3-07ca-4bb2-9f5f-b718dbf87a3f",
+      "title": "你在 Windows 项目 E:\\Unity\\Project01",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-05 14:52:15",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\5df543b3-07ca-4bb2-9f5f-b718dbf87a3f\\session.v4.jsonl.zstd",
+      "records": 162
+    },
+    {
+      "id": "97729716-4649-4302-ba86-15398b1eaea9",
+      "title": "你在 Windows 项目 E:\\Unity\\Project01",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-05 14:52:15",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\97729716-4649-4302-ba86-15398b1eaea9\\session.v4.jsonl.zstd",
+      "records": 128
+    },
+    {
+      "id": "c10ca9f8-9b5f-4510-b9ee-59f7c0efcd22",
+      "title": "你在 Windows 项目 E:\\Unity\\Project01",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-05 14:52:15",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\c10ca9f8-9b5f-4510-b9ee-59f7c0efcd22\\session.v4.jsonl.zstd",
+      "records": 98
+    },
+    {
+      "id": "d9b1b5f2-98b9-4cac-b1cb-4d37954996c7",
+      "title": "你在 Windows 项目 E:\\Unity\\Project01",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-05 14:52:15",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\d9b1b5f2-98b9-4cac-b1cb-4d37954996c7\\session.v4.jsonl.zstd",
+      "records": 194
+    },
+    {
+      "id": "26c79b34-92ae-4b1a-abdc-082d29532404",
+      "title": "你在 Windows 项目 E:\\Unity\\Project01",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-05 14:53:22",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\26c79b34-92ae-4b1a-abdc-082d29532404\\session.v4.jsonl.zstd",
+      "records": 120
+    },
+    {
+      "id": "01ec6c1c-e7c4-4d60-b8bd-8ed5b8e56724",
+      "title": "你在 Windows 项目 E:\\Unity\\Project01",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-05 14:53:22",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\01ec6c1c-e7c4-4d60-b8bd-8ed5b8e56724\\session.v4.jsonl.zstd",
+      "records": 124
+    },
+    {
+      "id": "032bbb37-97b6-4f9c-a24c-22b69acedf67",
+      "title": "你在 Windows 项目 E:\\Unity\\Project01",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-05 14:53:22",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\032bbb37-97b6-4f9c-a24c-22b69acedf67\\session.v4.jsonl.zstd",
+      "records": 164
+    },
+    {
+      "id": "fd315a65-a04e-4589-8b3f-4f86ebbb719d",
+      "title": "你在 Windows 项目 E:\\Unity\\Project01",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-05 14:53:22",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\fd315a65-a04e-4589-8b3f-4f86ebbb719d\\session.v4.jsonl.zstd",
+      "records": 120
+    },
+    {
+      "id": "6519196c-f1c2-4aa6-8a72-57eb1d304339",
+      "title": "你在 Unity 项目 E:\\Unity\\Project01\\R",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-05 15:49:26",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\6519196c-f1c2-4aa6-8a72-57eb1d304339\\session.v4.jsonl.zstd",
+      "records": 641
+    },
+    {
+      "id": "ff624b98-7b6c-439e-9e52-a0a56e6a464c",
+      "title": "你在 Unity 项目 E:\\Unity\\Project01\\R",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-05 15:49:26",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\ff624b98-7b6c-439e-9e52-a0a56e6a464c\\session.v4.jsonl.zstd",
+      "records": 652
+    },
+    {
+      "id": "c090d3dc-1eec-4442-ba74-4ce6438db8da",
+      "title": "你在 Unity 项目 E:\\Unity\\Project01\\R",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-05 15:59:53",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\c090d3dc-1eec-4442-ba74-4ce6438db8da\\session.v4.jsonl.zstd",
+      "records": 542
+    },
+    {
+      "id": "c67bb97f-c2de-436d-b47e-2be8b0fdb11e",
+      "title": "你在 Unity 项目 E:\\Unity\\Project01\\R",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-05 15:59:53",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\c67bb97f-c2de-436d-b47e-2be8b0fdb11e\\session.v4.jsonl.zstd",
+      "records": 414
+    },
+    {
+      "id": "96a3eef5-b323-4dcf-8a94-5f313718782c",
+      "title": "你在 Unity 项目 E:\\Unity\\Project01\\R",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-05 16:13:21",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\96a3eef5-b323-4dcf-8a94-5f313718782c\\session.v4.jsonl.zstd",
+      "records": 1198
+    },
+    {
+      "id": "b3d9b6e9-b986-4fe0-a487-9cd608248b80",
+      "title": "你在 Unity 项目 E:\\Unity\\Project01\\R",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-05 16:13:21",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\b3d9b6e9-b986-4fe0-a487-9cd608248b80\\session.v4.jsonl.zstd",
+      "records": 710
+    },
+    {
+      "id": "7b811bcf-6908-4da6-8540-c78c91607a37",
+      "title": "你在 Unity 项目 E:\\Unity\\Project01\\R",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-05 16:43:51",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\7b811bcf-6908-4da6-8540-c78c91607a37\\session.v4.jsonl.zstd",
+      "records": 480
+    },
+    {
+      "id": "dad54790-800b-49cf-b69c-7ced60fa17ac",
+      "title": "你在 Unity 项目 E:\\Unity\\Project01\\R",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-05 19:52:07",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\dad54790-800b-49cf-b69c-7ced60fa17ac\\session.v4.jsonl.zstd",
+      "records": 740
+    },
+    {
+      "id": "adc5056d-6f32-423d-81b8-12fdc31f0fe1",
+      "title": "你在 Unity 项目 E:\\Unity\\Project01\\R",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-05 20:00:11",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\adc5056d-6f32-423d-81b8-12fdc31f0fe1\\session.v4.jsonl.zstd",
+      "records": 1505
+    },
+    {
+      "id": "ff5ccbe4-edbd-4e71-a311-e98fc25c13c0",
+      "title": "你在 E:\\Unity\\Project01\\Roge\\Rougelike",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-05 20:47:52",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\ff5ccbe4-edbd-4e71-a311-e98fc25c13c0\\session.v4.jsonl.zstd",
+      "records": 411
+    },
+    {
+      "id": "96a93853-4c79-4e24-b982-cae6eb2eaa77",
+      "title": "你在 E:\\Unity\\Project01\\Roge\\Rougelike",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-05 20:47:52",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\96a93853-4c79-4e24-b982-cae6eb2eaa77\\session.v4.jsonl.zstd",
+      "records": 523
+    },
+    {
+      "id": "5f3fc51f-bec4-43ac-bc0c-9b27be431e26",
+      "title": "你在 E:\\Unity\\Project01\\Roge\\Rougelike",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-05 22:13:39",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\5f3fc51f-bec4-43ac-bc0c-9b27be431e26\\session.v4.jsonl.zstd",
+      "records": 152
+    },
+    {
+      "id": "083d3341-20e8-4e69-9cf9-441fe66306b2",
+      "title": "你在 E:\\Unity\\Project01\\Roge\\Rougelike",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-05 22:22:40",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\083d3341-20e8-4e69-9cf9-441fe66306b2\\session.v4.jsonl.zstd",
+      "records": 444
+    },
+    {
+      "id": "31812c07-bbc5-492a-981f-28772fb57558",
+      "title": "你在 E:\\Unity\\Project01\\Roge\\Rougelike",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-05 22:22:40",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\31812c07-bbc5-492a-981f-28772fb57558\\session.v4.jsonl.zstd",
+      "records": 572
+    },
+    {
+      "id": "dc2b9625-8554-4c75-9267-9681486caed8",
+      "title": "你在 E:\\Unity\\Project01\\Roge\\Rougelike",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-05 22:32:52",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\dc2b9625-8554-4c75-9267-9681486caed8\\session.v4.jsonl.zstd",
+      "records": 778
+    },
+    {
+      "id": "7d0455d5-6e48-4f24-a283-0663eb31906c",
+      "title": "你在 E:\\Unity\\Project01\\Roge\\Rougelike",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-05 22:52:40",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\7d0455d5-6e48-4f24-a283-0663eb31906c\\session.v4.jsonl.zstd",
+      "records": 618
+    },
+    {
+      "id": "afe81e14-77de-48b8-836d-d41d4b991766",
+      "title": "你在 E:\\Unity\\Project01\\Roge\\Rougelike",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-05 23:52:15",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\afe81e14-77de-48b8-836d-d41d4b991766\\session.v4.jsonl.zstd",
+      "records": 452
+    },
+    {
+      "id": "7373c624-40af-4cda-9951-1c0830ea1100",
+      "title": "你在 E:\\Unity\\Project01\\Roge\\Rougelike",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-05 23:52:15",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\7373c624-40af-4cda-9951-1c0830ea1100\\session.v4.jsonl.zstd",
+      "records": 899
+    },
+    {
+      "id": "76c03424-28d3-43dc-9b7b-a779e17ee893",
+      "title": "你在 E:\\Unity\\Project01\\Roge\\Rougelike",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-06 00:07:50",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\76c03424-28d3-43dc-9b7b-a779e17ee893\\session.v4.jsonl.zstd",
+      "records": 930
+    },
+    {
+      "id": "6e4b46bd-ed12-4b7b-8f03-5512e865d37c",
+      "title": "你在 E:\\Unity\\Project01\\Roge\\Rougelike",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-06 00:17:02",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\6e4b46bd-ed12-4b7b-8f03-5512e865d37c\\session.v4.jsonl.zstd",
+      "records": 672
+    },
+    {
+      "id": "a61a5a3a-4dcc-44f4-9886-cd6aa5430473",
+      "title": "你在 E:\\Unity\\Project01\\Roge\\Rougelike",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-06 00:26:35",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\a61a5a3a-4dcc-44f4-9886-cd6aa5430473\\session.v4.jsonl.zstd",
+      "records": 729
+    },
+    {
+      "id": "449a7122-940d-4321-8a2a-2c46112d6a27",
+      "title": "你在 E:\\Unity\\Project01\\Roge\\Rougelike",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-06 00:36:09",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\449a7122-940d-4321-8a2a-2c46112d6a27\\session.v4.jsonl.zstd",
+      "records": 1002
+    },
+    {
+      "id": "7ab9b9ae-b33a-423f-bcc5-1722d291b90b",
+      "title": "你在 E:\\Unity\\Project01\\Roge\\Rougelike",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-06 00:51:58",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\7ab9b9ae-b33a-423f-bcc5-1722d291b90b\\session.v4.jsonl.zstd",
+      "records": 1030
+    },
+    {
+      "id": "435d6b2b-c72f-45de-a13e-6cdf36e61fd1",
+      "title": "你在 E:\\Unity\\Project01\\Roge\\Rougelike",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-06 01:07:29",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\435d6b2b-c72f-45de-a13e-6cdf36e61fd1\\session.v4.jsonl.zstd",
+      "records": 573
+    },
+    {
+      "id": "ad11ca9c-2e65-43e6-8e18-4d892a13eee8",
+      "title": "你在 E:\\Unity\\Project01\\Roge\\Rougelike",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-06 10:05:54",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\ad11ca9c-2e65-43e6-8e18-4d892a13eee8\\session.v4.jsonl.zstd",
+      "records": 392
+    },
+    {
+      "id": "b6dd3c2d-8d44-45cf-97a6-f69714c4a381",
+      "title": "你在 E:\\Unity\\Project01\\Roge\\Rougelike",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-06 10:05:54",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\b6dd3c2d-8d44-45cf-97a6-f69714c4a381\\session.v4.jsonl.zstd",
+      "records": 948
+    },
+    {
+      "id": "200e5106-d0a0-44b9-88cf-44a291d9e3a2",
+      "title": "你在 E:\\Unity\\Project01\\Roge\\Rougelike",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-06 10:05:54",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\200e5106-d0a0-44b9-88cf-44a291d9e3a2\\session.v4.jsonl.zstd",
+      "records": 666
+    },
+    {
+      "id": "3bf59ced-80f7-40df-8760-02a0288d4d18",
+      "title": "你在 E:\\Unity\\Project01\\Roge\\Rougelike",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-06 10:05:54",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\3bf59ced-80f7-40df-8760-02a0288d4d18\\session.v4.jsonl.zstd",
+      "records": 658
+    },
+    {
+      "id": "05b53f69-f930-4e3c-945c-d94c9616f72a",
+      "title": "你在 E:\\Unity\\Project01\\Roge\\Rougelike",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-06 10:05:54",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\05b53f69-f930-4e3c-945c-d94c9616f72a\\session.v4.jsonl.zstd",
+      "records": 342
+    },
+    {
+      "id": "9aa18f63-0ece-4b59-8d80-a5f540ca6e9f",
+      "title": "你在 E:\\Unity\\Project01\\Roge\\Rougelike",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-06 10:30:44",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\9aa18f63-0ece-4b59-8d80-a5f540ca6e9f\\session.v4.jsonl.zstd",
+      "records": 681
+    },
+    {
+      "id": "d8dc75aa-43e1-4531-8e55-d4a599aefdcd",
+      "title": "你在 E:\\Unity\\Project01\\Roge\\Rougelike",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-06 11:08:41",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\d8dc75aa-43e1-4531-8e55-d4a599aefdcd\\session.v4.jsonl.zstd",
+      "records": 1686
+    },
+    {
+      "id": "70ddd89a-71c5-4f79-974f-bfe02ffc9841",
+      "title": "你在 E:\\Unity\\Project01\\Roge\\Rougelike",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-06 11:20:01",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\70ddd89a-71c5-4f79-974f-bfe02ffc9841\\session.v4.jsonl.zstd",
+      "records": 732
+    },
+    {
+      "id": "9cca05dd-8ff2-4445-ace6-8dce2bdef005",
+      "title": "你在 E:\\Unity\\Project01\\Roge\\Rougelike",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-06 11:20:01",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\9cca05dd-8ff2-4445-ace6-8dce2bdef005\\session.v4.jsonl.zstd",
+      "records": 926
+    },
+    {
+      "id": "5a455cf4-75dc-4e68-bea5-a4d3838fe8d3",
+      "title": "你在 E:\\Unity\\Project01\\Roge\\Rougelike",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-06 12:21:16",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\5a455cf4-75dc-4e68-bea5-a4d3838fe8d3\\session.v4.jsonl.zstd",
+      "records": 838
+    },
+    {
+      "id": "0432c88e-71f2-49aa-859f-2504ec371271",
+      "title": "你在 E:\\Unity\\Project01\\Roge\\Rougelike",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-06 12:21:16",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\0432c88e-71f2-49aa-859f-2504ec371271\\session.v4.jsonl.zstd",
+      "records": 500
+    },
+    {
+      "id": "67d3a57b-df3d-4e62-81a7-8f1d3f52bd84",
+      "title": "你在 E:\\Unity\\Project01\\Roge\\Rougelike",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-06 12:33:05",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\67d3a57b-df3d-4e62-81a7-8f1d3f52bd84\\session.v4.jsonl.zstd",
+      "records": 775
+    },
+    {
+      "id": "57eed85d-2d67-49d0-acae-113c83002540",
+      "title": "你在 E:\\Unity\\Project01\\Roge\\Rougelike",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-06 15:00:50",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\57eed85d-2d67-49d0-acae-113c83002540\\session.v4.jsonl.zstd",
+      "records": 1319
+    },
+    {
+      "id": "3d171893-0014-4b5c-9c0a-05c927c1c696",
+      "title": "你在 E:\\Unity\\Project01\\Roge\\Rougelike",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-06 17:10:16",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\3d171893-0014-4b5c-9c0a-05c927c1c696\\session.v4.jsonl.zstd",
+      "records": 1064
+    },
+    {
+      "id": "532ff76e-cb2a-4d87-af17-aec57bbf9dc7",
+      "title": "你在 E:\\Unity\\Project01\\Roge\\Rougelike",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-06 17:10:16",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\532ff76e-cb2a-4d87-af17-aec57bbf9dc7\\session.v4.jsonl.zstd",
+      "records": 627
+    },
+    {
+      "id": "5a763d42-58fa-4d1e-a576-49ae6dc43a93",
+      "title": "你在 E:\\Unity\\Project01\\Roge\\Rougelike",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-06 17:28:24",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\5a763d42-58fa-4d1e-a576-49ae6dc43a93\\session.v4.jsonl.zstd",
+      "records": 1559
+    },
+    {
+      "id": "311a2b51-3d2e-44ed-80e1-6b2cef9f2621",
+      "title": "你在 E:\\Unity\\Project01\\Roge\\Rougelike",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-06 17:56:04",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\311a2b51-3d2e-44ed-80e1-6b2cef9f2621\\session.v4.jsonl.zstd",
+      "records": 1063
+    },
+    {
+      "id": "68bc90f2-84e6-469f-94a3-cd15b7bb02c3",
+      "title": "你在 E:\\Unity\\Project01\\Roge\\Rougelike",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-06 21:03:17",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\68bc90f2-84e6-469f-94a3-cd15b7bb02c3\\session.v4.jsonl.zstd",
+      "records": 731
+    },
+    {
+      "id": "e70a9d1b-680b-4859-9804-e4097320bec4",
+      "title": "你在 E:\\Unity\\Project01\\Roge\\Rougelike",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-06 21:12:23",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\e70a9d1b-680b-4859-9804-e4097320bec4\\session.v4.jsonl.zstd",
+      "records": 959
+    },
+    {
+      "id": "009fe677-8334-4dce-9fb6-5b11297e8d9c",
+      "title": "你在 E:\\Unity\\Project01\\Roge\\Rougelike",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-06 21:24:53",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\009fe677-8334-4dce-9fb6-5b11297e8d9c\\session.v4.jsonl.zstd",
+      "records": 1288
+    },
+    {
+      "id": "7ea8b144-94ca-4fa7-b7fe-678377a183af",
+      "title": "你在 E:\\Unity\\Project01\\Roge\\Rougelike",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-06 22:02:43",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\7ea8b144-94ca-4fa7-b7fe-678377a183af\\session.v4.jsonl.zstd",
+      "records": 1498
+    },
+    {
+      "id": "3cb57533-5417-45fe-8b3e-99f6eea2a93a",
+      "title": "你在 E:\\Unity\\Project01\\Roge\\Rougelike",
+      "parentSession": "session-11a69df1-f033-4e43-8e18-f239d5ec5fb4",
+      "depth": 1,
+      "createdAt": "2026-12-06 22:29:49",
+      "source": "C:\\Users\\24111\\.dsh\\sessions\\--E-Unity-Project01--\\3cb57533-5417-45fe-8b3e-99f6eea2a93a\\session.v4.jsonl.zstd",
+      "records": 449
+    }
+  ]
+}
