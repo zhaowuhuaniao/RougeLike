@@ -147,7 +147,7 @@ namespace Rougelike.Screens
             for (var i = 0; i < run.Pickups.Count; i++)
             {
                 var pickup = run.Pickups[i];
-                var sprite = _library?.Get("sprites." + PickupArtName(pickup.ItemId));
+                var sprite = _library?.Get(PickupArtKey(run, pickup.ItemId));
                 // 拾取物没有专用贴图时退回传送门蓝色块，保证在任何地板上都看得见。
                 Place($"pickup{i}", pickup.Position, _palette.Stairs, 0.9f, sprite);
             }
@@ -423,6 +423,19 @@ namespace Rougelike.Screens
                 case Direction.Left: return 90f;
                 default: return 0f;
             }
+        }
+
+        /// <summary>
+        /// 拾取物的贴图 key：优先用道具定义登记的 IconKey（如 sprites.item_favicon），
+        /// 只有没登记 IconKey 的旧道具才回退到按 id 拼名字的规则（如 sprites.apple）。
+        /// 返回的 key 可能指向不存在的图，由 Place 退回色块，不会崩。
+        /// </summary>
+        private string PickupArtKey(RunState run, string itemId)
+        {
+            ItemDef def = null;
+            if (run.Items != null) run.Items.TryGet(itemId, out def);
+            if (def != null && !string.IsNullOrEmpty(def.IconKey)) return def.IconKey;
+            return "sprites." + PickupArtName(itemId);
         }
 
         /// <summary>
