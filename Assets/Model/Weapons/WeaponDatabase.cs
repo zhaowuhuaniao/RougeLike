@@ -37,12 +37,28 @@ namespace Rougelike.Model
 
             foreach (var entry in weapons)
             {
-                var def = WeaponDef.FromJson(entry as JsonObject);
+                WeaponDef def;
+                try
+                {
+                    def = WeaponDef.FromJson(entry as JsonObject);
+                }
+                catch (System.Exception ex)
+                {
+                    error = $"weapons.json: {ex.Message}";
+                    return null;
+                }
                 // 启动期数据坏一条就整表拒绝：宁可启动失败，也不要带着半套武器跑。
                 var invalid = def.Validate();
                 if (invalid != null)
                 {
                     error = invalid;
+                    return null;
+                }
+                // 内容加载阶段就确认 Handler 存在，避免运行到命中时才报“未注册类型”。
+                foreach (var effect in def.AllEffects())
+                {
+                    if (EffectRegistry.Default.TryGet(effect.Type, out _)) continue;
+                    error = $"{def.Id}: unregistered effect type '{effect.Type}'";
                     return null;
                 }
                 if (database._byId.ContainsKey(def.Id))

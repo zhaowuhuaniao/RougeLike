@@ -23,6 +23,45 @@
       "pierce": 0,
       "speed": 500,
       "playerCellsPerTurn": 10
+    },
+    {
+      "id": "wp_double_strike",
+      "nameKey": "weapon.doubleStrike",
+      "descKey": "weapon.doubleStrike.desc",
+      "kind": "melee",
+      "damage": 2,
+      "cooldown": 0,
+      "range": 1,
+      "hitCount": 2,
+      "onHitEffects": [
+        {
+          "type": "damage",
+          "chancePercent": 50
+        }
+      ]
+    },
+    {
+      "id": "wp_step_bolt",
+      "nameKey": "weapon.stepBolt",
+      "descKey": "weapon.stepBolt.desc",
+      "kind": "melee",
+      "damage": 1,
+      "cooldown": 0,
+      "range": 1,
+      "canAttack": false,
+      "triggers": [
+        {
+          "on": "move",
+          "every": 2,
+          "effects": [
+            {
+              "type": "damage",
+              "target": "randomEnemy",
+              "amount": 3
+            }
+          ]
+        }
+      ]
     }
   ]
 }

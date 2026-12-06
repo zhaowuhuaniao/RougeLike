@@ -20,6 +20,7 @@ function ConvertTo-CsvField([string]$Text) {
 function Get-CellText($Value) {
     if ($null -eq $Value) { return '' }
     if ($Value -is [string]) { return $Value }
+    if ($Value -is [bool]) { return $(if ($Value) { 'true' } else { 'false' }) }
     return Get-NumberText $Value
 }
 
@@ -116,6 +117,8 @@ function Get-ExportRows($Table) {
                     bulletType         = Get-JsonOptionalValue $weapon 'bulletType'
                     pierce             = Get-JsonOptionalValue $weapon 'pierce'
                     playerCellsPerTurn = Get-JsonOptionalValue $weapon 'playerCellsPerTurn'
+                    canAttack          = Get-JsonOptionalValue $weapon 'canAttack'
+                    hitCount           = Get-JsonOptionalValue $weapon 'hitCount'
                 })
             }
             return @($rows)

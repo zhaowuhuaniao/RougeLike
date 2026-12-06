@@ -17,6 +17,17 @@ namespace Rougelike.Model
             // 玩家移动放在玩家动作之后记录，事件顺序仍是“先发生先记录”。
             if (action.Moved) Emit(CombatEvent.Move(_run.Player.Id, from, _run.Player.Position));
 
+            // 成功移动后立刻结算武器移动触发器；事件排在 Move 之后。
+            // 触发伤害算进本回合结果，供 HUD 与模拟统计；撞墙/撞敌人不会走到这里。
+            var killed = action.Killed;
+            var damage = action.Damage;
+            if (action.Moved)
+            {
+                var triggered = WeaponService.ResolveMoveTriggers(_run, _run.Player, _run.PlayerWeapon, _run.Turn, Emit);
+                damage += triggered.Damage;
+                killed |= triggered.Killed;
+            }
+
             // 行动点用尽才结算：香蕉回合里第一步不结算，第二步才结算。
             var resolved = (action.Moved || action.Attacked) && _run.ActionsLeft <= 0;
             var shotsFired = 0;
@@ -25,7 +36,7 @@ namespace Rougelike.Model
                 shotsFired = FirePlayerWeapon();
                 AdvancePlayerBullets();
             }
-            return new PlayerPhaseResult(action.Moved, action.Attacked, action.Killed, action.Damage,
+            return new PlayerPhaseResult(action.Moved, action.Attacked, killed, damage,
                 shotsFired, resolved);
         }
 
@@ -50,14 +61,15 @@ namespace Rougelike.Model
             var enemy = EnemyAt(target);
             if (enemy != null)
             {
-                // 近战与远程同源：Actor.EffectiveAttack = 武器基础攻击 + 局外加成 + 装备攻击。
-                var damage = _run.Player.DamageAgainst(enemy);
-                Emit(CombatEvent.Attack(_run.Player.Id, enemy.Id, target));
-                var applied = enemy.TakeDamage(damage);
-                // 事件里的伤害仍是整数（当前 HP 可以是小数，这里只对显示值取整）。
-                Emit(CombatEvent.Hit(enemy.Id, _run.Player.Id, (int)Math.Round(applied, MidpointRounding.AwayFromZero), target));
-                if (!enemy.IsAlive) Emit(CombatEvent.Death(enemy.Id));
-                return (false, true, !enemy.IsAlive, damage);
+                // CanAttack=false：撞敌人按撞墙处理——已经转向，但不移动、不扣行动点、
+                // 不推进回合、不造成伤害，也不发 Attack/Hit 事件。
+                if (_run.PlayerWeapon != null && !_run.PlayerWeapon.Def.CanAttack)
+                    return (false, false, false, 0);
+
+                // 近战统一走武器管线：一次 Attack + 每个 hit 一条 Hit；默认武器行为不变。
+                var attack = WeaponService.ResolveMelee(_run, _run.Player, enemy, _run.PlayerWeapon,
+                    _run.Turn, Emit);
+                return (false, true, attack.Killed, attack.TotalDamage);
             }
 
             _run.Player.MoveTo(target, direction);

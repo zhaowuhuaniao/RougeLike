@@ -23,6 +23,8 @@ namespace Rougelike.Model
         /// <summary>装备时。</summary>
         OnEquip,
         /// <summary>卸下时。</summary>
-        OnUnequip
+        OnUnequip,
+        /// <summary>成功移动一格后；武器触发器用它实现“每 N 步”效果。</summary>
+        OnMove
     }
 }

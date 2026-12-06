@@ -10,7 +10,9 @@ namespace Rougelike.Model
         private int FirePlayerWeapon()
         {
             var weapon = _run.PlayerWeapon;
-            if (weapon == null || weapon.Def.Kind != WeaponKind.Ranged || !weapon.Ready) return 0;
+            // CanAttack=false 的武器禁止一切普通攻击：近战撞不动，远程也不自动开火。
+            if (weapon == null || !weapon.Def.CanAttack || weapon.Def.Kind != WeaponKind.Ranged || !weapon.Ready)
+                return 0;
             if (!HasLivingEnemies()) return 0;
 
             weapon.Consume();

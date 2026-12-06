@@ -2834,3 +2834,102 @@ Unity batchmode 编译                                    -> 日志无 error CS 
 - 文档：`AGENTS.md`（效果系统一节 + 砖 49）、本文件。
 - 未改：关卡、武器、`Content/data/tuning/*.csv`、共享层 `Packages/com.rougelike.core`、ui.csv / keys.json。
 - 未做：背包、掉落、武器选择、新武器、新道具。`ItemUseMode.Inventory` 只保留枚举，`Acquire` 明确返回失败。
+
+## 63. 武器攻击管线与两把测试武器（2026-12-06）
+
+### 63.1 目标与实现
+
+把「一次攻击」和「成功移动触发的武器效果」下沉成通用原语，不为某把武器写 `if (weapon.Id == ...)`；两把测试武器只用于自检，不进模拟、不进初始武器、不做选择 UI。
+
+| 文件 | 职责 |
+|---|---|
+| `Assets/Model/Weapons/TriggerDef.cs` | `{ on, every, effects }` 触发器定义与校验；每条 effect 的 Trigger 由容器覆写为 `on` |
+| `Assets/Model/Weapons/WeaponService.cs` | `ResolveMelee`（一次 Attack + 每段 Hit + 补 Death）、`ResolveMoveTriggers`（MoveSteps / Every / 随机敌人）、FNV 确定性随机子流 |
+| `Assets/Model/Weapons/WeaponDef.cs` | `CanAttack` / `HitCount` / `OnHitEffects` / `Triggers` 解析与校验；`WeaponState.MoveSteps` |
+| `Assets/Model/Effects/EffectContext.cs` | 只读 `Emit` 事件出口 + 无参/带 emit 两个构造（旧对象初始化写法不受影响） |
+| `Assets/Model/Effects/Handlers/DamageEffectHandler.cs` | 真实掉血后发 `Hit`；主目标用本次命中的具体格（Boss 非锚点格正确） |
+| `Assets/Model/Effects/EffectTrigger.cs` | 新增 `OnMove` |
+| `Assets/Model/Levels/PlayerPhase.cs` | 近战分支改调 `WeaponService.ResolveMelee`；成功移动后调 `ResolveMoveTriggers` |
+| `Assets/Model/Levels/WeaponPhase.cs` | `CanAttack=false` 时远程武器也不自动开火 |
+
+关键接口：
+
+```csharp
+public static WeaponAttackResult ResolveMelee(RunState run, Actor attacker, Actor target,
+    WeaponState weapon, int turn, Action<CombatEvent> emit);
+public static (int Damage, bool Killed) ResolveMoveTriggers(RunState run, Actor actor,
+    WeaponState weapon, int turn, Action<CombatEvent> emit);
+```
+
+- 一次攻击只发一条 `Attack`；每段真实命中发一条 `Hit`；击杀补一条 `Death`，顺序固定为 Attack → Hit → Death。
+- `OnHitEffects` 为空：每段走 `Actor.DamageAgainst` 的默认伤害；非空：每段执行 `EffectService.Trigger(OnHit, ...)`，不再叠加默认伤害（避免双倍）。
+- 每段随机：`hash(run.Seed, attacker.Id, turn, hitIndex, "weapon")`；移动触发：`hash(run.Seed, actor.Id, turn, MoveSteps, "move:<triggerIndex>")`；不使用 `System.Random`。
+- `CanAttack=false` 撞敌人 = 撞墙：已转向、不移动、不扣行动点、不推进回合、无伤害/事件，`Move` 提前返回。
+- `WeaponState.MoveSteps` 每次真实改变位置只 +1（撞墙/撞敌人不计，多个触发器不重复加）；`WeaponState` 每关重建，跨关不保留。
+
+数据：
+
+- `Content/data/weapons.json` 新增 `wp_double_strike`（melee / damage 2 / hitCount 2 / onHitEffects `[{type:damage, chancePercent:50}]`）与 `wp_step_bolt`（melee / damage 1 / canAttack false / triggers `[{on:move, every:2, effects:[{type:damage, target:randomEnemy, amount:3}]}]`）。
+- `Content/i18n/ui.csv` 新增 4 个 key：`weapon.doubleStrike` / `.desc`、`weapon.stepBolt` / `.desc`（`--check` 的 ui key 数 130 → 134）。
+- `Content/data/tuning/weapons.csv` 新增 `canAttack,hitCount` 两列；`onHitEffects` / `triggers` 是结构字段，留在 JSON（已在 AGENTS 说明）。
+
+### 63.2 新增自检（7 条）
+
+```
+PASS weapon.default-sword-single-hit
+PASS weapon.double-strike-two-hits
+PASS weapon.double-strike-chance-per-hit
+PASS weapon.can-attack-false-blocks
+PASS weapon.move-trigger-every-two
+PASS weapon.move-trigger-deterministic
+PASS weapon.attack-events-order
+```
+
+- `weapon.default-sword-single-hit`：`wp_sword` 没有新字段时 HitCount=1、无 on-hit/triggers；真实 `Move` 撞敌人仍只有 1 次 Attack + 1 次 Hit、伤害 2、无 Death。
+- `weapon.double-strike-two-hits`：JSON 解析出 hitCount 2 / 50%；同 seed 两次重建的命中段数与伤害一致；把概率改成 100% 后两段都落地，段号 0/1、总伤害 4。
+- `weapon.double-strike-chance-per-hit`：0% 不掉血不发 Hit；100% 两段全中；50% 在 64 个 seed 内必须出现「恰好 1 段命中」，证明两段各用一条子流（共用一次判定永远只会 0 或 2 段）。
+- `weapon.can-attack-false-blocks`：`wp_step_bolt` 撞敌人后位置/朝向/行动点/回合/敌人 HP 不变，且没有 Attack/Hit/Death。
+- `weapon.move-trigger-every-two`：第 1 步 MoveSteps=1 不触发；第 2 步触发一次 3 点伤害；第 3 步不再触发。
+- `weapon.move-trigger-deterministic`：两个敌人的同 seed 两局，第二次移动都命中同一个敌人且 Hit 顺序一致。
+- `weapon.attack-events-order`：两段全中时事件恰为 Attack + Hit + Hit，Amount 与 `Hits` 段号顺序一致；一击致死时为 Attack + Hit + Death 且不再有第二段。
+
+### 63.3 验证结果
+
+```
+dotnet build tools\ModelHarness                        -> 0 warning / 0 error
+.\tools\tuning.ps1 -Verify                             -> TUNING OK (7 tables, 17 rows)
+.\tools\run-game.ps1 --check                           -> check: 134 ui keys, languages: zh, en; CHECK OK
+.\tools\run-game.ps1 --selftest                        -> SELFTEST PASSED 162
+.\tools\run-game.ps1 --simulate --runs 10（两次）       -> 逐字一致：
+                                                          avg levels 7.00 / max level 7
+                                                          avg kills 13.00 / avg turns 136.00 / deaths 10
+cmd /c tools\test-checks.cmd                           -> TEST-CHECKS OK (19 cases)
+.\tools\run-game.ps1 --shot board out\weapon-board.png -> SHOT OK ... 960x720 seed=12345 level=A-A1 screen=board
+Unity batchmode 编译                                    -> 日志无 error CS / Compilation failed（SHOT OK）
+```
+
+模拟两次输出逐字相同，且与改动前基线 `avg 7.00 / kills 13.00 / turns 136.00 / deaths 10` 一致；两把测试武器没有进入 `game.json`、模拟器和初始武器。
+
+### 63.4 反验（改坏 → 点名报错 → 改回）
+
+在系统临时目录复制 `Assets/Model`、`Packages/com.rougelike.core/Runtime`、`tools/ModelHarness`、`Content`，逐条改坏后跑 `--selftest`，每次都用改回的原文覆盖并清理临时目录：
+
+| 改坏点 | 命中检查 |
+|---|---|
+| `WeaponDef.FromJson` 的 hitCount 缺省从 1 改成 2 | `weapon.default-sword-single-hit` |
+| `ResolveMelee` 的循环上限从 `hitCount` 改成 1 | `weapon.double-strike-two-hits` |
+| 每段随机都用 `hitIndex = 0` 的子流 | `weapon.double-strike-chance-per-hit` |
+| 删掉 `PlayerPhase` 的 `CanAttack` 拦截 | `weapon.can-attack-false-blocks` |
+| `MoveSteps % every != 0` 改成 `== 0` | `weapon.move-trigger-every-two` |
+| 移动触发的 `Random` 改成 null | `weapon.move-trigger-deterministic` |
+| `Attack` 事件的 TargetId 改成 null | `weapon.attack-events-order` |
+
+7 条全部命中；改回后干净树 `SELFTEST PASSED 162`。
+
+### 63.5 文件与边界
+
+- 新增：`Assets/Model/Weapons/TriggerDef.cs`、`Assets/Model/Weapons/WeaponService.cs`（含 `.meta`）、`tools/ModelHarness/Tests/WeaponPipelineTests.cs`。
+- 修改：`Assets/Model/Effects/EffectTrigger.cs`、`EffectContext.cs`、`EffectDef.cs`、`Handlers/DamageEffectHandler.cs`、`Assets/Model/Weapons/WeaponDef.cs`、`WeaponDatabase.cs`、`Assets/Model/Levels/PlayerPhase.cs`、`WeaponPhase.cs`、`Content/data/weapons.json`、`Content/i18n/ui.csv`、`Content/data/tuning/weapons.csv`、`tools/lib/tuning-common.ps1`、`tools/lib/tuning-csv.ps1`、`tools/tuning.ps1`、`tools/ModelHarness/SelfTest.cs`。
+- 文档：`AGENTS.md`（武器攻击管线一节 + 数值总表列 + 砖 50）、本文件。
+- 未改：关卡、角色、初始武器（`game.json` / `progression.json`）、道具、共享层 `Packages/com.rougelike.core`。
+- 未做：背包、掉落、武器选择 UI、武器切换。

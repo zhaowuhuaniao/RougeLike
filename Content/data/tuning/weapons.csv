@@ -1,3 +1,5 @@
-﻿id,nameKey,descKey,icon,kind,damage,cooldown,range,firePattern,bulletCount,bulletType,pierce,playerCellsPerTurn
-wp_sword,weapon.sword,weapon.sword.desc,,melee,2,0,1,,,,,
-wp_bow,weapon.bow,weapon.bow.desc,,ranged,2,1,6,burst,1,projectile,0,10
+﻿id,nameKey,descKey,icon,kind,damage,cooldown,range,firePattern,bulletCount,bulletType,pierce,playerCellsPerTurn,canAttack,hitCount
+wp_sword,weapon.sword,weapon.sword.desc,,melee,2,0,1,,,,,,,
+wp_bow,weapon.bow,weapon.bow.desc,,ranged,2,1,6,burst,1,projectile,0,10,,
+wp_double_strike,weapon.doubleStrike,weapon.doubleStrike.desc,,melee,2,0,1,,,,,,,2
+wp_step_bolt,weapon.stepBolt,weapon.stepBolt.desc,,melee,1,0,1,,,,,,false,

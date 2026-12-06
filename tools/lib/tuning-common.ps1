@@ -66,7 +66,9 @@ $script:Tables = @(
         (New-TuningColumn 'bulletCount' 'int' $false),
         (New-TuningColumn 'bulletType' 'enum' $false @('projectile', 'laser', 'chain')),
         (New-TuningColumn 'pierce' 'int' $false),
-        (New-TuningColumn 'playerCellsPerTurn' 'int' $false)
+        (New-TuningColumn 'playerCellsPerTurn' 'int' $false),
+        (New-TuningColumn 'canAttack' 'bool' $false),
+        (New-TuningColumn 'hitCount' 'int' $false)
     )),
     (New-TuningTable 'items' @(
         (New-TuningColumn 'id' 'string' $true),
@@ -223,6 +225,11 @@ function Convert-TuningCell($Column, [string]$Raw, [string]$Where) {
                 Fail "$Where 只能是 $($Column.Allowed -join ' / ')，CSV 里是 '$text'"
             }
             return $text
+        }
+        'bool' {
+            if ($text -eq 'true') { return $true }
+            if ($text -eq 'false') { return $false }
+            Fail "$Where 只能是 true / false，CSV 里是 '$text'"
         }
         default { Fail "内部错误：未知列类型 $($Column.Type)" }
     }

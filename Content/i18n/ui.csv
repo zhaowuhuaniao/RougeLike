@@ -129,3 +129,7 @@ ui.settings.mute.off,静音：关,Muted: Off
 ui.settings.back,返回,Back
 ui.settings.hint,←/→ 调音量 · Enter 静音 · Esc 返回,Arrows volume · Enter mute · Esc back
 ui.hint.first,撞击敌人即攻击 · 空格跳过 · Tab 商店,Ram enemies to attack · Space skip · Tab shop
+weapon.doubleStrike,双连击,Double Strike
+weapon.doubleStrike.desc,每次攻击挥出两刀，每刀 50% 命中并造成 2 点伤害。,Each attack swings twice; each swing has a 50% chance to deal 2 damage.
+weapon.stepBolt,步雷,Step Bolt
+weapon.stepBolt.desc,无法普通攻击；每成功移动 2 步，对随机一名敌人造成 3 点伤害。,Cannot attack; every 2 successful steps deals 3 damage to a random enemy.

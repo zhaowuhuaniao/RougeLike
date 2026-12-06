@@ -51,6 +51,13 @@ namespace Rougelike.Model
         /// 调用方（ItemDatabase）会把错误包成 items.json 的校验错误。
         /// </summary>
         public static EffectDef FromJson(JsonObject root)
+            => FromJson(root, EffectTarget.Self);
+
+        /// <summary>
+        /// 带默认作用对象的解析入口：道具效果默认 Self，武器 on-hit 效果默认命中本次目标。
+        /// 显式写了 target 时仍以 JSON 为准。
+        /// </summary>
+        public static EffectDef FromJson(JsonObject root, EffectTarget defaultTarget)
         {
             if (root == null) throw new ArgumentNullException(nameof(root));
             var type = root.GetString("type");
@@ -62,7 +69,7 @@ namespace Rougelike.Model
                 Id = root.GetString("id"),
                 Type = type.Trim(),
                 Trigger = ParseTrigger(root.GetString("trigger")),
-                Target = ParseTarget(root.GetString("target")),
+                Target = ParseTarget(root.GetString("target"), defaultTarget),
                 Order = root.GetInt("order", 0),
                 ChancePercent = root.GetInt("chancePercent", 100),
                 Amount = root.GetInt("amount", 0),
@@ -91,7 +98,7 @@ namespace Rougelike.Model
         }
 
         /// <summary>解析触发时机文本；缺省为 OnUse，未知值直接报错而不是猜。</summary>
-        private static EffectTrigger ParseTrigger(string text)
+        internal static EffectTrigger ParseTrigger(string text)
         {
             if (string.IsNullOrWhiteSpace(text)) return EffectTrigger.OnUse;
             switch (text.Trim().ToLowerInvariant())
@@ -99,20 +106,23 @@ namespace Rougelike.Model
                 case "onpickup": return EffectTrigger.OnPickup;
                 case "onuse": return EffectTrigger.OnUse;
                 case "onhit": return EffectTrigger.OnHit;
+                case "hit": return EffectTrigger.OnHit;
                 case "ondamaged": return EffectTrigger.OnDamaged;
                 case "onkill": return EffectTrigger.OnKill;
                 case "onturnstart": return EffectTrigger.OnTurnStart;
                 case "onturnend": return EffectTrigger.OnTurnEnd;
                 case "onequip": return EffectTrigger.OnEquip;
                 case "onunequip": return EffectTrigger.OnUnequip;
+                case "onmove": return EffectTrigger.OnMove;
+                case "move": return EffectTrigger.OnMove;
                 default: throw new FormatException($"unknown effect trigger '{text}'");
             }
         }
 
-        /// <summary>解析作用对象文本；缺省为 Self，未知值直接报错。</summary>
-        private static EffectTarget ParseTarget(string text)
+        /// <summary>解析作用对象文本；缺省用调用方给的 defaultTarget，未知值直接报错。</summary>
+        private static EffectTarget ParseTarget(string text, EffectTarget defaultTarget)
         {
-            if (string.IsNullOrWhiteSpace(text)) return EffectTarget.Self;
+            if (string.IsNullOrWhiteSpace(text)) return defaultTarget;
             switch (text.Trim().ToLowerInvariant())
             {
                 case "self": return EffectTarget.Self;

@@ -121,6 +121,8 @@ function Invoke-Apply {
         Set-JsonPropertyIfPresent $weapon 'bulletType' $row.bulletType
         Set-JsonPropertyIfPresent $weapon 'pierce' $row.pierce
         Set-JsonPropertyIfPresent $weapon 'playerCellsPerTurn' $row.playerCellsPerTurn
+        Set-JsonPropertyIfPresent $weapon 'canAttack' $row.canAttack
+        Set-JsonPropertyIfPresent $weapon 'hitCount' $row.hitCount
         $applied++
     }
 
@@ -248,6 +250,8 @@ function Invoke-Verify {
         Add-Mismatch $mismatches $file $id 'bulletType' $row.bulletType $weapon 'bulletType'
         Add-Mismatch $mismatches $file $id 'pierce' $row.pierce $weapon 'pierce'
         Add-Mismatch $mismatches $file $id 'playerCellsPerTurn' $row.playerCellsPerTurn $weapon 'playerCellsPerTurn'
+        Add-Mismatch $mismatches $file $id 'canAttack' $row.canAttack $weapon 'canAttack'
+        Add-Mismatch $mismatches $file $id 'hitCount' $row.hitCount $weapon 'hitCount'
     }
 
     foreach ($row in @($tables['items'])) {

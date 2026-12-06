@@ -44,7 +44,7 @@
 |---|---|
 | `characters.csv` | `id,nameKey,descKey,icon,hp,defense,move,bodyLength,segmentHp,startingWeapon` |
 | `units.csv` | `id,nameKey,descKey,icon,hp,attack,weapon,size,moveSpeed,recovery,behavior` |
-| `weapons.csv` | `id,nameKey,descKey,icon,kind,damage,cooldown,range,firePattern,bulletCount,bulletType,pierce,playerCellsPerTurn` |
+| `weapons.csv` | `id,nameKey,descKey,icon,kind,damage,cooldown,range,firePattern,bulletCount,bulletType,pierce,playerCellsPerTurn,canAttack,hitCount` |
 | `items.csv` | `id,nameKey,descKey,icon,kind,amount,durationTurns` |
 | `equipment.csv` | `id,nameKey,descKey,icon,attack,defense` |
 | `global.csv` | `id,enemyHp,enemyAttack,enemyDefense,enemyMove,enemyGold,enemyChargeTurns,bossHp,bossAttack`（单行 `default`） |
@@ -87,7 +87,7 @@
 
 - `game.json`：`locale`、`board.*`（棋盘与生成参数）。
 - `units.json`：无（`weapon`、`behavior`、`nameKey` 等都已进表）。
-- `weapons.json`：`speed`（子弹表现速度）、`spreadAngle`、`radialStartAngle`、`radialArc`、`chainCount`、`chainRadius`。
+- `weapons.json`：`speed`（子弹表现速度）、`spreadAngle`、`radialStartAngle`、`radialArc`、`chainCount`、`chainRadius`；**结构字段** `onHitEffects` / `triggers` 也不在表里（`canAttack` / `hitCount` 已进表）。
 - `items.json`：无（`kind` 已进表）。
 - `equipment.json`：无。
 - `progression.json`：`upgrades`（局外升级）与 `stat`；图鉴迁移前由 `progression.csv` 占位，不参与读写。
@@ -140,17 +140,35 @@
 |---|---|
 | `EffectTrigger.cs` / `EffectTarget.cs` | 触发时机与作用对象枚举 |
 | `EffectDef.cs` | 效果定义（Id/Type/Trigger/Target/Order/ChancePercent/Amount/Stat/StatusId/ItemId/DurationTurns/Params）；`Type` 必填，`ChancePercent` 默认 100，`Order` 默认 0 |
-| `EffectContext.cs` | 一次结算的上下文：RunState/Source/Target/Cell/Item/Weapon/Turn/Random/HitIndex |
+| `EffectContext.cs` | 一次结算的上下文：RunState/Source/Target/Cell/Item/Weapon/Turn/Random/HitIndex，以及可选的只读 `Emit` 事件出口 |
 | `IEffectHandler.cs` / `EffectRegistry.cs` | Handler 接口与注册表；内置 Handler 在静态构造里显式注册，不用反射 |
 | `EffectService.cs` | `Trigger(trigger, effects, context)` 与 `ApplyAll(effects, context)`；按 `Order` 升序稳定执行，同 Order 保持列表顺序；概率只读 `context.Random`，0/100 边界不消耗随机数 |
 | `Handlers/` | `DamageEffectHandler` / `HealEffectHandler` / `GrantActionEffectHandler` / `GrowBodyEffectHandler` / `StatEffectHandler` 五个内置 Handler |
 | `Assets/Model/Items/ItemService.cs` | `Acquire(RunState, itemId, count)`：AutoUse 立即执行 OnPickup+OnUse，Passive 只登记永久攻击道具并执行 OnPickup |
 
-- 未注册的 `Type` 会在 `EffectRegistry.Get` 抛 `EffectException`；`ItemDatabase.Load` 在内容加载阶段就检查，`--check` 直接报错，不会运行到拾取时才静默失效。
+- 未注册的 `Type` 会在 `EffectRegistry.Get` 抛 `EffectException`；`ItemDatabase.Load` / `WeaponDatabase.Load` 在内容加载阶段就检查，`--check` 直接报错，不会运行到拾取/命中时才静默失效。
 - `stat` 当前支持 `attack`：加 `Player.Attack` 并同步 `RunState.ItemAttackBonus`；其余 CharacterStat 没有可写的玩家字段，明确抛异常而不是改错地方。
 - `ItemUseMode.Inventory` 只是占位；背包未实现，`Acquire` 会返回失败，掉落物留在地上。
 - 旧 `kind` → effects 映射：`heal` → `heal`（OnUse）、`extraAction` → `grant-action`（OnUse，DurationTurns）、`grow` → `grow-body`（OnUse）、`attack` → `stat/attack`（OnPickup，UseMode=Passive）。
 - `RecomputeItemBonus` 改为按 `ItemDef.PermanentAttackBonus`（effects 里的 stat/attack）重算，`kind` 不再参与跨关攻击加成。
+
+## 武器攻击管线与触发器（2026-12-06）
+
+`Assets/Model/Weapons/WeaponService.cs` 把「一次攻击」收口成通用原语：一次 `Attack` + 每段命中一条 `Hit`，击杀补 `Death`。旧近战的默认伤害、行动点、回合与事件顺序不变。
+
+| 数据字段（`weapons.json`） | 含义 |
+|---|---|
+| `canAttack`（默认 true） | false 时禁止普通攻击：撞敌人按撞墙处理（转向、不移动、不扣行动点、不推进回合、无伤害/事件），远程也不会自动开火。 |
+| `hitCount`（默认 1） | 一次攻击的伤害判定次数，必须 >= 1；每段使用独立的确定性随机子流。 |
+| `onHitEffects`（默认空） | 每段命中执行；非空时不再叠加默认伤害。省略 `target` 时默认命中本次目标。 |
+| `triggers`（默认空） | `{ "on": "move", "every": 2, "effects": [...] }`；成功移动后按步数触发。 |
+
+- 默认伤害：`OnHitEffects` 为空时每段走 `Actor.DamageAgainst`；`wp_sword` 没有这些字段，行为/事件完全不变。
+- `DamageEffectHandler` 造成真实伤害后通过 `EffectContext.Emit` 发 `Hit`；死亡统一由 `WeaponService` / 移动触发器补 `Death`，同一个敌人一次攻击只补一次。
+- 随机：每段命中用 `hash(run.Seed, attacker.Id, turn, hitIndex, "weapon")` 派生 `RandomSource`；移动触发用 `hash(run.Seed, actor.Id, turn, MoveSteps, "move:<triggerIndex>")`，不用 `System.Random`。
+- `WeaponState.MoveSteps` 是「成功移动计数」：每次真实改变位置 +1（撞墙/撞敌人不计），多个触发器只加一次；`WeaponState` 每关由 `LevelBuilder` 重建，所以跨关不保留。
+- `EffectTrigger.OnMove` 已加入枚举；触发器里每条 effect 的 `Trigger` 由容器覆写为 `On`，JSON 不必重复写。
+- 两把测试武器（`wp_double_strike` / `wp_step_bolt`）只用于自检，不加入初始武器、不进模拟、无武器选择 UI：`wp_double_strike` = 近战 2 伤 × 2 段、每段 50%；`wp_step_bolt` = 近战、禁止普通攻击、每成功移动 2 步对随机敌人造成 3 伤。
 
 ## 验证命令
 
@@ -287,3 +305,4 @@
 | 47 | 六项属性统一 float 公式（百分比加法叠加），离散使用处 floor/伤害取整；自检 121 条 | 完成 |
 | 48 | 攻击力改由武器 damage 提供，局外 atk 变为武器加成；自检 125 条 | 完成 |
 | 49 | 效果系统核心：数据驱动 effects 替代 switch(ItemKind)，旧四种道具迁移；自检 155 条 | 完成 |
+| 50 | 武器攻击管线：hitCount / onHitEffects / triggers / MoveSteps / CanAttack + 两把测试武器；自检 162 条 | 完成 |
