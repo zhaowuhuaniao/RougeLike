@@ -146,7 +146,7 @@ namespace Rougelike.Game
                 _introPending = true;
                 _view.ShowStartPrompt(Localization.T("ui.start.prompt"));
             }
-            _hud = CombatHud.Create(transform, Localization, Session.Run.Board.Rows, Palette);
+            _hud = CombatHud.Create(transform, Localization, Session.Run.Board.Columns, Session.Run.Board.Rows, Palette);
             _overlay = CombatOverlay.Create(transform, Session.Run.Board.Rows, Palette);
             _hud.Render(Session.Run, Session.ChapterId, Session.LevelId);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -169,7 +169,7 @@ namespace Rougelike.Game
             return result;
         }
 
-        /// <summary>E 跳过回合：玩家不动，但环境阶段照常结算，视图与 HUD 同样刷新。</summary>
+        /// <summary>空格跳过回合：玩家不动，但环境阶段照常结算，视图与 HUD 同样刷新。</summary>
         public CombatTurnResult Wait()
         {
             if (Session == null) return default;
@@ -238,7 +238,7 @@ namespace Rougelike.Game
                 _introPending = true;
                 _view.ShowStartPrompt(Localization.T("ui.start.prompt"));
             }
-            _hud = CombatHud.Create(transform, Localization, Session.Run.Board.Rows, Palette);
+            _hud = CombatHud.Create(transform, Localization, Session.Run.Board.Columns, Session.Run.Board.Rows, Palette);
             _hud.Render(Session.Run, Session.ChapterId, Session.LevelId);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             _hover = DebugHoverTooltip.Create(transform, Palette, Localization);
@@ -298,7 +298,7 @@ public void ShowShop()
         }
 
         /// <summary>
-        /// E 跳过回合。移动补间中按下也立即结算：跳过的是这一回合，
+        /// 空格跳过回合。移动补间中按下也立即结算：跳过的是这一回合，
         /// 之前缓存的方向随之作废，避免动画结束后又替玩家走一步。
         /// </summary>
         private void RequestWait()
@@ -309,8 +309,9 @@ public void ShowShop()
         }
 
         /// <summary>
-        /// 键盘输入：方向键/WASD 走一步，E 跳过回合，R 重开，Tab/M 开商店/成长，
-        /// Esc 关覆盖层，1/2 在商店里买对应 offer。开场提示未消失前只认启动输入。
+        /// 键盘输入：方向键/WASD 走一步，空格跳过回合，R 重开，Tab/M 开商店/成长，
+        /// Esc 关覆盖层，1/2 在商店里买对应 offer。Q/E 是技能槽预留键位，当前不产生任何效果。
+        /// 开场提示未消失前只认启动输入：空格在这一阶段只负责开始游戏，不会顺手跳过一个回合。
         /// </summary>
         private void ReadInput()
         {
@@ -327,7 +328,7 @@ public void ShowShop()
             }
 #endif
 
-if (_introPending)
+            if (_introPending)
             {
                 var clicked = UnityEngine.InputSystem.Mouse.current != null &&
                               UnityEngine.InputSystem.Mouse.current.leftButton.wasPressedThisFrame;
@@ -337,6 +338,7 @@ if (_introPending)
                 _introDone = true;
                 _view?.HideStartPrompt();
                 _view?.FadeIn();
+                // 开场分支必须先返回：空格在这一帧只用于开始游戏，不能同帧再触发跳过回合。
                 return;
             }
 
@@ -344,7 +346,7 @@ if (_introPending)
             else if (keyboard.downArrowKey.wasPressedThisFrame || keyboard.sKey.wasPressedThisFrame) RequestMove(Direction.Down);
             else if (keyboard.leftArrowKey.wasPressedThisFrame || keyboard.aKey.wasPressedThisFrame) RequestMove(Direction.Left);
             else if (keyboard.rightArrowKey.wasPressedThisFrame || keyboard.dKey.wasPressedThisFrame) RequestMove(Direction.Right);
-            else if (keyboard.eKey.wasPressedThisFrame) RequestWait();
+            else if (keyboard.spaceKey.wasPressedThisFrame) RequestWait();
 
 if ((keyboard.enterKey.wasPressedThisFrame || keyboard.nKey.wasPressedThisFrame) && Session.IsAtEnding)
                 StartRun(Session.Seed + 1);

@@ -62,7 +62,7 @@ namespace Rougelike.Game
             return result;
         }
 
-        /// <summary>玩家按 E 跳过本回合：不移动、不攻击，环境阶段照常结算。</summary>
+        /// <summary>玩家按空格跳过本回合：不移动、不攻击，环境阶段照常结算。</summary>
         public CombatTurnResult Wait()
         {
             var result = Engine.Wait();

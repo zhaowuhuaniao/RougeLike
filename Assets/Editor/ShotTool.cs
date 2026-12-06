@@ -64,7 +64,7 @@ namespace Rougelike.EditorTools
                     view.ShowIris(0f);
                     view.ShowStartPrompt(localization.T("ui.start.prompt"));
                 }
-                var hud = CombatHud.Create(null, localization, session.Run.Board.Rows, palette);
+                var hud = CombatHud.Create(null, localization, session.Run.Board.Columns, session.Run.Board.Rows, palette);
 hud.Render(session.Run, session.ChapterId, session.LevelId);
                 var overlay = CombatOverlay.Create(null, session.Run.Board.Rows, palette);
 if (screen == "portal")

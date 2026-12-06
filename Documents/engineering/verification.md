@@ -2206,3 +2206,52 @@ avg levels 7.00 / 10、max level 7、avg kills 13.00、avg turns 133.00、deaths
 - 机械核对：`git diff -U0 -- '*.cs'` 中新增/删除行全部是 `///` 或 `//`，非注释改动 0 行；共 1099 insertions / 2 deletions（2 行是旧注释被替换）。
 - 覆盖率审计：约 463 个方法声明（排除字段/属性初始化误匹配），缺 `///` 的方法 0 个；带 `[MenuItem]` 等特性的方法也已有注释（审计脚本会把特性行误判为缺失，人工确认）。
 - 验收：`dotnet build` 0 error；`--check` OK（88 keys）；`--selftest` 135；`test-checks` 19；`--simulate --runs 10` 两次逐字一致且仍为 avg 7.00 / kills 13.00 / turns 133.00；Unity 编译 0 error；`--shot board` / PlaySmoke OK。
+
+## 56. 跳过键改空格 + Q/E 空技能槽（2026-12-06）
+
+### 56.1 输入
+
+- `GameBootstrap.ReadInput`：跳过回合从 `keyboard.eKey` 改为 `keyboard.spaceKey`；`eKey` 分支删除，E 不再触发任何动作。
+- 开场提示分支仍在方向键/跳过键之前并提前 `return`：`anyKey`（含空格）只负责开始游戏，同一帧不会继续执行到 `RequestWait`。开场后的新一次空格才跳过回合。
+- Q/E 没有绑定任何处理：不消耗行动点、不推进回合、不触发攻击/技能、不弹提示，仅作为技能槽预留键位。
+
+### 56.2 HUD 技能槽
+
+- `CombatHud` 新增两个空技能槽：半透明底色 + 四条 1×1 精灵边框 + 键位文字；不引用任何技能数据，始终为空槽。
+- 位置：HUD 底行右侧，右边缘贴棋盘右边缘（`columns - 0.5`），Q 在左、E 在右；`Render` 每帧按当前关卡的 `Board.Columns / Rows` 重排，换棋盘尺寸不会跑位。
+- 排序层：底色 10、边框 11、文字 12；低于商店覆盖层（50）和光圈（100），且位于棋盘上方，不压敌人血条/HP 数字。
+- 文案：`ui.hud.skill.q`、`ui.hud.skill.e`（中英齐全）；`ui.combat.skip` 改为「空格 跳过 / Space skip」。
+
+### 56.3 验证
+
+```
+dotnet build tools\ModelHarness\ModelHarness.csproj -v q --nologo
+已成功生成。 0 个警告 0 个错误
+
+.\tools\run-game.ps1 --check
+check: 90 ui keys, languages: zh, en
+CHECK OK
+
+.\tools\run-game.ps1 --selftest
+SELFTEST PASSED 135
+
+.\tools\run-game.ps1 --simulate --runs 10（两次）
+avg levels 7.00 / 10、max level 7、avg kills 13.00、avg turns 133.00、deaths 10、total kills 130，两次逐字一致，且与本轮改动前基线相同。
+
+cmd /c tools\test-checks.cmd
+TEST-CHECKS OK (19 cases)
+```
+
+- `--shot board out\space-skills.png`：`SHOT OK`，960×720 截图里第二行显示「空格 跳过」，右侧 Q/E 空槽边框与键标完整可见。
+- `--shot shop out\space-skills-shop.png`：商店覆盖层与技能槽互不遮挡。
+- `--shot boss out\space-skills-boss.png`：Boss 的 2×2 血条/HP 数字与技能槽互不遮挡。
+- 英文临时切到 `locale=en` 截图 `out/space-skills-en.png`：第二行显示「Intents: idle   Space skip」，槽位显示「Q Skill / E Skill」；截图后已还原 `game.json`，工作区无该文件差异。
+- Unity 日志无 `error CS` / `Compilation failed`，最近一次脚本编译时间 1.5s。
+
+### 56.4 文件
+
+- 代码：`Assets/Game/GameBootstrap.cs`（空格跳过、开场优先级、E 解绑）、`Assets/Game/CombatSession.cs`（注释）、`Assets/Screens/CombatHud.cs`（两个空槽）、`Assets/Editor/ShotTool.cs`（传入列数）。
+- 文案：`Content/i18n/ui.csv`（`ui.combat.skip` 改文案，新增 `ui.hud.skill.q/e`）。
+- 文档：`AGENTS.md`（砖 37 描述里的按键名）。
+- 未改：`Assets/Model/**`、`Content/data/levels.json`、`Content/data/tuning/**`、任何数值表。
+- 注：§37/§38 中出现的 E 键是当时的历史记录，本节记录新的键位；两节保留原文以免篡改验收历史。
