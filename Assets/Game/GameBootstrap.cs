@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using Rougelike.Core.I18n;
 using Rougelike.Core.Json;
@@ -21,6 +22,15 @@ namespace Rougelike.Game
     /// </summary>
     public sealed class GameBootstrap : MonoBehaviour
     {
+        /// <summary>Hub 上展示并可选择的三把开局武器；顺序就是三张卡从左到右的顺序。</summary>
+        public static readonly IReadOnlyList<string> SelectableWeaponIds = new[]
+        {
+            "wp_sword", "wp_double_strike", "wp_step_bolt"
+        };
+
+        /// <summary>没选过武器或 profile 里的值非法时使用的默认开局武器。</summary>
+        public const string DefaultWeaponId = "wp_sword";
+
         [SerializeField] private int seed = 12345;
 
         private CombatView _view;
@@ -35,6 +45,8 @@ namespace Rougelike.Game
         // 设置持久化在 profile：主音量 0..100、是否静音。
         private int _masterVolume = 100;
         private bool _muted;
+        // 开局武器选择也持久化在 profile；启动时校验必须是三把可选武器之一。
+        private string _selectedWeaponId = DefaultWeaponId;
         private SpriteLibrary _sprites;
         private string _overlayMode = string.Empty;
         // 回 Hub 时要显示的一次性提示（目前只有坏档清理）；显示后清空。
@@ -79,6 +91,9 @@ namespace Rougelike.Game
 
         /// <summary>当前静音设置；来源是 profile 的 muted。</summary>
         public bool Muted => _muted;
+
+        /// <summary>当前 Hub 选择的开局武器 id；始终是三把可选武器之一。</summary>
+        public string SelectedWeaponId => _selectedWeaponId;
 
         private bool _transitioning;
         private bool _introPending;
@@ -141,6 +156,8 @@ namespace Rougelike.Game
             // 设置和局外进度同住 profile；旧档没有这两个字段时用默认值补齐。
             _masterVolume = Math.Max(0, Math.Min(100, Profile.GetInt("masterVolume", 100)));
             _muted = Profile.GetBool("muted", false);
+            // profile 里的 selectedWeapon 必须是三把之一；旧档/坏值一律回默认长剑。
+            _selectedWeaponId = ResolveSelectedWeapon(Profile.GetString("selectedWeapon"));
 
             _audio = new UnityAudioService(_ => null, IsEffectivelyMuted(), transform);
             // 启动时立刻把存档里的设置应用到音频服务与 AudioListener，重启后仍然生效。
@@ -192,7 +209,8 @@ namespace Rougelike.Game
         {
             // 进关前关掉设置覆盖层，避免它留在关卡画面上方并且挡住战斗输入。
             CloseSettings();
-            Session = new CombatSession(Content, Meta, runSeed);
+            // 首关武器用 Hub 当前选择；后续关由 CombatSession 的 RunCarry 自带，不再走这里。
+            Session = new CombatSession(Content, Meta, runSeed, _selectedWeaponId);
             EnterRun(showIntro);
             if (saveRun) SaveRun();
         }
@@ -241,6 +259,15 @@ namespace Rougelike.Game
             }
 
             Session = session;
+            // 继续游戏以存档武器为准：把 Hub 选择同步成它，只影响之后的新局，不改 run 存档。
+            // 存档里若是非三把可选武器（旧档/调试），保留当前选择，避免下次开局选出卡片外的武器。
+            var carriedWeapon = session.Run.PlayerWeapon?.Def.Id;
+            if (IsSelectableWeapon(carriedWeapon))
+            {
+                _selectedWeaponId = carriedWeapon;
+                Profile["selectedWeapon"] = carriedWeapon;
+                SaveProfile();
+            }
             EnterRun(showIntro: false);
             return true;
         }
@@ -335,11 +362,59 @@ namespace Rougelike.Game
 
             if (_hub == null) _hub = HubView.Create(transform, Palette, Localization);
             _hub.ConfigureCamera(ViewCamera);
+            // 三张武器卡按固定顺序展示，高亮当前选择；卡片文案来自 weapons.json 的 nameKey/descKey。
+            _hub.SetWeapons(HubWeaponDefs(), _selectedWeaponId);
             _hub.ShowContinue(HasRunSave);
             _hub.ShowResult(result);
             _hub.ShowNotice(_hubNotice);
             _hubNotice = null;
         }
+
+        /// <summary>
+        /// 按固定顺序取三把可选武器的定义；内容缺某把时跳过，避免 Hub 因一个坏引用整体崩掉。
+        /// 顺序与 <see cref="SelectableWeaponIds"/> 一致，卡片从左到右固定。
+        /// </summary>
+        private List<WeaponDef> HubWeaponDefs()
+        {
+            var defs = new List<WeaponDef>(SelectableWeaponIds.Count);
+            if (Content?.Weapons == null) return defs;
+            foreach (var weaponId in SelectableWeaponIds)
+                if (Content.Weapons.TryGet(weaponId, out var def)) defs.Add(def);
+            return defs;
+        }
+
+        /// <summary>
+        /// 选择开局武器：只接受 Hub 展示的三把之一；写 profile 并刷新 Hub 高亮。
+        /// 在关卡内调用也只影响下一次新局，不会替换当前战斗中的武器。
+        /// </summary>
+        public bool SelectWeapon(string weaponId, out string error)
+        {
+            error = null;
+            if (!IsSelectableWeapon(weaponId))
+            {
+                error = $"weapon '{weaponId}' is not selectable";
+                return false;
+            }
+
+            _selectedWeaponId = weaponId;
+            Profile["selectedWeapon"] = weaponId;
+            SaveProfile();
+            _hub?.SetSelectedWeapon(weaponId);
+            return true;
+        }
+
+        /// <summary>校验武器 id 是否在三把可选武器里；空值/未知 id 一律返回 false。</summary>
+        public static bool IsSelectableWeapon(string weaponId)
+        {
+            if (string.IsNullOrEmpty(weaponId)) return false;
+            for (var i = 0; i < SelectableWeaponIds.Count; i++)
+                if (string.Equals(SelectableWeaponIds[i], weaponId, StringComparison.Ordinal)) return true;
+            return false;
+        }
+
+        /// <summary>把 profile 读到的值收敛到合法选择：非三把之一时回默认长剑。</summary>
+        private static string ResolveSelectedWeapon(string weaponId) =>
+            IsSelectableWeapon(weaponId) ? weaponId : DefaultWeaponId;
 
         /// <summary>
         /// 校验 run 槽位；不存在时什么都不做。解析失败/关卡序号越界视为坏档：
@@ -943,6 +1018,13 @@ namespace Rougelike.Game
                 case HubAction.Continue:
                     ContinueRunFromHub(out _);
                     break;
+                case HubAction.Weapon:
+                {
+                    // 卡片只改开局选择并立即落 profile；真正开局仍走 StartRunFromHub。
+                    var weaponId = _hub.HitTestWeapon(world);
+                    if (!string.IsNullOrEmpty(weaponId)) SelectWeapon(weaponId, out _);
+                    break;
+                }
                 case HubAction.Settings:
                     OpenSettings();
                     break;
@@ -1158,6 +1240,8 @@ namespace Rougelike.Game
                 var loaded = document.Data;
                 if (!loaded.ContainsKey("masterVolume")) loaded["masterVolume"] = 100;
                 if (!loaded.ContainsKey("muted")) loaded["muted"] = false;
+                // 旧档没有开局武器字段：补默认长剑，下一次 SaveProfile 就会写回。
+                if (!loaded.ContainsKey("selectedWeapon")) loaded["selectedWeapon"] = DefaultWeaponId;
                 return loaded;
             }
             return new JsonObject
@@ -1170,7 +1254,8 @@ namespace Rougelike.Game
                 ["deaths"] = 0,
                 ["lastSeed"] = 0,
                 ["masterVolume"] = 100,
-                ["muted"] = false
+                ["muted"] = false,
+                ["selectedWeapon"] = DefaultWeaponId
             };
         }
 

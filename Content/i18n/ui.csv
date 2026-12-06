@@ -105,6 +105,8 @@ ui.item.count,x{0},x{0}
 equip.spikes.desc,攻击 +1 的尖刺。,Spiked plating: +1 attack.
 equip.plate.desc,防御 +2 的铁板。,Iron plate: +2 defense.
 ui.hub.title,肉鸽贪吃蛇,Roguelike Snake
+ui.hub.weapon,武器选择,Choose Weapon
+ui.hub.weapon.more,…,…
 ui.hub.start,开始游戏,Start Game
 ui.hub.continue,继续游戏,Continue
 ui.hub.settings,设置,Settings

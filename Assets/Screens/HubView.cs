@@ -3,54 +3,28 @@ using UnityEngine;
 
 namespace Rougelike.Screens
 {
-    /// <summary>开局房间里的按钮命中结果；None 表示点在空白处。</summary>
+    /// <summary>开局房间里的按钮/武器卡命中结果；None 表示点在空白处。</summary>
     public enum HubAction
     {
         None,
         Start,
         Continue,
         Settings,
-        Exit
+        Exit,
+        /// <summary>点在三张武器卡之一上；具体武器 id 由 <see cref="HubView.HitTestWeapon"/> 返回。</summary>
+        Weapon
     }
 
     /// <summary>
-    /// 回开局房间时展示的本局结算快照。Game 层在销毁关卡视图前把统计拷进来，
-    /// Hub 只读这份快照，不访问已经结束的会话。
-    /// </summary>
-    public readonly struct HubResult
-    {
-        /// <summary>记录标题文案 key、到达层数、击杀数与局内金币。</summary>
-        public HubResult(string titleKey, int levelReached, int kills, int runGold)
-        {
-            TitleKey = titleKey;
-            LevelReached = levelReached;
-            Kills = kills;
-            RunGold = runGold;
-        }
-
-        /// <summary>结算标题的文案 key（ui.hub.result.dead / clear / quit）。</summary>
-        public string TitleKey { get; }
-
-        /// <summary>本局到达的层数，从 1 开始。</summary>
-        public int LevelReached { get; }
-
-        /// <summary>本局累计击杀数。</summary>
-        public int Kills { get; }
-
-        /// <summary>本局结束时手里的金币。</summary>
-        public int RunGold { get; }
-    }
-
-    /// <summary>
-    /// 开局房间（Hub）：一块纯色面板 + 标题 +「开始游戏」/「退出游戏」两个按钮，
+    /// 开局房间（Hub）：一块纯色面板 + 标题 + 三张武器卡 +「开始游戏」/「继续游戏」等按钮，
     /// 有本局结算时在按钮下方补一个标题加三行统计的结算块。
     /// 这一层只负责摆放和命中判定，不读鼠标、不改游戏状态；Game 层把屏幕坐标
     /// 换算成世界坐标后调用 HitTest，避免 Screens 反向依赖输入设备。
     /// </summary>
-    public sealed class HubView : MonoBehaviour
+    public sealed partial class HubView : MonoBehaviour
     {
         private const float PanelWidth = 12f;
-        private const float PanelHeight = 7f;
+        private const float PanelHeight = 8.8f;
         private const float PanelBorder = 0.06f;
         private const float ButtonWidth = 4.6f;
         private const float ButtonHeight = 1.0f;
@@ -66,6 +40,8 @@ namespace Rougelike.Screens
         private Palette _palette;
         private Localization _localization;
         private TextMesh _title;
+        private TextMesh _weaponLabel;
+        private HubWeaponCards _weaponCards;
         private TextMesh _hint;
         // 房间底部的操作提示分两行：一行放移动/攻击/跳过，一行放商店与悬停。
         private TextMesh _controls;
@@ -99,9 +75,7 @@ namespace Rougelike.Screens
         /// <summary>退出按钮的世界坐标，供 --shot 验证按钮可点。</summary>
         public Vector3 ExitButtonWorld => transform.TransformPoint(_exitCenter);
 
-        /// <summary>
-        /// 创建 HubView 组件并立即 Build，返回实例。
-        /// </summary>
+        /// <summary>创建 HubView 组件并立即 Build，返回实例。</summary>
         public static HubView Create(Transform parent, Palette palette, Localization localization)
         {
             var go = new GameObject("HubView");
@@ -112,7 +86,8 @@ namespace Rougelike.Screens
         }
 
         /// <summary>
-        /// 搭建纯色底板与两个按钮；所有文字都来自 ui.csv，不在代码里写死。
+        /// 搭建纯色底板、标题、三张武器卡与按钮；所有文字都来自 ui.csv，不在代码里写死。
+        /// 卡片由 Game 层在 ShowHub 时用 SetWeapons 填入，确保素材/文案仍由数据决定。
         /// </summary>
         public void Build(Palette palette, Localization localization)
         {
@@ -128,43 +103,45 @@ namespace Rougelike.Screens
             panel.transform.localScale = new Vector3(PanelWidth, PanelHeight, 1f);
             BuildPanelBorder(PanelWidth, PanelHeight);
 
-            _title = NewText("title", transform, font, 0.18f, _palette.SnakeHead, TextAnchor.MiddleCenter);
-            _title.transform.localPosition = new Vector3(0f, 2.55f, 0f);
+            _title = NewText("title", transform, font, 0.15f, _palette.SnakeHead, TextAnchor.MiddleCenter);
+            _title.transform.localPosition = new Vector3(0f, 3.72f, 0f);
             _title.text = _localization.T("ui.hub.title");
 
-            _startCenter = BuildButton("start", "ui.hub.start", 0.55f, _palette.SnakeHead, font, out _startRoot);
+            // 标题与三张卡之间的小标题，说明这一排是开局武器选择。
+            _weaponLabel = NewText("weapon_label", transform, font, 0.055f, _palette.Stairs, TextAnchor.MiddleCenter);
+            _weaponLabel.transform.localPosition = new Vector3(0f, 2.92f, 0f);
+            _weaponLabel.text = _localization.T("ui.hub.weapon");
+            _weaponCards = HubWeaponCards.Create(transform, _palette, _localization);
+
+            _startCenter = BuildButton("start", "ui.hub.start", 0.2f, _palette.SnakeHead, font, out _startRoot);
             // 继续按钮默认隐藏；有 run 存档时由 Game 层调用 ShowContinue(true) 显示并前移。
-            _continueCenter = BuildButton("continue", "ui.hub.continue", 0f, _palette.Stairs, font, out _continueRoot);
+            _continueCenter = BuildButton("continue", "ui.hub.continue", -0.95f, _palette.Stairs, font, out _continueRoot);
             _continueRoot.SetActive(false);
             // 设置入口与退出并排放在最下面一行；具体位置由 ApplyLayout 按有无结算块/继续按钮统一摆放。
-            _settingsCenter = BuildButton("settings", "ui.hub.settings", -0.35f, _palette.Stairs, font, out _settingsRoot);
-            _exitCenter = BuildButton("exit", "ui.hub.exit", -1.15f, _palette.Food, font, out _exitRoot);
+            _settingsCenter = BuildButton("settings", "ui.hub.settings", -1.6f, _palette.Stairs, font, out _settingsRoot);
+            _exitCenter = BuildButton("exit", "ui.hub.exit", -1.6f, _palette.Food, font, out _exitRoot);
 
             _hint = NewText("hint", transform, font, 0.07f, _palette.Wall, TextAnchor.MiddleCenter);
-            _hint.transform.localPosition = new Vector3(0f, -2.3f, 0f);
+            _hint.transform.localPosition = new Vector3(0f, -2.85f, 0f);
             _hint.text = _localization.T("ui.hub.hint");
 
             // 操作提示放在 Enter/Esc 提示下方，分两行避免超出 12 格宽的面板。
             _controls = NewText("controls", transform, font, 0.052f, _palette.Stairs, TextAnchor.MiddleCenter);
-            _controls.transform.localPosition = new Vector3(0f, -2.78f, 0f);
+            _controls.transform.localPosition = new Vector3(0f, -3.45f, 0f);
             _controls.text = _localization.T("ui.hub.hint.controls");
             _controls2 = NewText("controls2", transform, font, 0.052f, _palette.Stairs, TextAnchor.MiddleCenter);
-            _controls2.transform.localPosition = new Vector3(0f, -3.18f, 0f);
+            _controls2.transform.localPosition = new Vector3(0f, -3.85f, 0f);
             _controls2.text = _localization.T("ui.hub.hint.controls2");
 
             // 死亡/结局/主动退出回到房间时，用按钮下方这一块显示本局结算。
             _resultTitle = NewText("result_title", transform, font, 0.07f, _palette.SnakeHead, TextAnchor.MiddleCenter);
-            _resultTitle.transform.localPosition = new Vector3(0f, -2.5f, 0f);
             _resultRows = new[]
             {
                 NewText("result_level", transform, font, 0.035f, _palette.Stairs, TextAnchor.MiddleCenter),
                 NewText("result_kills", transform, font, 0.035f, _palette.Stairs, TextAnchor.MiddleCenter),
                 NewText("result_gold", transform, font, 0.035f, _palette.Stairs, TextAnchor.MiddleCenter)
             };
-            _resultRows[0].transform.localPosition = new Vector3(0f, -3.0f, 0f);
-            _resultRows[1].transform.localPosition = new Vector3(0f, -3.22f, 0f);
-            _resultRows[2].transform.localPosition = new Vector3(0f, -3.44f, 0f);
-            // 首次启动还没有本局：先隐藏整块，只显示标题、按钮和键盘提示。
+            // 首次启动还没有本局：先隐藏整块，只显示标题、武器卡与按钮。
             ShowResult(null);
         }
 
@@ -208,9 +185,14 @@ namespace Rougelike.Screens
             // 有结算块时把按钮上移，给标题和三行统计让出面板下半部；
             // 有继续按钮时三个按钮按固定间距排开。
             ApplyLayout(hasResult, _hasContinue);
+
+            // 结算块的位置随「继续游戏」是否出现而变：有继续时整体再下移一格，
+            // 避免三/四个按钮和结算三行挤在一起。
+            var titleY = _hasContinue ? -3.1f : -2.75f;
             if (_resultTitle != null)
             {
                 _resultTitle.text = hasResult ? _localization.T(result.Value.TitleKey) : string.Empty;
+                _resultTitle.transform.localPosition = new Vector3(0f, titleY, 0f);
                 _resultTitle.gameObject.SetActive(hasResult);
             }
 
@@ -223,11 +205,15 @@ namespace Rougelike.Screens
                     _resultRows[1].text = _localization.T("ui.hub.result.kills", snapshot.Kills);
                     _resultRows[2].text = _localization.T("ui.hub.result.gold", snapshot.RunGold);
                 }
-
-                foreach (var row in _resultRows)
+                else
                 {
-                    if (!hasResult) row.text = string.Empty;
-                    row.gameObject.SetActive(hasResult);
+                    foreach (var row in _resultRows) row.text = string.Empty;
+                }
+
+                for (var i = 0; i < _resultRows.Length; i++)
+                {
+                    _resultRows[i].transform.localPosition = new Vector3(0f, titleY - 0.45f - i * 0.3f, 0f);
+                    _resultRows[i].gameObject.SetActive(hasResult);
                 }
             }
 
@@ -240,24 +226,23 @@ namespace Rougelike.Screens
         /// <summary>
         /// 按是否显示结算块与继续按钮摆放按钮：
         /// 上方保持开始/继续的纵向位置，最下面一行左右并排放「设置」与「退出」，
-        /// 这样标题与按钮之间不再挤进第四个按钮，也不会互相压字。
+        /// 这样标题、武器卡与按钮之间不会互相压字。
         /// </summary>
         private void ApplyLayout(bool hasResult, bool hasContinue)
         {
             if (hasContinue)
             {
-                _startCenter = new Vector3(0f, 0.9f, 0f);
-                _continueCenter = new Vector3(0f, -0.35f, 0f);
-                _settingsCenter = new Vector3(-2.55f, -1.6f, 0f);
-                _exitCenter = new Vector3(2.55f, -1.6f, 0f);
+                _startCenter = new Vector3(0f, 0.2f, 0f);
+                _continueCenter = new Vector3(0f, -0.95f, 0f);
+                _settingsCenter = new Vector3(-2.55f, -2.15f, 0f);
+                _exitCenter = new Vector3(2.55f, -2.15f, 0f);
             }
             else
             {
-                _startCenter = new Vector3(0f, hasResult ? 0.9f : 0.55f, 0f);
+                _startCenter = new Vector3(0f, 0.2f, 0f);
                 _continueCenter = new Vector3(0f, 1.2f, 0f);
-                var bottomY = hasResult ? -0.4f : -1.15f;
-                _settingsCenter = new Vector3(-2.55f, bottomY, 0f);
-                _exitCenter = new Vector3(2.55f, bottomY, 0f);
+                _settingsCenter = new Vector3(-2.55f, -1.6f, 0f);
+                _exitCenter = new Vector3(2.55f, -1.6f, 0f);
             }
 
             if (_startRoot != null) _startRoot.transform.localPosition = _startCenter;
@@ -273,15 +258,18 @@ namespace Rougelike.Screens
             if (_controls != null) _controls.gameObject.SetActive(!hasResult && !hasContinue);
             if (_controls2 != null) _controls2.gameObject.SetActive(!hasResult && !hasContinue);
             if (_hint != null)
-                _hint.transform.localPosition = new Vector3(0f, hasContinue ? -2.65f : -2.3f, 0f);
+                _hint.transform.localPosition = new Vector3(0f, hasContinue ? -3.15f : -2.85f, 0f);
         }
 
         /// <summary>
-        /// 世界坐标命中测试：返回鼠标落在哪个按钮上，供 Game 层决定开始/继续/退出。
+        /// 世界坐标命中测试：先判三张武器卡，再判按钮。
+        /// 点在卡片上返回 <see cref="HubAction.Weapon"/>，具体 id 由 HitTestWeapon 再取一次。
         /// 继续按钮隐藏时不参与命中。
         /// </summary>
         public HubAction HitTest(Vector3 world)
         {
+            if (_weaponCards != null && _weaponCards.HitTest(world) != null) return HubAction.Weapon;
+
             var local = transform.InverseTransformPoint(world);
             if (Inside(local, _startCenter)) return HubAction.Start;
             if (_hasContinue && Inside(local, _continueCenter)) return HubAction.Continue;

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using Rougelike.Core.I18n;
 using Rougelike.Core.Json;
@@ -78,6 +79,17 @@ namespace Rougelike.EditorTools
 
                     var hub = HubView.Create(null, palette, localization);
                     hub.ConfigureCamera(camera);
+
+                    // 三张武器卡必须来自 weapons.json 的真实定义（名称/描述走 ui.csv），
+                    // 缺少任一可选武器就让截图直接失败，而不是交一张缺卡的图。
+                    var hubWeapons = new List<WeaponDef>();
+                    foreach (var weaponId in GameBootstrap.SelectableWeaponIds)
+                    {
+                        if (!content.Weapons.TryGet(weaponId, out var weaponDef))
+                            throw new InvalidOperationException($"selectable weapon '{weaponId}' is missing");
+                        hubWeapons.Add(weaponDef);
+                    }
+                    hub.SetWeapons(hubWeapons, GameBootstrap.DefaultWeaponId);
                     var hasRunSave = RunSave.TryLoad(saves, out _, out _);
                     if (screen == "hub-save" && !hasRunSave)
                         throw new InvalidOperationException("constructed run save could not be reloaded");
@@ -102,6 +114,41 @@ namespace Rougelike.EditorTools
                     {
                         throw new InvalidOperationException("continue button is clickable without a run save");
                     }
+
+                    // 三张卡逐张模拟真实点击：命中必须是 Weapon，且返回的 id 与卡片一致。
+                    for (var i = 0; i < hub.WeaponCount; i++)
+                    {
+                        var cardId = hub.WeaponCardId(i);
+                        RequireClick(camera, hub.WeaponCardWorld(i), world =>
+                            hub.HitTest(world) == HubAction.Weapon && hub.HitTestWeapon(world) == cardId,
+                            "weapon-card:" + cardId);
+                    }
+
+                    // 先切到第二张卡确认高亮跟随选择，再恢复默认长剑，让截图展示玩家首次进入时的真实默认态。
+                    if (screen == "hub" && hub.WeaponCount > 1)
+                    {
+                        var showcaseId = hub.WeaponCardId(1);
+                        hub.SetSelectedWeapon(showcaseId);
+                        if (hub.SelectedWeaponId != showcaseId)
+                            throw new InvalidOperationException(
+                                $"hub selection '{hub.SelectedWeaponId}' does not follow '{showcaseId}'");
+                        Debug.Log($"SHOT HUB SELECT weapon='{showcaseId}' OK");
+
+                        hub.SetSelectedWeapon(GameBootstrap.DefaultWeaponId);
+                        if (hub.SelectedWeaponId != GameBootstrap.DefaultWeaponId)
+                            throw new InvalidOperationException(
+                                $"hub selection did not reset to '{GameBootstrap.DefaultWeaponId}'");
+                        Debug.Log($"SHOT HUB SELECT RESET weapon='{hub.SelectedWeaponId}' OK");
+                    }
+
+                    // 卡片文案全部来自 ui.csv；日志同时给出选中态与每张卡的文字。
+                    var cardLog = new System.Text.StringBuilder();
+                    for (var i = 0; i < hub.WeaponCount; i++)
+                    {
+                        if (cardLog.Length > 0) cardLog.Append(" || ");
+                        cardLog.Append(hub.WeaponCardId(i)).Append("='").Append(hub.WeaponCardText(i)).Append('\'');
+                    }
+                    Debug.Log($"SHOT HUB WEAPONS count={hub.WeaponCount} selected='{hub.SelectedWeaponId}' cards=[{cardLog}]");
 
                     // 操作提示必须来自 ui.csv，横幅在截图里能直接看到。
                     Debug.Log($"SHOT HUB HINT '{localization.T("ui.hub.hint.controls")} | {localization.T("ui.hub.hint.controls2")}'");

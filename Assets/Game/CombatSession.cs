@@ -17,13 +17,19 @@ namespace Rougelike.Game
 
         public Shop Shop { get; } = Shop.CreateDefault();
 
-        /// <summary>新建一局：先把局外成长叠加到配置上，再按章节顺序载入第一关。</summary>
-        public CombatSession(ContentBundle content, MetaProgression meta, int seed)
+        /// <summary>
+        /// 新建一局：先把局外成长叠加到配置上，再按章节顺序载入第一关。
+        /// startingWeaponId 是 Hub 选中的开局武器；为空时沿用 game.json 的默认武器。
+        /// MetaBoosts.Apply 返回的是配置副本，覆盖 PlayerWeapon 不会改动基础内容。
+        /// </summary>
+        public CombatSession(ContentBundle content, MetaProgression meta, int seed, string startingWeaponId = null)
         {
             Content = content;
             Meta = meta;
             Seed = seed;
             _config = MetaBoosts.Apply(content.Config, meta, content.Progression);
+            // 首关由 LevelBuilder 按 _config.Combat.PlayerWeapon 建武器；后续关仍走 RunCarry.WeaponId。
+            if (!string.IsNullOrEmpty(startingWeaponId)) _config.Combat.PlayerWeapon = startingWeaponId;
             BuildOrder();
             LoadIndex(0);
         }

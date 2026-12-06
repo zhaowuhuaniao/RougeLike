@@ -41,6 +41,8 @@ namespace Rougelike.Model
     {
         public string Id;
         public string NameKey;
+        /// <summary>武器描述的文案 key（ui.csv 的 weapon.*.desc）；Hub 武器卡直接显示它，可为空。</summary>
+        public string DescKey;
         public WeaponKind Kind;
         public int Damage;
         public int Cooldown;
@@ -95,6 +97,7 @@ namespace Rougelike.Model
             {
                 Id = root.GetString("id"),
                 NameKey = root.GetString("nameKey"),
+                DescKey = root.GetString("descKey"),
                 Kind = ParseEnum(root.GetString("kind"), WeaponKind.Melee),
                 Damage = root.GetInt("damage", 1),
                 Cooldown = root.GetInt("cooldown", 0),
