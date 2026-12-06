@@ -33,31 +33,19 @@ namespace Rougelike.Game
             // 两个外壳动作不依赖会话：Hub 是开局前的状态，hub_start 必须能建出新局。
             if (act == "hub_start")
             {
-                // 用 Hub 当前选择开局；选择本身由 select_weapon 落 profile。
+                // 从开局房间开始；开局武器由房间地上的两把武器决定，不再有选武器步骤。
                 _game.StartRunFromHub();
+                var started = _game.Session;
                 return J.Stringify(new JsonObject
                 {
                     ["ok"] = true,
                     ["screen"] = "run",
-                    ["seed"] = _game.Session.Seed,
-                    ["weapon"] = _game.Session.Run.PlayerWeapon?.Def.Id,
-                    ["selectedWeapon"] = _game.SelectedWeaponId,
+                    ["seed"] = started.Seed,
+                    ["chapter"] = started.ChapterId,
+                    ["level"] = started.LevelId,
+                    ["inStartRoom"] = started.InStartRoom,
+                    ["weapon"] = started.Run.PlayerWeapon?.Def.Id,
                     ["hasRunSave"] = _game.HasRunSave
-                });
-            }
-
-            // 选武器不要求已在 Hub：关卡内也能改“下一次新局”的选择，但不会换掉当前武器。
-            if (act == "select_weapon")
-            {
-                var weaponId = args.GetString("id") ?? args.GetString("weapon");
-                var ok = _game.SelectWeapon(weaponId, out var error);
-                return J.Stringify(new JsonObject
-                {
-                    ["ok"] = ok,
-                    ["error"] = error,
-                    ["selectedWeapon"] = _game.SelectedWeaponId,
-                    ["saved"] = _game.Profile.GetString("selectedWeapon"),
-                    ["screen"] = _game.Screen.ToString().ToLowerInvariant()
                 });
             }
 
@@ -78,6 +66,7 @@ namespace Rougelike.Game
                     var resumed = _game.Session;
                     result["seed"] = resumed.Seed;
                     result["levelIndex"] = resumed.LevelIndex;
+                    result["inStartRoom"] = resumed.InStartRoom;
                     result["chapter"] = resumed.ChapterId;
                     result["level"] = resumed.LevelId;
                     result["hp"] = DisplayValue(resumed.Run.Player.Hp);
@@ -85,7 +74,6 @@ namespace Rougelike.Game
                     result["gold"] = resumed.Run.RunGold;
                     result["kills"] = resumed.Stats.Kills;
                     result["weapon"] = resumed.Run.PlayerWeapon?.Def.Id;
-                    result["selectedWeapon"] = _game.SelectedWeaponId;
                     var items = new JsonObject();
                     foreach (var pair in resumed.Run.ItemCounts) items[pair.Key] = pair.Value;
                     result["items"] = items;
@@ -442,8 +430,6 @@ namespace Rougelike.Game
                     ["volume"] = _game.MasterVolume,
                     ["muted"] = _game.Muted
                 },
-                // 开局武器选择与屏幕状态无关：重启后从 profile 恢复，供持久化验收直接读取。
-                ["selectedWeapon"] = _game.SelectedWeaponId,
                 // 实际使用的存档根目录；测试模式是隔离目录，方便外部确认没有碰到玩家存档。
                 ["savesRoot"] = _game.SavesRoot
             };
@@ -493,6 +479,16 @@ state["actionsLeft"] = run.ActionsLeft;
 
 state["portal"] = run.Portal.HasValue ? (object)CellJson(run.Portal.Value) : null;
             state["portalEntered"] = run.PortalEntered;
+            // 房间标记与地上武器：验收时用来确认“在房间、手里是长剑、地上有哪两把”。
+            state["inStartRoom"] = _game.Session.InStartRoom;
+            var weaponPickups = new JsonArray();
+            foreach (var pickup in run.WeaponPickups)
+                weaponPickups.Add(new JsonObject
+                {
+                    ["id"] = pickup.WeaponId,
+                    ["cell"] = CellJson(pickup.Position)
+                });
+            state["weaponPickups"] = weaponPickups;
 
             state["weapon"] = run.PlayerWeapon?.Def.Id;
             state["weaponCooldown"] = run.PlayerWeapon?.CooldownRemaining ?? 0;

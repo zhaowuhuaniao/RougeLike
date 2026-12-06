@@ -8,6 +8,7 @@ namespace Rougelike.Screens
         private static Sprite _white;
         private static Sprite _arrow;
         private static Color _arrowOutline;
+        private static Sprite _triangle;
 
         /// <summary>
         /// 返回共用的 1×1 白色精灵；首次调用时创建并缓存，后续所有色块视图复用同一张。
@@ -88,6 +89,45 @@ namespace Rougelike.Screens
             _arrow = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
             _arrowOutline = outline;
             return _arrow;
+        }
+
+        /// <summary>
+        /// 返回共用的白色实心三角形（尖朝上），用于开局房间地上的武器。
+        /// 只生成一张贴图，调用方用 SpriteRenderer.color 染成红/蓝等不同颜色。
+        /// </summary>
+        public static Sprite Triangle()
+        {
+            if (_triangle != null) return _triangle;
+
+            const int size = 16;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Point,
+                name = "SpriteFactory.Triangle"
+            };
+
+            var pixels = new Color[size * size];
+            var clear = new Color(0f, 0f, 0f, 0f);
+            for (var i = 0; i < pixels.Length; i++) pixels[i] = clear;
+
+            // 底边贴 y=1、顶点落在 y=size-2，尖朝上且左右对称；质心仍在贴图中心附近。
+            var centerX = (size - 1) * 0.5f;
+            for (var y = 1; y <= size - 2; y++)
+            {
+                var t = (y - 1) / (float)(size - 3); // 0 = 底边，1 = 顶点
+                var half = Mathf.RoundToInt((1f - t) * (size * 0.5f - 1f));
+                for (var dx = -half; dx <= half; dx++)
+                {
+                    var x = Mathf.RoundToInt(centerX + dx);
+                    if (x < 0 || x >= size) continue;
+                    pixels[y * size + x] = Color.white;
+                }
+            }
+
+            texture.SetPixels(pixels);
+            texture.Apply();
+            _triangle = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
+            return _triangle;
         }
     }
 }

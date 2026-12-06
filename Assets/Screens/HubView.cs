@@ -3,25 +3,23 @@ using UnityEngine;
 
 namespace Rougelike.Screens
 {
-    /// <summary>开局房间里的按钮/武器卡命中结果；None 表示点在空白处。</summary>
+    /// <summary>开局房间里的按钮命中结果；None 表示点在空白处。</summary>
     public enum HubAction
     {
         None,
         Start,
         Continue,
         Settings,
-        Exit,
-        /// <summary>点在三张武器卡之一上；具体武器 id 由 <see cref="HubView.HitTestWeapon"/> 返回。</summary>
-        Weapon
+        Exit
     }
 
     /// <summary>
-    /// 开局房间（Hub）：一块纯色面板 + 标题 + 三张武器卡 +「开始游戏」/「继续游戏」等按钮，
+    /// 开局房间（Hub）：一块纯色面板 + 标题 +「开始游戏」/「继续游戏」/「设置」/「退出」四个按钮，
     /// 有本局结算时在按钮下方补一个标题加三行统计的结算块。
     /// 这一层只负责摆放和命中判定，不读鼠标、不改游戏状态；Game 层把屏幕坐标
     /// 换算成世界坐标后调用 HitTest，避免 Screens 反向依赖输入设备。
     /// </summary>
-    public sealed partial class HubView : MonoBehaviour
+    public sealed class HubView : MonoBehaviour
     {
         private const float PanelWidth = 12f;
         private const float PanelHeight = 8.8f;
@@ -40,8 +38,6 @@ namespace Rougelike.Screens
         private Palette _palette;
         private Localization _localization;
         private TextMesh _title;
-        private TextMesh _weaponLabel;
-        private HubWeaponCards _weaponCards;
         private TextMesh _hint;
         // 房间底部的操作提示分两行：一行放移动/攻击/跳过，一行放商店与悬停。
         private TextMesh _controls;
@@ -86,8 +82,8 @@ namespace Rougelike.Screens
         }
 
         /// <summary>
-        /// 搭建纯色底板、标题、三张武器卡与按钮；所有文字都来自 ui.csv，不在代码里写死。
-        /// 卡片由 Game 层在 ShowHub 时用 SetWeapons 填入，确保素材/文案仍由数据决定。
+        /// 搭建纯色底板、标题与四个按钮；所有文字都来自 ui.csv，不在代码里写死。
+        /// 开局武器不再在 Hub 选择，武器由开局房间地上的两把武器决定。
         /// </summary>
         public void Build(Palette palette, Localization localization)
         {
@@ -104,18 +100,12 @@ namespace Rougelike.Screens
             BuildPanelBorder(PanelWidth, PanelHeight);
 
             _title = NewText("title", transform, font, 0.15f, _palette.SnakeHead, TextAnchor.MiddleCenter);
-            _title.transform.localPosition = new Vector3(0f, 3.72f, 0f);
+            _title.transform.localPosition = new Vector3(0f, 3.4f, 0f);
             _title.text = _localization.T("ui.hub.title");
 
-            // 标题与三张卡之间的小标题，说明这一排是开局武器选择。
-            _weaponLabel = NewText("weapon_label", transform, font, 0.055f, _palette.Stairs, TextAnchor.MiddleCenter);
-            _weaponLabel.transform.localPosition = new Vector3(0f, 2.92f, 0f);
-            _weaponLabel.text = _localization.T("ui.hub.weapon");
-            _weaponCards = HubWeaponCards.Create(transform, _palette, _localization);
-
-            _startCenter = BuildButton("start", "ui.hub.start", 0.2f, _palette.SnakeHead, font, out _startRoot);
+            _startCenter = BuildButton("start", "ui.hub.start", 0.8f, _palette.SnakeHead, font, out _startRoot);
             // 继续按钮默认隐藏；有 run 存档时由 Game 层调用 ShowContinue(true) 显示并前移。
-            _continueCenter = BuildButton("continue", "ui.hub.continue", -0.95f, _palette.Stairs, font, out _continueRoot);
+            _continueCenter = BuildButton("continue", "ui.hub.continue", -0.45f, _palette.Stairs, font, out _continueRoot);
             _continueRoot.SetActive(false);
             // 设置入口与退出并排放在最下面一行；具体位置由 ApplyLayout 按有无结算块/继续按钮统一摆放。
             _settingsCenter = BuildButton("settings", "ui.hub.settings", -1.6f, _palette.Stairs, font, out _settingsRoot);
@@ -232,15 +222,15 @@ namespace Rougelike.Screens
         {
             if (hasContinue)
             {
-                _startCenter = new Vector3(0f, 0.2f, 0f);
-                _continueCenter = new Vector3(0f, -0.95f, 0f);
+                _startCenter = new Vector3(0f, 0.8f, 0f);
+                _continueCenter = new Vector3(0f, -0.45f, 0f);
                 _settingsCenter = new Vector3(-2.55f, -2.15f, 0f);
                 _exitCenter = new Vector3(2.55f, -2.15f, 0f);
             }
             else
             {
-                _startCenter = new Vector3(0f, 0.2f, 0f);
-                _continueCenter = new Vector3(0f, 1.2f, 0f);
+                _startCenter = new Vector3(0f, 0.8f, 0f);
+                _continueCenter = new Vector3(0f, 1.8f, 0f);
                 _settingsCenter = new Vector3(-2.55f, -1.6f, 0f);
                 _exitCenter = new Vector3(2.55f, -1.6f, 0f);
             }
@@ -262,14 +252,11 @@ namespace Rougelike.Screens
         }
 
         /// <summary>
-        /// 世界坐标命中测试：先判三张武器卡，再判按钮。
-        /// 点在卡片上返回 <see cref="HubAction.Weapon"/>，具体 id 由 HitTestWeapon 再取一次。
+        /// 世界坐标命中测试：按开始/继续/设置/退出四个按钮判定。
         /// 继续按钮隐藏时不参与命中。
         /// </summary>
         public HubAction HitTest(Vector3 world)
         {
-            if (_weaponCards != null && _weaponCards.HitTest(world) != null) return HubAction.Weapon;
-
             var local = transform.InverseTransformPoint(world);
             if (Inside(local, _startCenter)) return HubAction.Start;
             if (_hasContinue && Inside(local, _continueCenter)) return HubAction.Continue;

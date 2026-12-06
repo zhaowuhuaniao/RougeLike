@@ -135,3 +135,5 @@ weapon.doubleStrike,双连击,Double Strike
 weapon.doubleStrike.desc,每次攻击挥出两刀，每刀 50% 命中并造成 2 点伤害。,Each attack swings twice; each swing has a 50% chance to deal 2 damage.
 weapon.stepBolt,步雷,Step Bolt
 weapon.stepBolt.desc,无法普通攻击；每成功移动 2 步，对随机一名敌人造成 3 点伤害。,Cannot attack; every 2 successful steps deals 3 damage to a random enemy.
+ui.room.title,序章,Prologue
+ui.debug.weaponPickup,地上武器 {0}（{1}）,Ground weapon {0} ({1})

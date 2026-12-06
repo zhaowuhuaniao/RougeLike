@@ -41,8 +41,11 @@ namespace Rougelike.Model
 
         /// <summary>本局累计获得的金币；跨关时写入 RunCarry，下一关从快照恢复后继续累加。</summary>
         public int RunGold { get; set; }
-        /// <summary>玩家当前武器；本局内不换武器，冷却记在 WeaponState 上。</summary>
-        public WeaponState PlayerWeapon { get; }
+        /// <summary>
+        /// 玩家当前武器；本局内可通过踩地上的武器交换，冷却记在 WeaponState 上。
+        /// 只允许 RunState 内部的交换逻辑改写。
+        /// </summary>
+        public WeaponState PlayerWeapon { get; private set; }
         /// <summary>尚未结算的敌方子弹；环境阶段逐格推进，命中或撞墙后移除。</summary>
         public List<EnemyBullet> EnemyBullets { get; } = new List<EnemyBullet>();
 
@@ -55,11 +58,20 @@ namespace Rougelike.Model
         /// <summary>装备数据库；为空表示本局不支持装备。</summary>
 public EquipmentDatabase Equipment { get; set; }
 
+        /// <summary>武器数据库；交换地上的武器时用它把 id 变成运行时武器。</summary>
+        public WeaponDatabase Weapons { get; set; }
+
         /// <summary>道具数据库；为空表示本局不生成道具。</summary>
         public ItemDatabase Items { get; set; }
 
         /// <summary>本关尚未拾取的道具；蛇头踏入时按道具类型立即生效，然后从列表移除。</summary>
 public List<Pickup> Pickups { get; } = new List<Pickup>();
+
+        /// <summary>
+        /// 地上的武器；蛇头踩到该格时与手上的武器交换。
+        /// 开局房间用它放两把可交换武器，进入 A1 后列表为空。
+        /// </summary>
+        public List<WeaponPickup> WeaponPickups { get; } = new List<WeaponPickup>();
 
         /// <summary>本局中每一种行为技能被选择的次数。</summary>
         public Dictionary<string, int> SkillUses { get; } = new Dictionary<string, int>();
@@ -130,6 +142,40 @@ public List<Pickup> Pickups { get; } = new List<Pickup>();
         public void RecomputeItemBonus()
         {
             RecomputeItemBonus(Items);
+        }
+
+        /// <summary>
+        /// 与脚下地上的武器交换：玩家拿起该格的武器，原来的武器留在同一格；
+        /// 武器 id 在武器表里找不到时什么都不做并返回 false。
+        /// 交换后重算攻击 base（新武器 damage + 局外加成 + 攻击道具加成），
+        /// 并重算装备被动，保证 EffectiveAttack 立刻反映新武器。
+        /// </summary>
+        public bool TrySwapWeaponAt(Cell cell)
+        {
+            for (var i = 0; i < WeaponPickups.Count; i++)
+            {
+                var pickup = WeaponPickups[i];
+                if (pickup.Position != cell) continue;
+                if (Weapons == null || !Weapons.TryGet(pickup.WeaponId, out var def)) return false;
+
+                var oldWeaponId = PlayerWeapon?.Def?.Id;
+                PlayerWeapon = new WeaponState(def);
+                // 装备攻击仍走 Actor.BonusAttack，这里只重算攻击 base，避免重复累加。
+                Player.Attack = def.Damage + (Combat?.WeaponAttackBonus ?? 0f) + ItemAttackBonus;
+                Player.RecomputeEquipment(Equipment);
+
+                if (string.IsNullOrEmpty(oldWeaponId))
+                {
+                    // 手上没有武器时只捡起地上的武器，格子清空。
+                    WeaponPickups.RemoveAt(i);
+                }
+                else
+                {
+                    pickup.WeaponId = oldWeaponId;
+                }
+                return true;
+            }
+            return false;
         }
 
         /// <summary>传送门所在的格子，清空本关后开启。</summary>
@@ -264,5 +310,25 @@ public List<Pickup> Pickups { get; } = new List<Pickup>();
         {
             if (Status == RunStatus.Playing) Status = status;
         }
+    }
+
+    /// <summary>
+    /// 掉在地板上的武器。蛇头踩到该格时与手上的武器交换：
+    /// 捡起这里的武器，并把原来的武器留在这张格子上，所以同一格可以反复交换。
+    /// </summary>
+    public sealed class WeaponPickup
+    {
+        /// <summary>在指定格子上登记一把可交换的武器。</summary>
+        public WeaponPickup(string weaponId, Cell position)
+        {
+            WeaponId = weaponId;
+            Position = position;
+        }
+
+        /// <summary>地上的武器 id；交换后会被替换成玩家原来的武器 id。</summary>
+        public string WeaponId { get; set; }
+
+        /// <summary>武器所在的格子；房间内不移动。</summary>
+        public Cell Position { get; }
     }
 }

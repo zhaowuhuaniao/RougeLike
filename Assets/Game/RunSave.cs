@@ -18,8 +18,11 @@ namespace Rougelike.Game
         /// <summary>本局种子；恢复时按“种子 + 关卡序号”重建同一张地图。</summary>
         public int Seed;
 
-        /// <summary>当前关卡在章节编排里的序号；从该关开头恢复。</summary>
+        /// <summary>当前关卡在章节编排里的序号；开局房间固定为 -1。</summary>
         public int LevelIndex;
+
+        /// <summary>存档是否停在开局房间；为 true 时 LevelIndex 固定为 -1。</summary>
+        public bool InStartRoom;
 
         /// <summary>跨关快照：蛇头/身体节/装备/武器/金币/香蕉/道具。</summary>
         public RunCarry Carry;
@@ -84,6 +87,8 @@ namespace Rougelike.Game
                 ["version"] = Version,
                 ["seed"] = session.Seed,
                 ["levelIndex"] = session.LevelIndex,
+                // 房间存档：inStartRoom=true 且 levelIndex=-1，继续游戏时回到空房间而不是 A1。
+                ["inStartRoom"] = session.InStartRoom,
                 ["carry"] = new JsonObject
                 {
                     ["maxHp"] = carry.MaxHp,
@@ -161,7 +166,18 @@ namespace Rougelike.Game
             }
             var seed = data.GetInt("seed", 0);
             var levelIndex = data.GetInt("levelIndex", -1);
-            if (levelIndex < 0)
+            // 旧存档没有 inStartRoom 字段，按 false 处理（旧档只可能停在正式关卡里）。
+            var inStartRoom = data.GetBool("inStartRoom", false);
+            if (inStartRoom)
+            {
+                // 房间不是章节编排里的一关，关卡序号固定为 -1。
+                if (levelIndex != -1)
+                {
+                    error = $"run save is in the start room but levelIndex is {levelIndex}";
+                    return false;
+                }
+            }
+            else if (levelIndex < 0)
             {
                 error = $"run save has invalid levelIndex {levelIndex}";
                 return false;
@@ -208,6 +224,7 @@ namespace Rougelike.Game
                 Version = version,
                 Seed = seed,
                 LevelIndex = levelIndex,
+                InStartRoom = inStartRoom,
                 Carry = carry,
                 Stats = stats,
                 SavedAtUtc = savedAtUtc

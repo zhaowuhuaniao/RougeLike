@@ -30,7 +30,7 @@ namespace Rougelike.Model.Content
             var weapons = LoadWeaponIds(contentRoot, errors);
             var behaviors = LoadBehaviors(contentRoot, errors);
             var units = LoadUnits(contentRoot, behaviors, weapons, errors);
-            ValidateLevels(contentRoot, units, errors);
+            ValidateLevels(contentRoot, units, weapons, errors);
             return errors;
         }
 
@@ -165,8 +165,10 @@ namespace Rougelike.Model.Content
         /// <summary>
         /// 检查 levels.json 里每个敌人的 unit 引用与占格：禁止内联数值字段，
         /// 并按单位 size 逐格确认在地图内、是地板、且不与玩家出生点重叠。
+        /// 同时校验地上的武器 id 都能在 weapons.json 里找到。
         /// </summary>
-        private static void ValidateLevels(string contentRoot, Dictionary<string, UnitDef> units, List<string> errors)
+        private static void ValidateLevels(string contentRoot, Dictionary<string, UnitDef> units,
+            HashSet<string> weapons, List<string> errors)
         {
             var path = Path.Combine(contentRoot, "data", "levels.json");
             if (!File.Exists(path))
@@ -201,6 +203,23 @@ namespace Rougelike.Model.Content
                 var playerY = player?.GetInt("y", -1) ?? -1;
                 var rows = level.GetArray("rows");
                 var enemies = level.GetArray("enemies");
+
+                // 地上武器：id 必须能在 weapons.json 解析到，否则开局房间会摆出捡不起来的武器。
+                var weaponPickups = level.GetArray("weaponPickups");
+                if (weaponPickups != null)
+                {
+                    for (var i = 0; i < weaponPickups.Count; i++)
+                    {
+                        if (weaponPickups[i] is not JsonObject pickup) continue;
+                        var where = $"levels.json: level '{levelId}' weapon {i}";
+                        var weaponId = pickup.GetString("id");
+                        if (string.IsNullOrEmpty(weaponId))
+                            errors.Add($"{where} is missing 'id'");
+                        else if (!weapons.Contains(weaponId))
+                            errors.Add($"{where} references unknown weapon '{weaponId}'");
+                    }
+                }
+
                 if (enemies == null) continue;
 
                 for (var i = 0; i < enemies.Count; i++)

@@ -236,6 +236,15 @@ namespace Rougelike.Screens
                 return true;
             }
 
+            // 4.5 地上的武器：显示武器名称（悬停房间里的三角即可确认是哪一把）。
+            foreach (var weapon in run.WeaponPickups)
+            {
+                if (weapon.Position != cell) continue;
+                _lines.Add(L("ui.debug.weaponPickup", PickupWeaponName(run, weapon.WeaponId), weapon.WeaponId));
+                _lines.Add(PositionLine(weapon.Position));
+                return true;
+            }
+
             // 5. 传送门最后，避免清层后盖住仍站在门上的单位 / 道具信息。
             if (run.Portal.HasValue && run.Portal.Value == cell)
             {
@@ -297,6 +306,15 @@ namespace Rougelike.Screens
             if (run.Items == null || !run.Items.TryGet(itemId, out var def) || def == null ||
                 string.IsNullOrEmpty(def.NameKey)) return null;
             return L(def.NameKey);
+        }
+
+        /// <summary>把地上武器 id 解析成本地化名称；武器表缺失或没有名称 key 时退回 id。</summary>
+        private string PickupWeaponName(RunState run, string weaponId)
+        {
+            if (run.Weapons != null && run.Weapons.TryGet(weaponId, out var def) &&
+                def != null && !string.IsNullOrEmpty(def.NameKey))
+                return L(def.NameKey);
+            return weaponId;
         }
 
         /// <summary>

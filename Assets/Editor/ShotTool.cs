@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using Rougelike.Core.I18n;
 using Rougelike.Core.Json;
@@ -58,7 +57,7 @@ namespace Rougelike.EditorTools
                 }
 
                 // hub 画面不建会话：--shot board 仍然直接渲染关卡，绕过开局房间。
-                // hub-save 会先构造一份真实的 run 存档，用来验证有档时「继续游戏」按钮出现。
+                // hub-save 会先构造一份真实的 run 存档（A1 存档），用来验证有档时「继续游戏」按钮出现。
                 // settings 在 Hub 上再叠一层设置面板，验证入口、滑块、静音与返回都可点。
                 if (screen == "hub" || screen == "hub-save" || screen == "settings")
                 {
@@ -68,7 +67,8 @@ namespace Rougelike.EditorTools
                     if (screen == "hub-save")
                     {
                         var hubMeta = MetaProgression.FromJson(new JsonObject());
-                        var hubSession = new CombatSession(content, hubMeta, seed);
+                        // 存档画面验证的是“关卡内继续”，所以直接从 A1 建会话，不进入开局房间。
+                        var hubSession = new CombatSession(content, hubMeta, seed, startInRoom: false);
                         // 让存档摘要不是满血/0 金，截图与调试输出更容易辨认。
                         hubSession.Run.Player.TakeDamage(3);
                         hubSession.Run.RunGold = 7;
@@ -80,16 +80,6 @@ namespace Rougelike.EditorTools
                     var hub = HubView.Create(null, palette, localization);
                     hub.ConfigureCamera(camera);
 
-                    // 三张武器卡必须来自 weapons.json 的真实定义（名称/描述走 ui.csv），
-                    // 缺少任一可选武器就让截图直接失败，而不是交一张缺卡的图。
-                    var hubWeapons = new List<WeaponDef>();
-                    foreach (var weaponId in GameBootstrap.SelectableWeaponIds)
-                    {
-                        if (!content.Weapons.TryGet(weaponId, out var weaponDef))
-                            throw new InvalidOperationException($"selectable weapon '{weaponId}' is missing");
-                        hubWeapons.Add(weaponDef);
-                    }
-                    hub.SetWeapons(hubWeapons, GameBootstrap.DefaultWeaponId);
                     var hasRunSave = RunSave.TryLoad(saves, out _, out _);
                     if (screen == "hub-save" && !hasRunSave)
                         throw new InvalidOperationException("constructed run save could not be reloaded");
@@ -114,41 +104,6 @@ namespace Rougelike.EditorTools
                     {
                         throw new InvalidOperationException("continue button is clickable without a run save");
                     }
-
-                    // 三张卡逐张模拟真实点击：命中必须是 Weapon，且返回的 id 与卡片一致。
-                    for (var i = 0; i < hub.WeaponCount; i++)
-                    {
-                        var cardId = hub.WeaponCardId(i);
-                        RequireClick(camera, hub.WeaponCardWorld(i), world =>
-                            hub.HitTest(world) == HubAction.Weapon && hub.HitTestWeapon(world) == cardId,
-                            "weapon-card:" + cardId);
-                    }
-
-                    // 先切到第二张卡确认高亮跟随选择，再恢复默认长剑，让截图展示玩家首次进入时的真实默认态。
-                    if (screen == "hub" && hub.WeaponCount > 1)
-                    {
-                        var showcaseId = hub.WeaponCardId(1);
-                        hub.SetSelectedWeapon(showcaseId);
-                        if (hub.SelectedWeaponId != showcaseId)
-                            throw new InvalidOperationException(
-                                $"hub selection '{hub.SelectedWeaponId}' does not follow '{showcaseId}'");
-                        Debug.Log($"SHOT HUB SELECT weapon='{showcaseId}' OK");
-
-                        hub.SetSelectedWeapon(GameBootstrap.DefaultWeaponId);
-                        if (hub.SelectedWeaponId != GameBootstrap.DefaultWeaponId)
-                            throw new InvalidOperationException(
-                                $"hub selection did not reset to '{GameBootstrap.DefaultWeaponId}'");
-                        Debug.Log($"SHOT HUB SELECT RESET weapon='{hub.SelectedWeaponId}' OK");
-                    }
-
-                    // 卡片文案全部来自 ui.csv；日志同时给出选中态与每张卡的文字。
-                    var cardLog = new System.Text.StringBuilder();
-                    for (var i = 0; i < hub.WeaponCount; i++)
-                    {
-                        if (cardLog.Length > 0) cardLog.Append(" || ");
-                        cardLog.Append(hub.WeaponCardId(i)).Append("='").Append(hub.WeaponCardText(i)).Append('\'');
-                    }
-                    Debug.Log($"SHOT HUB WEAPONS count={hub.WeaponCount} selected='{hub.SelectedWeaponId}' cards=[{cardLog}]");
 
                     // 操作提示必须来自 ui.csv，横幅在截图里能直接看到。
                     Debug.Log($"SHOT HUB HINT '{localization.T("ui.hub.hint.controls")} | {localization.T("ui.hub.hint.controls2")}'");
@@ -198,7 +153,9 @@ namespace Rougelike.EditorTools
                 }
 
                 var meta = MetaProgression.FromJson(new Rougelike.Core.Json.JsonObject());
-                var session = new CombatSession(content, meta, seed);
+                // --shot room 从开局房间开始；其余关卡画面（board/shop/...）仍直接从 A1 开始，
+                // 保证既有截图基线不变。
+                var session = new CombatSession(content, meta, seed, startInRoom: screen == "room");
                 var sprites = new SpriteLibrary(Path.Combine(Rougelike.Core.Unity.ContentPaths.Root, "art"));
                 var view = CombatView.Create(null, session.Run, palette, sprites);
                 view.ConfigureCamera(camera);
@@ -216,6 +173,7 @@ namespace Rougelike.EditorTools
                     hud.ShowTip(localization.T("ui.hint.first"), 8f);
                     Debug.Log($"SHOT BOARD TIP '{hud.TipText}'");
                 }
+                if (screen == "room") VerifyStartRoom(session);
                 var overlay = CombatOverlay.Create(null, session.Run.Board.Rows, palette);
 if (screen == "portal")
                 {
@@ -330,6 +288,65 @@ else if (screen == "boss")
                 Debug.LogError($"SHOT FAIL: {ex.Message}");
                 EditorApplication.Exit(1);
             }
+        }
+
+        /// <summary>
+        /// 校验开局房间截图的内容：章节/关卡 id、传送门已开、手里默认长剑、
+        /// 地上两把武器各有可见的三角精灵，且这些三角排在高于地板、低于 HUD 的层。
+        /// 任何一项不成立都让 --shot room 失败，避免交一张看不出房间要素的图。
+        /// </summary>
+        private static void VerifyStartRoom(CombatSession session)
+        {
+            var run = session.Run;
+            if (!session.InStartRoom) throw new InvalidOperationException("shot room did not start in the start room");
+            if (session.ChapterId != "room" || session.LevelId != "room.start")
+                throw new InvalidOperationException(
+                    $"shot room is at {session.ChapterId}-{session.LevelId}, expected room-room.start");
+            if (!run.PortalOpen) throw new InvalidOperationException("start room portal is not open");
+            if (run.PlayerWeapon?.Def.Id != "wp_sword")
+                throw new InvalidOperationException(
+                    $"start room weapon is '{run.PlayerWeapon?.Def.Id}', expected wp_sword");
+            if (run.WeaponPickups.Count != 2)
+                throw new InvalidOperationException(
+                    $"start room has {run.WeaponPickups.Count} weapon pickups, expected 2");
+
+            Color? firstColor = null;
+            for (var i = 0; i < run.WeaponPickups.Count; i++)
+            {
+                var pickup = run.WeaponPickups[i];
+                var go = GameObject.Find("weapon_pickup" + i);
+                if (go == null)
+                    throw new InvalidOperationException($"weapon pickup sprite {i} is missing");
+                var renderer = go.GetComponent<SpriteRenderer>();
+                if (renderer == null || !renderer.enabled)
+                    throw new InvalidOperationException($"weapon pickup sprite {i} is not visible");
+                // 地板格是 0，HUD 最低是 10；三角必须夹在中间。
+                if (renderer.sortingOrder <= 0 || renderer.sortingOrder >= 10)
+                    throw new InvalidOperationException(
+                        $"weapon pickup sprite {i} order {renderer.sortingOrder} is not above floor and below HUD");
+                if (Mathf.Abs(go.transform.localPosition.x - pickup.Position.X) > 0.01f ||
+                    Mathf.Abs(go.transform.localPosition.y - pickup.Position.Y) > 0.01f)
+                    throw new InvalidOperationException(
+                        $"weapon pickup sprite {i} is not on cell ({pickup.Position.X},{pickup.Position.Y})");
+                if (!firstColor.HasValue) firstColor = renderer.color;
+                else if (renderer.color == firstColor.Value)
+                    throw new InvalidOperationException("weapon pickups use the same triangle color, expected two colors");
+            }
+
+            var portal = GameObject.Find("portal");
+            if (portal == null) throw new InvalidOperationException("portal sprite is missing");
+            var portalRenderer = portal.GetComponent<SpriteRenderer>();
+            if (portalRenderer == null || !portalRenderer.enabled)
+                throw new InvalidOperationException("portal sprite is not visible");
+
+            var weaponLog = string.Join(" ", new[]
+            {
+                $"{run.WeaponPickups[0].WeaponId}@({run.WeaponPickups[0].Position.X},{run.WeaponPickups[0].Position.Y})",
+                $"{run.WeaponPickups[1].WeaponId}@({run.WeaponPickups[1].Position.X},{run.WeaponPickups[1].Position.Y})"
+            });
+            Debug.Log($"SHOT ROOM OK level={session.ChapterId}-{session.LevelId} weapon={run.PlayerWeapon?.Def.Id} " +
+                      $"portal=({run.Portal.Value.X},{run.Portal.Value.Y}) weapons=[{weaponLog}] " +
+                      $"cell=({run.Player.Position.X},{run.Player.Position.Y})");
         }
 
         /// <summary>

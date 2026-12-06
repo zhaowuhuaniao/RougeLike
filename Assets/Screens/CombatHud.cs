@@ -123,8 +123,17 @@ namespace Rougelike.Screens
             LayoutExitButton(run.Board.Columns, run.Board.Rows);
             RenderItems(run);
 
-            _status.text = string.Join("   ",
-                _localization.T("ui.combat.level", $"{chapterId}-{levelId}"),
+            // 开局房间不显示章节-关卡编号，改用“序章”标题；
+            // 武器仍沿用同一条 ui.combat.weapon 文案显示当前武器名。
+            // 房间只有 12 列，状态行比正式关卡更挤：整行略缩小并收紧分隔，
+            // 避免右端“行动”被退出按钮压住。
+            var inRoom = chapterId == "room";
+            _status.characterSize = inRoom ? 0.065f : 0.08f;
+            var levelText = inRoom
+                ? _localization.T("ui.room.title")
+                : _localization.T("ui.combat.level", $"{chapterId}-{levelId}");
+            _status.text = string.Join(inRoom ? "  " : "   ",
+                levelText,
                 _localization.T("ui.combat.hp", HpText.Format(run.Player.Hp), HpText.Format(run.Player.MaxHp)),
                 _localization.T("ui.combat.turn", run.Turn),
                 _localization.T("ui.combat.weapon", _localization.T(run.PlayerWeapon?.Def.NameKey ?? "-"), run.PlayerWeapon?.CooldownRemaining ?? 0),

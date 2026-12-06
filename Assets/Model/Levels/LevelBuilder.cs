@@ -90,6 +90,7 @@ namespace Rougelike.Model
             var run = new RunState(board, player, enemies, seed, combat, playerWeapon)
             {
                 Equipment = equipment,
+                Weapons = weapons,
                 Items = items
             };
 
@@ -103,6 +104,19 @@ namespace Rougelike.Model
 
             foreach (var itemSpawn in level.Items)
                 run.Pickups.Add(new Pickup(itemSpawn.ItemId, new Cell(itemSpawn.X, itemSpawn.Y)));
+
+            // 地上的武器只登记 id 与格子；踩到该格时由 RunState.TrySwapWeaponAt 交换。
+            foreach (var weaponSpawn in level.WeaponPickups)
+                run.WeaponPickups.Add(new WeaponPickup(weaponSpawn.WeaponId, new Cell(weaponSpawn.X, weaponSpawn.Y)));
+
+            // 关卡自带传送门（开局房间）时直接开门并置为 Cleared：房间不靠击杀开门，
+            // 玩家仍然可以移动；走进传送门会由回合结算标记 PortalEntered。
+            if (level.HasPortal)
+            {
+                run.OpenPortal(new Cell(level.PortalX.Value, level.PortalY.Value));
+                run.End(RunStatus.Cleared);
+            }
+
             // 开局先跑一次开始阶段：玩家第一回合就有行动点（香蕉回合也立即生效），
             // HUD 的“剩余/上限”也正确。
             run.BeginTurn();

@@ -37,6 +37,10 @@ namespace Rougelike.Screens
         // HP 文字会盖住箭头底部；仍低于伤害数字（28）与覆盖层（50）。
         private const int TelegraphOrder = 9;
 
+        // 地上武器三角：大小约 0.6 格，排序高于地板（0）、低于 HUD（技能槽 10 起）与蛇头（2）。
+        private const float WeaponPickupScale = 0.6f;
+        private const int WeaponPickupOrder = 1;
+
         private readonly Dictionary<string, Entry> _entries = new Dictionary<string, Entry>(StringComparer.Ordinal);
         private readonly Dictionary<string, Vector3> _previous = new Dictionary<string, Vector3>(StringComparer.Ordinal);
         private readonly List<string> _seen = new List<string>();
@@ -48,6 +52,7 @@ namespace Rougelike.Screens
 
         private Sprite _white;
         private Sprite _arrow;
+        private Sprite _triangle;
         private Palette _palette;
         private SpriteLibrary _library;
         private Transform _parent;
@@ -73,6 +78,8 @@ namespace Rougelike.Screens
             _white = SpriteFactory.White();
             // 箭头用背景色描边，避免在浅色地板/白色网格线上“糊成一条线”。
             _arrow = SpriteFactory.Arrow(_palette?.Background ?? Color.black);
+            // 地上武器用同一个白色三角，按序号染成红/蓝两色，表示两把可交换武器。
+            _triangle = SpriteFactory.Triangle();
         }
 
         /// <summary>
@@ -142,10 +149,10 @@ namespace Rougelike.Screens
             _seen.Clear();
             _playerId = run.Player.Id;
 
-            if (run.PortalOpen) Place("portal", run.Portal.Value, _palette.Stairs, 0.9f, null);
+            if (run.PortalOpen) Place("portal", run.Portal.Value, _palette.Stairs, 0.9f, null, sortingOrder: 2);
             var headSprite = _library?.Get(SpriteLibrary.HeadKey(run.Player.Facing));
             // 蛇头贴图本身已经区分四向，这里固定 0° 旋转，避免再被旋转一次。
-            Place("head", run.Player.Position, _palette.SnakeHead, 1f, headSprite, angle: 0f);
+            Place("head", run.Player.Position, _palette.SnakeHead, 1f, headSprite, angle: 0f, sortingOrder: 2);
 
             if (run.Player.Body != null)
             {
@@ -166,6 +173,19 @@ namespace Rougelike.Screens
                 var sprite = _library?.Get(PickupArtKey(run, pickup.ItemId));
                 // 拾取物没有专用贴图时退回传送门蓝色块，保证在任何地板上都看得见。
                 Place($"pickup{i}", pickup.Position, _palette.Stairs, 0.9f, sprite);
+            }
+
+            // 地上的武器：每把画一个约 0.6 格的三角，红/蓝交替。
+            // 排序高于地板、低于 HUD 与蛇头，玩家站在武器格上时仍能看见蛇头。
+            for (var i = 0; i < run.WeaponPickups.Count; i++)
+            {
+                var pickup = run.WeaponPickups[i];
+                var color = i % 2 == 0 ? _palette.Food : _palette.Stairs;
+                var entry = Place($"weapon_pickup{i}", pickup.Position, color, WeaponPickupScale, _triangle,
+                    sortingOrder: WeaponPickupOrder);
+                // 三角是白色贴图，Place 默认按“有贴图 = 白色”处理；这里显式改回红/蓝。
+                entry.BaseColor = color;
+                entry.Renderer.color = color;
             }
 
             foreach (var enemy in run.Enemies)

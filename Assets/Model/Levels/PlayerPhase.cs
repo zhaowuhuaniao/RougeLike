@@ -74,6 +74,9 @@ namespace Rougelike.Model
 
             _run.Player.MoveTo(target, direction);
             PickUpAt(_run.Player.Position);
+            // 交互顺序固定：先拾取掉落装备/道具，再交换脚下地上的武器。
+            // 交换不额外消耗行动点——本次移动已经扣过。
+            _run.TrySwapWeaponAt(_run.Player.Position);
             return (true, false, false, 0);
         }
 

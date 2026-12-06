@@ -21,7 +21,15 @@ namespace Rougelike.Model
         public int Y;
     }
 
-    /// <summary>levels.json 里的一张手写地图：字符行、玩家出生点与敌人/道具出生列表。</summary>
+    /// <summary>levels.json 的一条地上武器记录：武器 id + 格子坐标（开局房间可捡起交换）。</summary>
+    public sealed class WeaponSpawn
+    {
+        public string WeaponId;
+        public int X;
+        public int Y;
+    }
+
+    /// <summary>levels.json 里的一张手写地图：字符行、玩家出生点与敌人/道具/武器出生列表。</summary>
     public sealed class LevelDef
     {
         public string Id;
@@ -31,6 +39,16 @@ namespace Rougelike.Model
         public int PlayerY;
         public List<EnemySpawn> Enemies = new List<EnemySpawn>();
         public List<PickupSpawn> Items = new List<PickupSpawn>();
+
+        /// <summary>地上的武器；蛇头踩到该格时与手上武器交换。</summary>
+        public List<WeaponSpawn> WeaponPickups = new List<WeaponSpawn>();
+
+        /// <summary>传送门坐标；可空。房间靠它直接开局，不依赖击杀开门。</summary>
+        public int? PortalX { get; set; }
+        public int? PortalY { get; set; }
+
+        /// <summary>是否配置了传送门；x 与 y 必须同时存在，合法性由 Validate 检查。</summary>
+        public bool HasPortal => PortalX.HasValue && PortalY.HasValue;
 
         public int Width => Rows.Length == 0 ? 0 : Rows[0].Length;
         public int Height => Rows.Length;
@@ -91,12 +109,38 @@ var items = root.GetArray("items");
                 }
             }
 
+            // 传送门是可选的；只要出现 portal 对象，缺 x/y 就填 -1，交给 Validate 报错，
+            // 不静默当作“没有传送门”，否则房间会变成永远走不出去的死路。
+            var portal = root.GetObject("portal");
+            if (portal != null)
+            {
+                level.PortalX = portal.GetInt("x", -1);
+                level.PortalY = portal.GetInt("y", -1);
+            }
+
+            var weaponPickups = root.GetArray("weaponPickups");
+            if (weaponPickups != null)
+            {
+                foreach (var entry in weaponPickups)
+                {
+                    var spawn = entry as JsonObject;
+                    if (spawn == null) continue;
+                    level.WeaponPickups.Add(new WeaponSpawn
+                    {
+                        WeaponId = spawn.GetString("id"),
+                        X = spawn.GetInt("x", -1),
+                        Y = spawn.GetInt("y", -1)
+                    });
+                }
+            }
+
             return level;
         }
 
         /// <summary>
         /// 校验关卡是否可用：id/章节非空、行存在且等宽、字符只有 '#' 与 '.'、
-        /// 玩家/道具/敌人出生点都落在 '.' 地板上。返回 null 表示通过，否则返回错误文本。
+        /// 玩家/道具/敌人/地上武器出生点都落在 '.' 地板上；传送门同样必须在
+        /// 地板上且不与玩家出生点重叠。返回 null 表示通过，否则返回错误文本。
         /// </summary>
         public string Validate()
         {
@@ -119,6 +163,29 @@ for (var i = 0; i < Items.Count; i++)
                 var item = Items[i];
                 if (!IsFloor(item.X, item.Y)) return $"{Id}: item {i} at ({item.X},{item.Y}) is not floor";
                 if (string.IsNullOrEmpty(item.ItemId)) return $"{Id}: item {i} needs an id";
+            }
+
+            // 传送门：x/y 必须同时出现；在地板上，且不能和玩家出生点重叠。
+            if (PortalX.HasValue != PortalY.HasValue)
+                return $"{Id}: portal needs both x and y";
+            if (HasPortal)
+            {
+                if (!IsFloor(PortalX.Value, PortalY.Value))
+                    return $"{Id}: portal ({PortalX.Value},{PortalY.Value}) is not floor";
+                if (PortalX.Value == PlayerX && PortalY.Value == PlayerY)
+                    return $"{Id}: portal overlaps the player spawn";
+            }
+
+            // 地上武器：必须在地板上、id 非空，且不与玩家出生点重叠。
+            for (var i = 0; i < WeaponPickups.Count; i++)
+            {
+                var weapon = WeaponPickups[i];
+                if (!IsFloor(weapon.X, weapon.Y))
+                    return $"{Id}: weapon {i} at ({weapon.X},{weapon.Y}) is not floor";
+                if (string.IsNullOrEmpty(weapon.WeaponId))
+                    return $"{Id}: weapon {i} needs an id";
+                if (weapon.X == PlayerX && weapon.Y == PlayerY)
+                    return $"{Id}: weapon {i} overlaps the player spawn";
             }
 
             for (var i = 0; i < Enemies.Count; i++)

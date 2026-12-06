@@ -20,10 +20,21 @@ namespace Rougelike.ModelHarness
             {
                 var table = LevelTable.Load(File.ReadAllText(Path.Combine(_contentRootForTests, "data", "levels.json")), out var error);
                 if (table == null) return error;
-                if (table.Count != 10) return $"loaded {table.Count} levels";
+                // 编排关卡仍是 10 张（A1..A5、B1..B5）；开局房间是不进章节顺序的额外关卡。
+                if (table.Count != 11) return $"loaded {table.Count} levels";
                 var ids = new HashSet<string>();
                 foreach (var level in table.All)
                     if (!ids.Add(level.Id)) return $"duplicate '{level.Id}'";
+                if (!ids.Contains("room.start")) return "room.start level is missing";
+                if (table.TryGet("room.start", out var room))
+                {
+                    if (room.Chapter != "room") return $"room.start chapter is '{room.Chapter}'";
+                    if (!room.HasPortal) return "room.start has no portal";
+                    if (room.Enemies.Count != 0) return $"room.start has {room.Enemies.Count} enemies";
+                    if (room.Items.Count != 0) return $"room.start has {room.Items.Count} items";
+                    if (room.WeaponPickups.Count != 2)
+                        return $"room.start has {room.WeaponPickups.Count} weapon pickups, expected 2";
+                }
                 return null;
             });
 
@@ -276,6 +287,12 @@ private static void ItemPlacementTests()
                 if (content == null) return error;
                 foreach (var level in content.Levels.All)
                 {
+                    // 开局房间是空房间：没有敌人/道具，靠 portal + weaponPickups 构成。
+                    if (level.Chapter == "room")
+                    {
+                        if (level.Items.Count != 0) return $"{level.Id}: room should have no items";
+                        continue;
+                    }
                     var strawberries = 0;
                     var occupied = new HashSet<Cell>();
                     foreach (var spawn in level.Items)
