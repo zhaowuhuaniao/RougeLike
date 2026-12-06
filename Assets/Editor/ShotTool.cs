@@ -58,7 +58,8 @@ namespace Rougelike.EditorTools
 
                 // hub 画面不建会话：--shot board 仍然直接渲染关卡，绕过开局房间。
                 // hub-save 会先构造一份真实的 run 存档，用来验证有档时「继续游戏」按钮出现。
-                if (screen == "hub" || screen == "hub-save")
+                // settings 在 Hub 上再叠一层设置面板，验证入口、滑块、静音与返回都可点。
+                if (screen == "hub" || screen == "hub-save" || screen == "settings")
                 {
                     var platform = new UnityPlatform();
                     // 与游戏完全相同的槽位服务；batchmode 下根目录自动隔离到 UserSettings/TestSaves。
@@ -88,6 +89,8 @@ namespace Rougelike.EditorTools
                     // 再按 GameBootstrap 的同一路径换算回世界坐标，命中失败直接判 FAIL。
                     RequireClick(camera, hub.StartButtonWorld,
                         world => hub.HitTest(world) == HubAction.Start, "ui.hub.start");
+                    RequireClick(camera, hub.SettingsButtonWorld,
+                        world => hub.HitTest(world) == HubAction.Settings, "ui.hub.settings");
                     RequireClick(camera, hub.ExitButtonWorld,
                         world => hub.HitTest(world) == HubAction.Exit, "ui.hub.exit");
                     if (hasRunSave)
@@ -102,6 +105,44 @@ namespace Rougelike.EditorTools
 
                     // 操作提示必须来自 ui.csv，横幅在截图里能直接看到。
                     Debug.Log($"SHOT HUB HINT '{localization.T("ui.hub.hint.controls")} | {localization.T("ui.hub.hint.controls2")}'");
+
+                    if (screen == "settings")
+                    {
+                        // 与游戏内一致：设置打开时 Hub 整体隐藏，只留设置面板与遮罩。
+                        hub.gameObject.SetActive(false);
+                        // 设置面板真实地叠在遮罩上；40% 与“静音关”让滑块和开关都容易辨认。
+                        var settingsView = SettingsView.Create(null, palette, localization);
+                        settingsView.Render(40, false);
+                        RequireClick(camera, settingsView.MinusButtonWorld,
+                            world => settingsView.HitTest(world).Action == SettingsAction.VolumeDown, "ui.settings.minus");
+                        RequireClick(camera, settingsView.PlusButtonWorld,
+                            world => settingsView.HitTest(world).Action == SettingsAction.VolumeUp, "ui.settings.plus");
+                        // 点在音量条正中间应得到 50%，证明点击条能直接取值。
+                        RequireClick(camera, settingsView.VolumeBarWorld, world =>
+                        {
+                            var hit = settingsView.HitTest(world);
+                            return hit.Action == SettingsAction.VolumeBar && hit.Volume == 50;
+                        }, "settings-volume-bar");
+                        RequireClick(camera, settingsView.MuteButtonWorld,
+                            world => settingsView.HitTest(world).Action == SettingsAction.Mute, "settings-mute");
+                        RequireClick(camera, settingsView.BackButtonWorld,
+                            world => settingsView.HitTest(world).Action == SettingsAction.Back, "ui.settings.back");
+
+                        if (!settingsView.VolumeText.Contains("40"))
+                            throw new InvalidOperationException(
+                                $"settings volume label '{settingsView.VolumeText}' does not show 40%");
+                        if (string.IsNullOrEmpty(settingsView.MuteText) || string.IsNullOrEmpty(settingsView.BackText))
+                            throw new InvalidOperationException("settings mute/back labels are empty");
+                        Debug.Log($"SHOT SETTINGS volume='{settingsView.VolumeText}' mute='{settingsView.MuteText}' " +
+                                  $"back='{settingsView.BackText}' hint='{localization.T("ui.settings.hint")}'");
+
+                        var settingsPng = Render(camera, width, height);
+                        SavePng(path, settingsPng);
+                        Debug.Log($"SHOT OK {Path.GetFullPath(path)} {width}x{height} seed={seed} screen={screen} volume=40 muted=false");
+                        EditorApplication.Exit(0);
+                        return;
+                    }
+
                     var hubPng = Render(camera, width, height);
                     SavePng(path, hubPng);
                     Debug.Log($"SHOT OK {Path.GetFullPath(path)} {width}x{height} seed={seed} screen={screen} hasRunSave={hasRunSave}");

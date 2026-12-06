@@ -107,6 +107,7 @@ equip.plate.desc,防御 +2 的铁板。,Iron plate: +2 defense.
 ui.hub.title,肉鸽贪吃蛇,Roguelike Snake
 ui.hub.start,开始游戏,Start Game
 ui.hub.continue,继续游戏,Continue
+ui.hub.settings,设置,Settings
 ui.hub.exit,退出游戏,Quit Game
 ui.hud.exit,退出,Exit
 ui.hub.result.dead,本局结束,Run over
@@ -116,7 +117,15 @@ ui.hub.result.level,到达层数 {0},Level reached {0}
 ui.hub.result.kills,击杀 {0},Kills {0}
 ui.hub.result.gold,局内金币 {0},Run gold {0}
 ui.hub.save.corrupt,存档已损坏，已清除,Save corrupted - cleared
-ui.hub.hint,Enter 开始 · Esc 退出,Enter start · Esc quit
+ui.hub.hint,Enter 开始 · S 设置 · Esc 退出,Enter start · S settings · Esc quit
 ui.hub.hint.controls,WASD/方向键移动 · 撞击=攻击,WASD/Arrows move · Ram = attack
 ui.hub.hint.controls2,空格跳过 · Tab 商店 · 鼠标悬停查看目标,Space skip · Tab shop · Hover to inspect
+ui.settings.title,设置,Settings
+ui.settings.volume,主音量 {0}%,Master volume {0}%
+ui.settings.minus,-,-
+ui.settings.plus,+,+
+ui.settings.mute.on,静音：开,Muted: On
+ui.settings.mute.off,静音：关,Muted: Off
+ui.settings.back,返回,Back
+ui.settings.hint,←/→ 调音量 · Enter 静音 · Esc 返回,Arrows volume · Enter mute · Esc back
 ui.hint.first,撞击敌人即攻击 · 空格跳过 · Tab 商店,Ram enemies to attack · Space skip · Tab shop

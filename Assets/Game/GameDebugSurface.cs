@@ -85,6 +85,65 @@ namespace Rougelike.Game
                 });
             }
 
+            // 设置动作不依赖会话：Hub 首次启动、测试模式自动开局、关卡内调试都能打开面板。
+            if (act == "settings_open")
+            {
+                _game.OpenSettings();
+                return J.Stringify(new JsonObject
+                {
+                    ["ok"] = true,
+                    ["open"] = _game.SettingsOpen,
+                    ["screen"] = _game.Screen.ToString().ToLowerInvariant(),
+                    ["volume"] = _game.MasterVolume,
+                    ["muted"] = _game.Muted
+                });
+            }
+
+            if (act == "settings_close")
+            {
+                _game.CloseSettings();
+                return J.Stringify(new JsonObject
+                {
+                    ["ok"] = true,
+                    ["open"] = _game.SettingsOpen,
+                    ["screen"] = _game.Screen.ToString().ToLowerInvariant()
+                });
+            }
+
+            if (act == "set_volume")
+            {
+                // 兼容 value / volume 两种参数名；缺参明确报错，不把 0 当成“没传”。
+                var hasValue = args.ContainsKey("value") || args.ContainsKey("volume");
+                var volume = args.ContainsKey("value") ? args.GetInt("value", -1) : args.GetInt("volume", -1);
+                if (!hasValue || volume < 0 || volume > 100)
+                    return J.Stringify(new JsonObject { ["ok"] = false, ["error"] = "need 'value' in 0..100" });
+
+                _game.SetMasterVolume(volume);
+                return J.Stringify(new JsonObject
+                {
+                    ["ok"] = true,
+                    ["volume"] = _game.MasterVolume,
+                    ["muted"] = _game.Muted,
+                    ["open"] = _game.SettingsOpen
+                });
+            }
+
+            if (act == "set_mute")
+            {
+                var hasMuted = args.ContainsKey("muted") || args.ContainsKey("value");
+                if (!hasMuted)
+                    return J.Stringify(new JsonObject { ["ok"] = false, ["error"] = "need 'muted' true/false" });
+
+                _game.SetMuted(args.GetBool("muted", args.GetBool("value", false)));
+                return J.Stringify(new JsonObject
+                {
+                    ["ok"] = true,
+                    ["volume"] = _game.MasterVolume,
+                    ["muted"] = _game.Muted,
+                    ["open"] = _game.SettingsOpen
+                });
+            }
+
             var session = _game.Session;
             if (session == null)
                 return J.Stringify(new JsonObject { ["ok"] = false, ["error"] = _game.StartupError ?? "session not ready" });
@@ -357,6 +416,12 @@ namespace Rougelike.Game
                 // run 存档摘要与屏幕状态无关：重启后停在 Hub/自动开局也能看到上次留下什么。
                 ["hasRunSave"] = _game.HasRunSave,
                 ["runSave"] = _game.DescribeRunSave(),
+                // 设置与屏幕状态无关：Hub 打开面板、或重启后还没进关，都能直接读到。
+                ["settings"] = new JsonObject
+                {
+                    ["volume"] = _game.MasterVolume,
+                    ["muted"] = _game.Muted
+                },
                 // 实际使用的存档根目录；测试模式是隔离目录，方便外部确认没有碰到玩家存档。
                 ["savesRoot"] = _game.SavesRoot
             };

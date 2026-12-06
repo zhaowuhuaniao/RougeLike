@@ -9,6 +9,7 @@ namespace Rougelike.Screens
         None,
         Start,
         Continue,
+        Settings,
         Exit
     }
 
@@ -72,13 +73,15 @@ namespace Rougelike.Screens
         private TextMesh _resultTitle;
         private TextMesh[] _resultRows;
 
-        // 两个按钮在 HubView 本地坐标里的中心，命中判定直接和它们比较。
+        // 四个按钮在 HubView 本地坐标里的中心，命中判定直接和它们比较。
         private Vector3 _startCenter;
         private Vector3 _continueCenter;
+        private Vector3 _settingsCenter;
         private Vector3 _exitCenter;
         // 结算块出现时按钮要上移让出空间，因此保留按钮根对象随时改位置。
         private GameObject _startRoot;
         private GameObject _continueRoot;
+        private GameObject _settingsRoot;
         private GameObject _exitRoot;
         // 继续按钮只在 run 存档存在时显示；隐藏时也不参与 HitTest。
         private bool _hasContinue;
@@ -89,6 +92,9 @@ namespace Rougelike.Screens
 
         /// <summary>继续按钮的世界坐标；隐藏时仍是合法坐标，供截图检查确认它点不中。</summary>
         public Vector3 ContinueButtonWorld => transform.TransformPoint(_continueCenter);
+
+        /// <summary>设置按钮的世界坐标，供 --shot 模拟一次“屏幕→世界”的真实点击。</summary>
+        public Vector3 SettingsButtonWorld => transform.TransformPoint(_settingsCenter);
 
         /// <summary>退出按钮的世界坐标，供 --shot 验证按钮可点。</summary>
         public Vector3 ExitButtonWorld => transform.TransformPoint(_exitCenter);
@@ -130,6 +136,8 @@ namespace Rougelike.Screens
             // 继续按钮默认隐藏；有 run 存档时由 Game 层调用 ShowContinue(true) 显示并前移。
             _continueCenter = BuildButton("continue", "ui.hub.continue", 0f, _palette.Stairs, font, out _continueRoot);
             _continueRoot.SetActive(false);
+            // 设置入口与退出并排放在最下面一行；具体位置由 ApplyLayout 按有无结算块/继续按钮统一摆放。
+            _settingsCenter = BuildButton("settings", "ui.hub.settings", -0.35f, _palette.Stairs, font, out _settingsRoot);
             _exitCenter = BuildButton("exit", "ui.hub.exit", -1.15f, _palette.Food, font, out _exitRoot);
 
             _hint = NewText("hint", transform, font, 0.07f, _palette.Wall, TextAnchor.MiddleCenter);
@@ -231,23 +239,25 @@ namespace Rougelike.Screens
 
         /// <summary>
         /// 按是否显示结算块与继续按钮摆放按钮：
-        /// 无结算时保持原来的上下位置；有结算时整体上移。
-        /// 三个按钮同时存在时按 1.25 格间距排开，避免互相压住。
+        /// 上方保持开始/继续的纵向位置，最下面一行左右并排放「设置」与「退出」，
+        /// 这样标题与按钮之间不再挤进第四个按钮，也不会互相压字。
         /// </summary>
         private void ApplyLayout(bool hasResult, bool hasContinue)
         {
             if (hasContinue)
             {
-                // 三个按钮按 1.25 格间距排开；有结算块时整体上移，给结算文本让位。
                 _startCenter = new Vector3(0f, 0.9f, 0f);
                 _continueCenter = new Vector3(0f, -0.35f, 0f);
-                _exitCenter = new Vector3(0f, -1.6f, 0f);
+                _settingsCenter = new Vector3(-2.55f, -1.6f, 0f);
+                _exitCenter = new Vector3(2.55f, -1.6f, 0f);
             }
             else
             {
                 _startCenter = new Vector3(0f, hasResult ? 0.9f : 0.55f, 0f);
-                _continueCenter = new Vector3(0f, hasResult ? 1.5f : 1.2f, 0f);
-                _exitCenter = new Vector3(0f, hasResult ? -0.4f : -1.15f, 0f);
+                _continueCenter = new Vector3(0f, 1.2f, 0f);
+                var bottomY = hasResult ? -0.4f : -1.15f;
+                _settingsCenter = new Vector3(-2.55f, bottomY, 0f);
+                _exitCenter = new Vector3(2.55f, bottomY, 0f);
             }
 
             if (_startRoot != null) _startRoot.transform.localPosition = _startCenter;
@@ -256,6 +266,7 @@ namespace Rougelike.Screens
                 _continueRoot.transform.localPosition = _continueCenter;
                 _continueRoot.SetActive(hasContinue);
             }
+            if (_settingsRoot != null) _settingsRoot.transform.localPosition = _settingsCenter;
             if (_exitRoot != null) _exitRoot.transform.localPosition = _exitCenter;
 
             // 三个按钮同时出现时底部空间不够，两行操作提示让位；Enter/Esc 提示也随之下移。
@@ -274,6 +285,7 @@ namespace Rougelike.Screens
             var local = transform.InverseTransformPoint(world);
             if (Inside(local, _startCenter)) return HubAction.Start;
             if (_hasContinue && Inside(local, _continueCenter)) return HubAction.Continue;
+            if (Inside(local, _settingsCenter)) return HubAction.Settings;
             if (Inside(local, _exitCenter)) return HubAction.Exit;
             return HubAction.None;
         }

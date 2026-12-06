@@ -43,7 +43,7 @@ for ($i = 0; $i -lt $args.Count; $i++) {
         '--width'    { $i++; $width = [int]$args[$i] }
         '--height'   { $i++; $height = [int]$args[$i] }
         '--shot'     { $i++; $shotScreen = [string]$args[$i]; if ($i + 1 -lt $args.Count) { $i++; $shotPath = [string]$args[$i] } }
-        '-h' { Write-Host 'usage: run-game.ps1 [--check] [--selftest] [--simulate --runs N] [--play --turns N] [--shot hub|hub-save|board|hover out\board.png]'; exit 0 }
+        '-h' { Write-Host 'usage: run-game.ps1 [--check] [--selftest] [--simulate --runs N] [--play --turns N] [--shot hub|hub-save|settings|board|hover out\board.png]'; exit 0 }
         default { Write-Error "unknown argument '$($args[$i])'"; exit 2 }
     }
 }
@@ -99,8 +99,8 @@ if ($play) {
 }
 
 if ($shotScreen) {
-    if ($shotScreen -notin @('hub','hub-save','board','shop','meta','portal','iris','start','boss','hover')) {
-        Write-Error "unknown screen '$shotScreen' (available: hub, hub-save, board, shop, meta, portal, iris, start, boss, hover)"
+    if ($shotScreen -notin @('hub','hub-save','settings','board','shop','meta','portal','iris','start','boss','hover')) {
+        Write-Error "unknown screen '$shotScreen' (available: hub, hub-save, settings, board, shop, meta, portal, iris, start, boss, hover)"
         exit 2
     }
     if (-not $shotPath) { $shotPath = Join-Path $root 'out\board.png' }

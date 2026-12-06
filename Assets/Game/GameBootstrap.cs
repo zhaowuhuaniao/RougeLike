@@ -29,6 +29,12 @@ namespace Rougelike.Game
         // 商店用可点击面板而不是纯文本覆盖层；局外成长仍沿用 CombatOverlay。
         private ShopView _shopView;
         private HubView _hub;
+        // 设置面板只属于 Hub；打开时压住 Hub 输入，关闭/进关时销毁。
+        private SettingsView _settingsView;
+        private bool _settingsOpen;
+        // 设置持久化在 profile：主音量 0..100、是否静音。
+        private int _masterVolume = 100;
+        private bool _muted;
         private SpriteLibrary _sprites;
         private string _overlayMode = string.Empty;
         // 回 Hub 时要显示的一次性提示（目前只有坏档清理）；显示后清空。
@@ -64,6 +70,15 @@ namespace Rougelike.Game
 
         /// <summary>当前外壳画面；Hub 为开局房间，Run 为关卡内。</summary>
         public GameScreen Screen => _screen;
+
+        /// <summary>设置覆盖层是否打开；Hub 入口或调试接口都可以打开它。</summary>
+        public bool SettingsOpen => _settingsOpen;
+
+        /// <summary>当前主音量 0..100；来源是 profile 的 masterVolume。</summary>
+        public int MasterVolume => _masterVolume;
+
+        /// <summary>当前静音设置；来源是 profile 的 muted。</summary>
+        public bool Muted => _muted;
 
         private bool _transitioning;
         private bool _introPending;
@@ -123,8 +138,13 @@ namespace Rougelike.Game
             Saves = new SaveService(new FileSaveStorage(SavesRoot), 3);
             Profile = LoadProfile();
             Meta = MetaProgression.FromJson(Profile);
+            // 设置和局外进度同住 profile；旧档没有这两个字段时用默认值补齐。
+            _masterVolume = Math.Max(0, Math.Min(100, Profile.GetInt("masterVolume", 100)));
+            _muted = Profile.GetBool("muted", false);
 
-            _audio = new UnityAudioService(_ => null, Platform.IsTestMode, transform);
+            _audio = new UnityAudioService(_ => null, IsEffectivelyMuted(), transform);
+            // 启动时立刻把存档里的设置应用到音频服务与 AudioListener，重启后仍然生效。
+            ApplyAudioSettings();
 
             var camera = Camera.main;
             if (camera == null)
@@ -170,6 +190,8 @@ namespace Rougelike.Game
         /// </summary>
         public void StartRun(int runSeed, bool showIntro = true, bool saveRun = true)
         {
+            // 进关前关掉设置覆盖层，避免它留在关卡画面上方并且挡住战斗输入。
+            CloseSettings();
             Session = new CombatSession(Content, Meta, runSeed);
             EnterRun(showIntro);
             if (saveRun) SaveRun();
@@ -304,6 +326,8 @@ namespace Rougelike.Game
             _transitioning = false;
             _introPending = false;
             CurrentHubResult = result;
+            // 回到 Hub 时设置面板一律从关闭状态开始；旧面板随 Hub 生命周期一起清掉。
+            CloseSettings();
             DestroyRunViews();
 
             // 打开房间前先确认 run 存档可解析：坏档直接清掉并提示，按钮不会指向坏档。
@@ -387,6 +411,7 @@ namespace Rougelike.Game
         /// <summary>销毁开局房间面板；进入关卡后不再保留。</summary>
         private void DestroyHub()
         {
+            CloseSettings();
             if (_hub == null) return;
             Destroy(_hub.gameObject);
             _hub = null;
@@ -535,6 +560,87 @@ namespace Rougelike.Game
             DestroyShopView();
             _overlay?.Show(null);
         }
+
+        /// <summary>
+        /// 打开设置面板。Hub 的「设置」按钮/ S 键与调试接口共用这里；
+        /// 面板创建后立即按当前 profile 值渲染，并居中到当前相机取景。
+        /// 打开期间输入被设置面板接管，关闭后恢复 Hub 或战斗输入。
+        /// </summary>
+        public bool OpenSettings()
+        {
+            _settingsOpen = true;
+            // 面板自带遮罩；把 Hub 藏起来，避免标题/按钮从面板边缘露出来。
+            if (_hub != null) _hub.gameObject.SetActive(false);
+            if (_settingsView == null)
+                _settingsView = SettingsView.Create(transform, Palette, Localization);
+            // 关卡内相机对准棋盘中心而不是原点；设置面板跟随相机居中，调试打开时也可见。
+            if (ViewCamera != null)
+                _settingsView.transform.position = new Vector3(
+                    ViewCamera.transform.position.x, ViewCamera.transform.position.y, 0f);
+            _settingsView.Render(_masterVolume, _muted);
+            return true;
+        }
+
+        /// <summary>关闭设置面板并销毁它的显示对象；重复调用安全。</summary>
+        public void CloseSettings()
+        {
+            _settingsOpen = false;
+            if (_hub != null) _hub.gameObject.SetActive(true);
+            if (_settingsView == null) return;
+            Destroy(_settingsView.gameObject);
+            _settingsView = null;
+        }
+
+        /// <summary>
+        /// 按 0..100 设置主音量：钳制、写入 profile、应用到音频服务与 AudioListener，
+        /// 面板打开时同步刷新。超出范围的值钳到端点，不抛异常。
+        /// </summary>
+        public void SetMasterVolume(int value)
+        {
+            _masterVolume = Math.Max(0, Math.Min(100, value));
+            Profile["masterVolume"] = _masterVolume;
+            Profile["muted"] = _muted;
+            ApplyAudioSettings();
+            SaveProfile();
+            _settingsView?.Render(_masterVolume, _muted);
+        }
+
+        /// <summary>设置静音开关；同样立即写 profile 并同步音频。</summary>
+        public void SetMuted(bool muted)
+        {
+            _muted = muted;
+            Profile["masterVolume"] = _masterVolume;
+            Profile["muted"] = _muted;
+            ApplyAudioSettings();
+            SaveProfile();
+            _settingsView?.Render(_masterVolume, _muted);
+        }
+
+        /// <summary>切换静音，供键盘 Enter 与鼠标点击共用。</summary>
+        public void ToggleMute() => SetMuted(!_muted);
+
+        /// <summary>在当前音量上加减一档（键盘左右键 / 点击 -/+）。</summary>
+        private void ChangeVolume(int delta) => SetMasterVolume(_masterVolume + delta);
+
+        /// <summary>
+        /// 把设置应用到两层音频后端：UnityAudioService 的 Volume/SetMuted 与全局
+        /// AudioListener.volume。两层都设，任何一层失效时另一层仍然静音/限幅。
+        /// 测试模式默认静音是硬约束：即使用户在面板里取消静音，测试运行也不出声。
+        /// </summary>
+        private void ApplyAudioSettings()
+        {
+            var volume01 = _masterVolume / 100f;
+            var muted = IsEffectivelyMuted();
+            if (_audio != null)
+            {
+                _audio.Volume = volume01;
+                _audio.SetMuted(muted);
+            }
+            AudioListener.volume = muted ? 0f : volume01;
+        }
+
+        /// <summary>实际是否静音：用户设置静音，或当前是自动化测试运行。</summary>
+        private bool IsEffectivelyMuted() => _muted || (Platform != null && Platform.IsTestMode);
 
         /// <summary>按序号购买商店 offer；仍在商店界面时立刻刷新面板。</summary>
         public bool BuyOffer(int index) => BuyOffer(index, out _);
@@ -699,13 +805,19 @@ namespace Rougelike.Game
         }
 
         /// <summary>
-        /// 输入分发：Hub 只认开始/退出；Run 里方向键/WASD 走一步，空格跳过回合，
+        /// 输入分发：设置面板优先；Hub 只认开始/设置/退出；Run 里方向键/WASD 走一步，空格跳过回合，
         /// R 重开，Tab/M 开商店/成长，Esc 关覆盖层，1/2 或鼠标点行在商店里购买。
         /// 鼠标左键只用于商店行与关卡内右上角退出按钮，不会和 Q/E 技能槽、Tab、Space 抢输入。
         /// 开场提示未消失前只认启动输入：空格在这一阶段只负责开始游戏，不会顺手跳过一个回合。
         /// </summary>
         private void ReadInput()
         {
+            // 设置面板可能从 Hub 打开，也可能由调试接口在关卡里打开；两种情况都先接管输入。
+            if (_settingsOpen)
+            {
+                ReadSettingsInput();
+                return;
+            }
             if (_screen == GameScreen.Hub)
             {
                 ReadHubInput();
@@ -805,8 +917,9 @@ namespace Rougelike.Game
         }
 
         /// <summary>
-        /// 开局房间输入：Enter 开始、Esc 退出；鼠标左键命中开始/继续/退出按钮时
-        /// 走 StartRunFromHub / ContinueRunFromHub / Platform.Quit 的正式路径。
+        /// 开局房间输入：Enter 开始、S 打开设置、Esc 退出；
+        /// 鼠标左键命中开始/继续/设置/退出按钮时走各自的正式路径。
+        /// 设置面板打开时 ReadInput 会先转到 ReadSettingsInput，不会落到这里误触背后的按钮。
         /// 「继续游戏」只在 run 存档存在时由 HubView 显示并参与命中。
         /// </summary>
         private void ReadHubInput()
@@ -815,6 +928,7 @@ namespace Rougelike.Game
             if (keyboard != null)
             {
                 if (keyboard.enterKey.wasPressedThisFrame) { StartRunFromHub(); return; }
+                if (keyboard.sKey.wasPressedThisFrame) { OpenSettings(); return; }
                 if (keyboard.escapeKey.wasPressedThisFrame) { QuitFromHub(); return; }
             }
 
@@ -829,8 +943,51 @@ namespace Rougelike.Game
                 case HubAction.Continue:
                     ContinueRunFromHub(out _);
                     break;
+                case HubAction.Settings:
+                    OpenSettings();
+                    break;
                 case HubAction.Exit:
                     QuitFromHub();
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// 设置面板输入：Esc 返回 Hub，Enter 切换静音，左右方向键各调 5 点音量；
+        /// 鼠标命中 -/+/音量条/静音/返回时走与键盘相同的 SetMasterVolume/SetMuted/CloseSettings。
+        /// 所有分支都 return，避免面板打开时误触背后的 Hub 开始/退出按钮。
+        /// </summary>
+        private void ReadSettingsInput()
+        {
+            var keyboard = Keyboard.current;
+            if (keyboard != null)
+            {
+                if (keyboard.escapeKey.wasPressedThisFrame) { CloseSettings(); return; }
+                if (keyboard.enterKey.wasPressedThisFrame) { ToggleMute(); return; }
+                if (keyboard.leftArrowKey.wasPressedThisFrame) { ChangeVolume(-5); return; }
+                if (keyboard.rightArrowKey.wasPressedThisFrame) { ChangeVolume(5); return; }
+            }
+
+            var mouse = Mouse.current;
+            if (mouse == null || !mouse.leftButton.wasPressedThisFrame) return;
+            if (_settingsView == null || !TryMouseWorld(out var world)) return;
+            var hit = _settingsView.HitTest(world);
+            switch (hit.Action)
+            {
+                case SettingsAction.VolumeDown:
+                    ChangeVolume(-5);
+                    break;
+                case SettingsAction.VolumeUp:
+                    ChangeVolume(5);
+                    break;
+                case SettingsAction.VolumeBar:
+                    SetMasterVolume(hit.Volume);
+                    break;
+                case SettingsAction.Mute:
+                    ToggleMute();
+                    break;
+                case SettingsAction.Back:
+                    CloseSettings();
                     break;
             }
         }
@@ -863,7 +1020,7 @@ namespace Rougelike.Game
             if (_hover == null) return;
             var run = Session?.Run;
             if (run == null || _screen != GameScreen.Run || !_hoverEnabled || _introPending || _transitioning ||
-                !string.IsNullOrEmpty(_overlayMode))
+                _settingsOpen || !string.IsNullOrEmpty(_overlayMode))
             {
                 _hover.Hide();
                 return;
@@ -995,7 +1152,14 @@ namespace Rougelike.Game
         /// </summary>
         private JsonObject LoadProfile()
         {
-            if (Saves != null && Saves.TryLoad("profile", out var document, out _)) return document.Data;
+            if (Saves != null && Saves.TryLoad("profile", out var document, out _))
+            {
+                // 旧档可能没有设置字段；在这里补齐内存默认值，下一次 SaveProfile 就会写回。
+                var loaded = document.Data;
+                if (!loaded.ContainsKey("masterVolume")) loaded["masterVolume"] = 100;
+                if (!loaded.ContainsKey("muted")) loaded["muted"] = false;
+                return loaded;
+            }
             return new JsonObject
             {
                 ["version"] = 3,
@@ -1004,7 +1168,9 @@ namespace Rougelike.Game
                 ["bestLevel"] = 0,
                 ["runs"] = 0,
                 ["deaths"] = 0,
-                ["lastSeed"] = 0
+                ["lastSeed"] = 0,
+                ["masterVolume"] = 100,
+                ["muted"] = false
             };
         }
 
