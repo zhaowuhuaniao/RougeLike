@@ -53,6 +53,24 @@ namespace Rougelike.EditorTools
                     go.transform.position = new Vector3(0f, 0f, -10f);
                 }
 
+                // hub 画面不建会话：--shot board 仍然直接渲染关卡，绕过开局房间。
+                if (screen == "hub")
+                {
+                    var hub = HubView.Create(null, palette, localization);
+                    hub.ConfigureCamera(camera);
+                    // 交互画面要模拟一次按钮点击：先把按钮世界坐标换算成屏幕坐标，
+                    // 再按 GameBootstrap 的同一路径换算回世界坐标，命中失败直接判 FAIL。
+                    RequireClick(camera, hub.StartButtonWorld,
+                        world => hub.HitTest(world) == HubAction.Start, "ui.hub.start");
+                    RequireClick(camera, hub.ExitButtonWorld,
+                        world => hub.HitTest(world) == HubAction.Exit, "ui.hub.exit");
+                    var hubPng = Render(camera, width, height);
+                    SavePng(path, hubPng);
+                    Debug.Log($"SHOT OK {Path.GetFullPath(path)} {width}x{height} seed={seed} screen=hub");
+                    EditorApplication.Exit(0);
+                    return;
+                }
+
                 var meta = MetaProgression.FromJson(new Rougelike.Core.Json.JsonObject());
                 var session = new CombatSession(content, meta, seed);
                 var sprites = new SpriteLibrary(Path.Combine(Rougelike.Core.Unity.ContentPaths.Root, "art"));
@@ -64,7 +82,7 @@ namespace Rougelike.EditorTools
                     view.ShowIris(0f);
                     view.ShowStartPrompt(localization.T("ui.start.prompt"));
                 }
-                var hud = CombatHud.Create(null, localization, session.Run.Board.Columns, session.Run.Board.Rows, palette);
+                var hud = CombatHud.Create(null, localization, session.Run.Board.Columns, session.Run.Board.Rows, palette, sprites);
 hud.Render(session.Run, session.ChapterId, session.LevelId);
                 var overlay = CombatOverlay.Create(null, session.Run.Board.Rows, palette);
 if (screen == "portal")
@@ -80,7 +98,7 @@ else if (screen == "boss")
                 {
                     if (content.Levels.TryGet("A5", out var bossLevel))
                     {
-                        var bossRun = LevelBuilder.Create(bossLevel, content.Config, content.Weapons, 1, -1, content.Equipment, content.Items, content.Units);
+                        var bossRun = LevelBuilder.Create(bossLevel, content.Config, content.Weapons, 1, content.Equipment, content.Items, content.Units);
                         view.Render(bossRun, animate: false);
                         hud.Render(bossRun, "A", "A5");
                     }
@@ -98,11 +116,12 @@ else if (screen == "boss")
                 }
 #endif
 
+                // 关卡内右上角退出按钮必须真的可点：用与 GameBootstrap 相同的屏幕→世界换算验证一次。
+                RequireClick(camera, hud.ExitButtonWorld, hud.HitExit, "ui.hud.exit");
+
                 var png = Render(camera, width, height);
                 var full = Path.GetFullPath(path);
-                var dir = Path.GetDirectoryName(full);
-                if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-                File.WriteAllBytes(full, png);
+                SavePng(path, png);
                 Debug.Log($"SHOT OK {full} {width}x{height} seed={seed} level={session.ChapterId}-{session.LevelId} screen={screen}");
                 EditorApplication.Exit(0);
             }
@@ -111,6 +130,28 @@ else if (screen == "boss")
                 Debug.LogError($"SHOT FAIL: {ex.Message}");
                 EditorApplication.Exit(1);
             }
+        }
+
+        /// <summary>
+        /// 模拟一次鼠标点击的坐标换算：世界坐标 → 屏幕坐标 → 世界坐标，
+        /// 再交给视图的命中测试。点不动时抛异常让 --shot 以失败退出。
+        /// </summary>
+        private static void RequireClick(Camera camera, Vector3 world, Func<Vector3, bool> hit, string name)
+        {
+            var screen = camera.WorldToScreenPoint(world);
+            var converted = camera.ScreenToWorldPoint(
+                new Vector3(screen.x, screen.y, -camera.transform.position.z));
+            if (!hit(converted)) throw new InvalidOperationException($"button '{name}' is not clickable");
+            Debug.Log($"SHOT HIT {name} OK");
+        }
+
+        /// <summary>把 PNG 写到目标路径，目录不存在时先创建。</summary>
+        private static void SavePng(string path, byte[] png)
+        {
+            var full = Path.GetFullPath(path);
+            var dir = Path.GetDirectoryName(full);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+            File.WriteAllBytes(full, png);
         }
 
         /// <summary>

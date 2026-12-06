@@ -184,6 +184,7 @@ namespace Rougelike.Screens
                 _lines.Add(L("ui.debug.facing", DirectionName(player.Facing)));
                 _lines.Add(L("ui.combat.weapon", WeaponName(run.PlayerWeapon),
                     run.PlayerWeapon?.CooldownRemaining ?? 0));
+                _lines.Add(ItemsLine(run));
                 return true;
             }
 
@@ -201,6 +202,7 @@ namespace Rougelike.Screens
                     _lines.Add(L("ui.debug.facing", DirectionName(segment.Facing)));
                     _lines.Add(L("ui.debug.equipment",
                         string.IsNullOrEmpty(segment.EquipmentId) ? "-" : segment.EquipmentId));
+                    _lines.Add(ItemsLine(run));
                     return true;
                 }
             }
@@ -254,6 +256,38 @@ namespace Rougelike.Screens
         /// 拼出格子坐标一行。
         /// </summary>
         private string PositionLine(Cell cell) => L("ui.debug.position", cell.X, cell.Y);
+
+        /// <summary>
+        /// 查道具定义并返回本地化名称；查不到或没有名称 key 时退回道具 id。
+        /// </summary>
+        private string ItemName(RunState run, string itemId)
+        {
+            if (run.Items == null || !run.Items.TryGet(itemId, out var def) || def == null ||
+                string.IsNullOrEmpty(def.NameKey)) return itemId;
+            return L(def.NameKey);
+        }
+
+        /// <summary>
+        /// 拼出玩家已获得道具的一行：按数量 &gt; 0 枚举 ItemCounts，
+        /// 名称走 ItemDef.NameKey 本地化，多项用 ui.debug.items.separator 连接；
+        /// 一件都没有时显示 ui.debug.items.none。只读状态，不改 RunState。
+        /// </summary>
+        private string ItemsLine(RunState run)
+        {
+            var entryList = string.Empty;
+            if (run.ItemCounts != null)
+            {
+                foreach (var pair in run.ItemCounts)
+                {
+                    if (pair.Value <= 0) continue;
+                    if (entryList.Length > 0) entryList += L("ui.debug.items.separator");
+                    entryList += L("ui.debug.items.entry", ItemName(run, pair.Key), pair.Value);
+                }
+            }
+            return entryList.Length == 0
+                ? L("ui.debug.items.none")
+                : L("ui.debug.items", entryList);
+        }
 
         /// <summary>
         /// 查道具定义并返回本地化名称；查不到或没有名称 key 时返回 null，由调用方退回显示 id。

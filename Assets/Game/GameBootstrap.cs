@@ -26,9 +26,11 @@ namespace Rougelike.Game
         private CombatView _view;
         private CombatHud _hud;
         private CombatOverlay _overlay;
+        private HubView _hub;
         private SpriteLibrary _sprites;
         private string _overlayMode = string.Empty;
         private UnityAudioService _audio;
+        private GameScreen _screen = GameScreen.Hub;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         private DebugHttpServer _debug;
         private DebugHoverTooltip _hover;
@@ -47,6 +49,9 @@ namespace Rougelike.Game
         public Camera ViewCamera { get; private set; }
         public string StartupError { get; private set; }
         public bool RunRecorded { get; private set; }
+
+        /// <summary>当前外壳画面；Hub 为开局房间，Run 为关卡内。</summary>
+        public GameScreen Screen => _screen;
 
         private bool _transitioning;
         private bool _introPending;
@@ -118,35 +123,49 @@ namespace Rougelike.Game
             }
             ViewCamera = camera;
 
-            StartRun(SeedArg());
+            // 正式启动先停在开局房间；测试模式（PlaySmoke/自动化）直接进关卡，
+            // 否则等按钮的检查会被 Hub 挡住。
+            if (Platform.IsTestMode) StartRun(SeedArg(), showIntro: false);
+            else ReturnToHub();
             StartDebugServer();
-            Debug.Log($"[Bootstrap] pid={System.Diagnostics.Process.GetCurrentProcess().Id} seed={Session.Seed} level={Session.ChapterId}-{Session.LevelId} " +
-                      $"test={Platform.IsTestMode} saves={Platform.SavesRoot} debug={DebugEndpointOrOff()}");
+            var run = Session;
+            var level = run != null ? $"{run.ChapterId}-{run.LevelId}" : "-";
+            Debug.Log($"[Bootstrap] pid={System.Diagnostics.Process.GetCurrentProcess().Id} seed={run?.Seed ?? 0} level={level} " +
+                      $"screen={Screen.ToString().ToLowerInvariant()} test={Platform.IsTestMode} saves={Platform.SavesRoot} debug={DebugEndpointOrOff()}");
         }
 
-        /// <summary>以给定种子开新局，并重建本局的视图、HUD 与覆盖层。</summary>
-        public void StartRun(int runSeed)
+        /// <summary>
+        /// 以给定种子开新局，并重建本局的视图、HUD 与覆盖层。
+        /// showIntro=false 用于从开局房间进入：房间按钮已经承担了「开始」，
+        /// 关卡里不再要求第二次点击；测试模式也用它直接看到关卡。
+        /// </summary>
+        public void StartRun(int runSeed, bool showIntro = true)
         {
+            _screen = GameScreen.Run;
+            _introPending = false;
+            DestroyHub();
             Session = new CombatSession(Content, Meta, runSeed);
             _bufferedDirection = null;
             RunRecorded = false;
 
-            if (_view != null) Destroy(_view.gameObject);
-            if (_hud != null) Destroy(_hud.gameObject);
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            if (_hover != null) Destroy(_hover.gameObject);
-#endif
+            DestroyRunViews();
 
             if (_sprites == null) _sprites = new SpriteLibrary(Path.Combine(ContentPaths.Root, "art"));
             _view = CombatView.Create(transform, Session.Run, Palette, _sprites, Localization);
             _view.ConfigureCamera(ViewCamera);
             _view.ShowIris(0f);
-            if (!_introDone)
+            if (showIntro && !_introDone)
             {
                 _introPending = true;
                 _view.ShowStartPrompt(Localization.T("ui.start.prompt"));
             }
-            _hud = CombatHud.Create(transform, Localization, Session.Run.Board.Columns, Session.Run.Board.Rows, Palette);
+            else
+            {
+                // 不从黑场开始等点击：直接展开光圈，让「开始游戏」一按就看见关卡。
+                _introDone = true;
+                _view.FadeIn();
+            }
+            _hud = CombatHud.Create(transform, Localization, Session.Run.Board.Columns, Session.Run.Board.Rows, Palette, _sprites);
             _overlay = CombatOverlay.Create(transform, Session.Run.Board.Rows, Palette);
             _hud.Render(Session.Run, Session.ChapterId, Session.LevelId);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -154,10 +173,76 @@ namespace Rougelike.Game
 #endif
         }
 
+        /// <summary>
+        /// 开局房间的「开始游戏」：种子在当前局基础上 +1；还没有局时用场景种子。
+        /// </summary>
+        public void StartRunFromHub()
+        {
+            var runSeed = Session != null ? Session.Seed + 1 : seed;
+            StartRun(runSeed, showIntro: false);
+        }
+
+        /// <summary>
+        /// 放弃当前局并回到开局房间（关卡内右上角退出按钮 / 调试 exit_run 都走这里）。
+        /// 会先按「未死亡」结束本局记账，避免中途退出把 deaths 也算进去。
+        /// </summary>
+        public void ExitRunToHub()
+        {
+            if (_screen != GameScreen.Run) return;
+            if (Session != null && !RunRecorded) RecordRunEnd(died: false);
+            ReturnToHub();
+        }
+
+        /// <summary>
+        /// 回到开局房间：清掉关卡内的视图、HUD、覆盖层与悬停提示，重建 Hub 面板。
+        /// 死亡/结局会顺带传入一行「本局结束」信息。
+        /// </summary>
+        public void ReturnToHub() => ShowHub(null);
+
+        /// <summary>带结束信息回开局房间。</summary>
+        public void ReturnToHub(string message) => ShowHub(message);
+
+        /// <summary>创建或复用 Hub 面板，并把摄像机切到房间取景。</summary>
+        private void ShowHub(string message)
+        {
+            _screen = GameScreen.Hub;
+            _overlayMode = string.Empty;
+            _bufferedDirection = null;
+            _transitioning = false;
+            _introPending = false;
+            DestroyRunViews();
+            if (_hub == null) _hub = HubView.Create(transform, Palette, Localization);
+            _hub.ConfigureCamera(ViewCamera);
+            _hub.ShowMessage(message);
+        }
+
+        /// <summary>销毁关卡内的表现对象，切换状态或重开一局前复用。</summary>
+        private void DestroyRunViews()
+        {
+            if (_view != null) Destroy(_view.gameObject);
+            if (_hud != null) Destroy(_hud.gameObject);
+            if (_overlay != null) Destroy(_overlay.gameObject);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (_hover != null) Destroy(_hover.gameObject);
+            _hover = null;
+#endif
+            _view = null;
+            _hud = null;
+            _overlay = null;
+        }
+
+        /// <summary>销毁开局房间面板；进入关卡后不再保留。</summary>
+        private void DestroyHub()
+        {
+            if (_hub == null) return;
+            Destroy(_hub.gameObject);
+            _hub = null;
+        }
+
         /// <summary>走一步：先给视图拍快照，再结算、刷新视图与 HUD，最后做回合收尾。</summary>
         public CombatTurnResult Step(Direction direction)
         {
-            if (Session == null) return default;
+            if (Session == null || _screen != GameScreen.Run) return default;
 
             _view?.Capture(Session.Run);
             var result = Session.Move(direction);
@@ -172,7 +257,7 @@ namespace Rougelike.Game
         /// <summary>空格跳过回合：玩家不动，但环境阶段照常结算，视图与 HUD 同样刷新。</summary>
         public CombatTurnResult Wait()
         {
-            if (Session == null) return default;
+            if (Session == null || _screen != GameScreen.Run) return default;
 
             _view?.Capture(Session.Run);
             var result = Session.Wait();
@@ -184,22 +269,30 @@ namespace Rougelike.Game
             return result;
         }
 
-        /// <summary>一次结算后的公共收尾：记录死亡、进入结局或切到下一关。</summary>
+        /// <summary>一次结算后的公共收尾：死亡回房间、进入结局，或切到下一关。</summary>
         private void FinishTurn()
         {
-            if (Session.Run.Status == RunStatus.Dead) RecordRunEnd();
+            if (Session.Run.Status == RunStatus.Dead)
+            {
+                // 死亡不再停在关卡里等 R：先记账，再带着「到达第 N 层」回开局房间。
+                RecordRunEnd();
+                ReturnToHub(Localization.T("ui.hub.dead", Session.LevelIndex + 1));
+                return;
+            }
             if (Session.IsAtEnding) ShowEnding();
             else if (Session.Run.PortalEntered && Session.HasNextLevel) AdvanceLevel();
         }
 
-        /// <summary>抵达结局：结算本局并弹出结局文案，同时把成绩写进档案。</summary>
+        /// <summary>抵达结局：结算本局并把结局文本带回开局房间，同时把成绩写进档案。</summary>
         public void ShowEnding()
-
         {
             if (Session == null) return;
-            var settlement = Session.Settle();
-            RecordRunEnd();
-            _overlay?.Show(OverlayText.Ending(Session.EndingKey, Session.Stats, settlement, Localization));
+            var endingKey = Session.EndingKey;
+            var endingText = string.IsNullOrEmpty(endingKey)
+                ? Localization.T("ui.ending.title")
+                : Localization.T(endingKey);
+            RecordRunEnd(died: false);
+            ReturnToHub(Localization.T("ui.hub.ending", endingText));
         }
 
         /// <summary>
@@ -208,7 +301,8 @@ namespace Rougelike.Game
         /// </summary>
         public bool AdvanceLevel()
         {
-            if (_transitioning || Session == null || Session.Run.Status != RunStatus.Cleared || !Session.HasNextLevel) return false;
+            if (_transitioning || Session == null || _screen != GameScreen.Run ||
+                Session.Run.Status != RunStatus.Cleared || !Session.HasNextLevel) return false;
             _transitioning = true;
             _bufferedDirection = null;
             _view?.FadeOut(() =>
@@ -238,7 +332,7 @@ namespace Rougelike.Game
                 _introPending = true;
                 _view.ShowStartPrompt(Localization.T("ui.start.prompt"));
             }
-            _hud = CombatHud.Create(transform, Localization, Session.Run.Board.Columns, Session.Run.Board.Rows, Palette);
+            _hud = CombatHud.Create(transform, Localization, Session.Run.Board.Columns, Session.Run.Board.Rows, Palette, _sprites);
             _hud.Render(Session.Run, Session.ChapterId, Session.LevelId);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             _hover = DebugHoverTooltip.Create(transform, Palette, Localization);
@@ -278,7 +372,7 @@ public void ShowShop()
 /// <summary>移动动画期间只保留一个方向，补间结束后立即执行。</summary>
         private void RequestMove(Direction direction)
         {
-            if (_transitioning || _introPending || Session == null) return;
+            if (_screen != GameScreen.Run || _transitioning || _introPending || Session == null) return;
             if (_view != null && _view.IsAnimating)
             {
                 _bufferedDirection = direction;
@@ -290,7 +384,7 @@ public void ShowShop()
         /// <summary>补发移动动画期间缓存的方向：只有动画结束且无过渡时才真正走一步。</summary>
         private void FlushBufferedMove()
         {
-            if (!_bufferedDirection.HasValue || _transitioning || _introPending) return;
+            if (!_bufferedDirection.HasValue || _screen != GameScreen.Run || _transitioning || _introPending) return;
             if (_view != null && _view.IsAnimating) return;
             var direction = _bufferedDirection.Value;
             _bufferedDirection = null;
@@ -303,25 +397,32 @@ public void ShowShop()
         /// </summary>
         private void RequestWait()
         {
-            if (_transitioning || _introPending || Session == null) return;
+            if (_screen != GameScreen.Run || _transitioning || _introPending || Session == null) return;
             _bufferedDirection = null;
             Wait();
         }
 
         /// <summary>
-        /// 键盘输入：方向键/WASD 走一步，空格跳过回合，R 重开，Tab/M 开商店/成长，
-        /// Esc 关覆盖层，1/2 在商店里买对应 offer。Q/E 是技能槽预留键位，当前不产生任何效果。
+        /// 输入分发：Hub 只认开始/退出；Run 里方向键/WASD 走一步，空格跳过回合，
+        /// R 重开，Tab/M 开商店/成长，Esc 关覆盖层，1/2 在商店里买对应 offer。
+        /// 鼠标左键只用于关卡内右上角退出按钮，不会和 Q/E 技能槽、Tab、Space 抢输入。
         /// 开场提示未消失前只认启动输入：空格在这一阶段只负责开始游戏，不会顺手跳过一个回合。
         /// </summary>
         private void ReadInput()
         {
-                        if (Session == null) return;
+            if (_screen == GameScreen.Hub)
+            {
+                ReadHubInput();
+                return;
+            }
+            if (Session == null) return;
+
             var keyboard = Keyboard.current;
-            if (keyboard == null) return;
+            if (keyboard == null && Mouse.current == null) return;
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             // F1 只切换悬停提示；开场提示用 anyKey 启动，别让 F1 顺手把游戏开起来。
-            if (keyboard.f1Key.wasPressedThisFrame)
+            if (keyboard != null && keyboard.f1Key.wasPressedThisFrame)
             {
                 _hoverEnabled = !_hoverEnabled;
                 if (_introPending) return;
@@ -330,9 +431,8 @@ public void ShowShop()
 
             if (_introPending)
             {
-                var clicked = UnityEngine.InputSystem.Mouse.current != null &&
-                              UnityEngine.InputSystem.Mouse.current.leftButton.wasPressedThisFrame;
-                var pressed = keyboard.anyKey.wasPressedThisFrame;
+                var clicked = Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
+                var pressed = keyboard != null && keyboard.anyKey.wasPressedThisFrame;
                 if (!clicked && !pressed) return;
                 _introPending = false;
                 _introDone = true;
@@ -342,15 +442,25 @@ public void ShowShop()
                 return;
             }
 
+            // 关卡内右上角退出：只有鼠标点击命中按钮才回房间，键盘仍保持原有键位。
+            if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame &&
+                !_transitioning && _hud != null && TryMouseWorld(out var world) && _hud.HitExit(world))
+            {
+                ExitRunToHub();
+                return;
+            }
+
+            if (keyboard == null) return;
+
             if (keyboard.upArrowKey.wasPressedThisFrame || keyboard.wKey.wasPressedThisFrame) RequestMove(Direction.Up);
             else if (keyboard.downArrowKey.wasPressedThisFrame || keyboard.sKey.wasPressedThisFrame) RequestMove(Direction.Down);
             else if (keyboard.leftArrowKey.wasPressedThisFrame || keyboard.aKey.wasPressedThisFrame) RequestMove(Direction.Left);
             else if (keyboard.rightArrowKey.wasPressedThisFrame || keyboard.dKey.wasPressedThisFrame) RequestMove(Direction.Right);
             else if (keyboard.spaceKey.wasPressedThisFrame) RequestWait();
 
-if ((keyboard.enterKey.wasPressedThisFrame || keyboard.nKey.wasPressedThisFrame) && Session.IsAtEnding)
+            if ((keyboard.enterKey.wasPressedThisFrame || keyboard.nKey.wasPressedThisFrame) && Session.IsAtEnding)
                 StartRun(Session.Seed + 1);
-if (keyboard.rKey.wasPressedThisFrame) StartRun(seed++);
+            if (keyboard.rKey.wasPressedThisFrame) StartRun(seed++);
             if (keyboard.tabKey.wasPressedThisFrame) { if (_overlayMode == "shop") HideOverlay(); else ShowShop(); }
             if (keyboard.mKey.wasPressedThisFrame) { if (_overlayMode == "meta") HideOverlay(); else ShowMeta(); }
             if (keyboard.escapeKey.wasPressedThisFrame) HideOverlay();
@@ -359,6 +469,50 @@ if (keyboard.rKey.wasPressedThisFrame) StartRun(seed++);
                 if (keyboard.digit1Key.wasPressedThisFrame) BuyOffer(0);
                 if (keyboard.digit2Key.wasPressedThisFrame) BuyOffer(1);
             }
+        }
+
+        /// <summary>
+        /// 开局房间输入：Enter 开始、Esc 退出；鼠标左键命中两个按钮时走同一条
+        /// StartRunFromHub / Platform.Quit 路径。按钮命中在世界坐标里判定。
+        /// </summary>
+        private void ReadHubInput()
+        {
+            var keyboard = Keyboard.current;
+            if (keyboard != null)
+            {
+                if (keyboard.enterKey.wasPressedThisFrame) { StartRunFromHub(); return; }
+                if (keyboard.escapeKey.wasPressedThisFrame) { QuitFromHub(); return; }
+            }
+
+            var mouse = Mouse.current;
+            if (mouse == null || !mouse.leftButton.wasPressedThisFrame) return;
+            if (_hub == null || !TryMouseWorld(out var world)) return;
+            switch (_hub.HitTest(world))
+            {
+                case HubAction.Start:
+                    StartRunFromHub();
+                    break;
+                case HubAction.Exit:
+                    QuitFromHub();
+                    break;
+            }
+        }
+
+        /// <summary>退出整个游戏；编辑器下由 UnityPlatform 转成 EditorApplication.Exit。</summary>
+        private void QuitFromHub() => Platform?.Quit(0);
+
+        /// <summary>
+        /// 把鼠标屏幕坐标换算成世界坐标；正交相机下 z 只用来把点放回场景平面。
+        /// </summary>
+        private bool TryMouseWorld(out Vector3 world)
+        {
+            world = default;
+            var mouse = Mouse.current;
+            if (mouse == null || ViewCamera == null) return false;
+            var screen = mouse.position.ReadValue();
+            world = ViewCamera.ScreenToWorldPoint(
+                new Vector3(screen.x, screen.y, -ViewCamera.transform.position.z));
+            return true;
         }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -371,7 +525,7 @@ if (keyboard.rKey.wasPressedThisFrame) StartRun(seed++);
         {
             if (_hover == null) return;
             var run = Session?.Run;
-            if (run == null || !_hoverEnabled || _introPending || _transitioning ||
+            if (run == null || _screen != GameScreen.Run || !_hoverEnabled || _introPending || _transitioning ||
                 !string.IsNullOrEmpty(_overlayMode))
             {
                 _hover.Hide();
@@ -403,9 +557,10 @@ if (keyboard.rKey.wasPressedThisFrame) StartRun(seed++);
 
         /// <summary>
         /// 一局结束只记一次：累加局外金币，刷新最佳分数/关卡与局数/死亡数，
-        /// 再落盘。RunRecorded 防止同一局被结算多次。
+        /// 再落盘。RunRecorded 防止同一局被结算多次。主动退出或结局时 died=false，
+        /// 只记 runs 不记 deaths。
         /// </summary>
-        private void RecordRunEnd()
+        private void RecordRunEnd(bool died = true)
         {
             if (RunRecorded || Saves == null) return;
             RunRecorded = true;
@@ -416,7 +571,7 @@ if (keyboard.rKey.wasPressedThisFrame) StartRun(seed++);
             Profile["bestScore"] = Math.Max(Profile.GetInt("bestScore", 0), settlement.Score);
             Profile["bestLevel"] = Math.Max(Profile.GetInt("bestLevel", 0), Session.Stats.LevelsCleared);
             Profile["runs"] = Profile.GetInt("runs", 0) + 1;
-            Profile["deaths"] = Profile.GetInt("deaths", 0) + 1;
+            if (died) Profile["deaths"] = Profile.GetInt("deaths", 0) + 1;
             Profile["lastSeed"] = Session.Seed;
             Profile["lastScore"] = settlement.Score;
 

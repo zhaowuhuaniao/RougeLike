@@ -28,15 +28,37 @@ namespace Rougelike.Game
         /// </summary>
         public string ExecuteAction(string action, JsonObject args)
         {
+            var act = (action ?? string.Empty).Trim().ToLowerInvariant();
+
+            // 两个外壳动作不依赖会话：Hub 是开局前的状态，hub_start 必须能建出新局。
+            if (act == "hub_start")
+            {
+                _game.StartRunFromHub();
+                return J.Stringify(new JsonObject
+                {
+                    ["ok"] = true,
+                    ["screen"] = "run",
+                    ["seed"] = _game.Session.Seed
+                });
+            }
+
+            if (act == "exit_run")
+            {
+                _game.ExitRunToHub();
+                return J.Stringify(new JsonObject { ["ok"] = true, ["screen"] = "hub" });
+            }
+
             var session = _game.Session;
             if (session == null)
                 return J.Stringify(new JsonObject { ["ok"] = false, ["error"] = _game.StartupError ?? "session not ready" });
 
-            switch ((action ?? string.Empty).Trim().ToLowerInvariant())
+            switch (act)
             {
                 case "move":
                 case "step":
                 {
+                    if (_game.Screen != GameScreen.Run)
+                        return J.Stringify(new JsonObject { ["ok"] = false, ["error"] = "not in run", ["screen"] = "hub" });
                     var text = args.GetString("dir") ?? args.GetString("direction") ?? "up";
                     if (!Directions.TryParse(text, out var direction))
                         return J.Stringify(new JsonObject { ["ok"] = false, ["error"] = $"unknown direction '{text}'" });
@@ -55,6 +77,8 @@ namespace Rougelike.Game
 
                 case "wait":
                 {
+                    if (_game.Screen != GameScreen.Run)
+                        return J.Stringify(new JsonObject { ["ok"] = false, ["error"] = "not in run", ["screen"] = "hub" });
                     var result = _game.Wait();
                     return J.Stringify(new JsonObject
                     {
@@ -199,6 +223,7 @@ namespace Rougelike.Game
             var state = new JsonObject
             {
                 ["pid"] = System.Diagnostics.Process.GetCurrentProcess().Id,
+                ["screen"] = _game.Screen.ToString().ToLowerInvariant(),
                 ["seed"] = _game.Session?.Seed ?? 0,
                 ["chapter"] = _game.Session?.ChapterId,
                 ["level"] = _game.Session?.LevelId

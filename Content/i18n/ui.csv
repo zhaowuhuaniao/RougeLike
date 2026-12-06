@@ -51,6 +51,7 @@ ui.enemy.hp,HP:{0}/{1},HP:{0}/{1}
 item.apple.name,苹果,Apple
 item.banana.name,香蕉,Banana
 item.strawberry.name,草莓,Strawberry
+item.favicon.name,攻击徽章,Attack Badge
 ui.start.prompt,点击开始,Click to start
 unit.boss_a5,A5 守关者,A5 Warden
 unit.boss_b5,B5 守关者,B5 Warden
@@ -76,6 +77,10 @@ ui.debug.dir.up,上,up
 ui.debug.dir.down,下,down
 ui.debug.dir.left,左,left
 ui.debug.dir.right,右,right
+ui.debug.items,道具：{0},Items: {0}
+ui.debug.items.entry,{0} x{1},{0} x{1}
+ui.debug.items.separator,、,", "
+ui.debug.items.none,道具：无,Items: none
 character.player,蛇,Snake
 character.player.desc,每回合走一格，撞墙或咬到自己就死。,Moves one cell per turn; walls and your own body kill you.
 unit.sword.desc,近身挥剑的守卫，蓄力一回合后出手。,A guard that strikes with a sword after one turn of charging.
@@ -87,5 +92,14 @@ weapon.bow.desc,朝面朝方向射箭，冷却一回合。,Fires an arrow forwar
 item.apple.desc,回复 5 点生命。,Restores 5 HP.
 item.banana.desc,5 回合内每回合多一次行动。,Grants an extra action each turn for 5 turns.
 item.strawberry.desc,蛇身增长一节。,Grows the snake by one segment.
+item.favicon.desc,攻击力 +3。,Attack +3.
+ui.item.count,x{0},x{0}
 equip.spikes.desc,攻击 +1 的尖刺。,Spiked plating: +1 attack.
 equip.plate.desc,防御 +2 的铁板。,Iron plate: +2 defense.
+ui.hub.title,肉鸽贪吃蛇,Roguelike Snake
+ui.hub.start,开始游戏,Start Game
+ui.hub.exit,退出游戏,Quit Game
+ui.hud.exit,退出,Exit
+ui.hub.dead,本局结束 · 到达第 {0} 层,Run over - reached level {0}
+ui.hub.ending,本局结束 · {0},Run over - {0}
+ui.hub.hint,Enter 开始 · Esc 退出,Enter start · Esc quit
