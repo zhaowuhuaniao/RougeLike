@@ -25,6 +25,10 @@ namespace Rougelike.Model
         public string BehaviorId;
         public BtNode Behavior;
 
+        /// <summary>
+        /// 校验单位定义：id、行为必填且行为必须存在；hp/attack 可选但给出时须合法；
+        /// 移速与后摇都限定在规则允许的范围内。
+        /// </summary>
         public string Validate(BehaviorLibrary behaviors)
         {
             if (string.IsNullOrEmpty(Id)) return "units.json: a unit is missing 'id'";
@@ -39,18 +43,24 @@ namespace Rougelike.Model
         }
     }
 
+    /// <summary>units.json 的只读索引：按 id 查单位定义，加载时完成校验、去重并解析行为树。</summary>
     public sealed class UnitDatabase
     {
         private readonly Dictionary<string, UnitDef> _byId = new Dictionary<string, UnitDef>(StringComparer.Ordinal);
 
+        /// <summary>按 id 查单位；id 为 null 时按空串处理。</summary>
         public bool TryGet(string id, out UnitDef def) => _byId.TryGetValue(id ?? string.Empty, out def);
 
+        /// <summary>是否存在该 id 的单位；空 id 一律视为不存在。</summary>
         public bool Contains(string id) => !string.IsNullOrEmpty(id) && _byId.ContainsKey(id);
 
+        /// <summary>所有已加载的单位定义。</summary>
         public IEnumerable<UnitDef> All => _byId.Values;
 
+        /// <summary>已加载的单位数量。</summary>
         public int Count => _byId.Count;
 
+        /// <summary>从 units.json 文本加载；解析或校验失败时返回 null 并给出错误。</summary>
         public static UnitDatabase Load(string json, BehaviorLibrary behaviors, out string error)
         {
             error = null;
@@ -85,6 +95,7 @@ namespace Rougelike.Model
                     MoveSpeed = obj.GetDouble("moveSpeed", 1.0),
                     Recovery = obj.GetInt("recovery", 0)
                 };
+                // hp/attack 允许缺省：缺省时不写覆盖字段，沿用 global.csv 的小怪数值。
                 if (obj.ContainsKey("hp")) def.Hp = obj.GetInt("hp", 0);
                 if (obj.ContainsKey("attack")) def.Attack = obj.GetInt("attack", 0);
 

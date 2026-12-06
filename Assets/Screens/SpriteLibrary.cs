@@ -16,11 +16,17 @@ namespace Rougelike.Screens
         private readonly string _artRoot;
         private readonly Dictionary<string, Sprite> _cache = new Dictionary<string, Sprite>(StringComparer.Ordinal);
 
+        /// <summary>
+        /// 记录美术资源根目录；所有 PNG 都相对该目录按 key 查找。
+        /// </summary>
         public SpriteLibrary(string artRoot)
         {
             _artRoot = artRoot;
         }
 
+        /// <summary>
+        /// 按 key 加载并缓存精灵；文件不存在或解码失败时缓存 null，避免每帧重复磁盘 IO。
+        /// </summary>
         public Sprite Get(string key)
         {
             if (string.IsNullOrEmpty(key)) return null;
@@ -33,6 +39,7 @@ namespace Rougelike.Screens
             {
                 try
                 {
+                    // PPU 取贴图宽度，使一张 PNG 正好占 1 个世界单位（1 格），与色块视图的格子尺寸对齐。
                     var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point };
                     texture.LoadImage(File.ReadAllBytes(path));
                     sprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height),
@@ -48,6 +55,9 @@ namespace Rougelike.Screens
             return sprite;
         }
 
+        /// <summary>
+        /// 把朝向映射成四张蛇头贴图的 key，缺图时由调用方退回色块。
+        /// </summary>
         public static string HeadKey(Direction facing)
         {
             switch (facing)

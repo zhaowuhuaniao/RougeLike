@@ -10,11 +10,13 @@ namespace Rougelike.Core.Dialogue
         public string TextKey;
     }
 
+    /// <summary>一段有序对话：id 标识剧本，Lines 按播放顺序存放。</summary>
     public sealed class DialogueScript
     {
         public string Id;
         public readonly List<DialogueLine> Lines = new List<DialogueLine>();
 
+        /// <summary>用 id 与台词序列构造剧本；传入 null 序列时得到空剧本。</summary>
         public DialogueScript(string id, IEnumerable<DialogueLine> lines)
         {
             Id = id;
@@ -36,6 +38,7 @@ namespace Rougelike.Core.Dialogue
         public int Index => _index;
         public bool IsFinished => _script == null || _index >= _script.Lines.Count;
 
+        /// <summary>开始播放一段剧本：索引归零；null 剧本直接拒绝。</summary>
         public void Play(DialogueScript script)
         {
             _script = script ?? throw new ArgumentNullException(nameof(script));
@@ -45,6 +48,9 @@ namespace Rougelike.Core.Dialogue
         public DialogueLine Current
             => _script != null && _index >= 0 && _index < _script.Lines.Count ? _script.Lines[_index] : null;
 
+        /// <summary>
+        /// 前进一行；越过最后一行时结束并复位。没有在播放时返回 false。
+        /// </summary>
         public bool Advance()
         {
             if (_script == null) return false;
@@ -58,6 +64,7 @@ namespace Rougelike.Core.Dialogue
             return true;
         }
 
+        /// <summary>立即中止当前剧本并清空索引。</summary>
         public void Stop()
         {
             _script = null;

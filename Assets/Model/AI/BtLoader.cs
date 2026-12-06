@@ -11,15 +11,21 @@ namespace Rougelike.Model.Ai
         private readonly Dictionary<string, BtNode> _trees = new Dictionary<string, BtNode>(StringComparer.Ordinal);
         private readonly List<string> _ids = new List<string>();
 
+        /// <summary>按 id 取已解析的行为树；找不到或 id 为空时返回 false。</summary>
         public bool TryGet(string id, out BtNode tree)
             => _trees.TryGetValue(id ?? string.Empty, out tree);
 
+        /// <summary>该 id 是否是一棵已成功解析的行为树。</summary>
         public bool Contains(string id) => !string.IsNullOrEmpty(id) && _trees.ContainsKey(id);
 
         public IReadOnlyList<string> Ids => _ids;
 
         public int Count => _trees.Count;
 
+        /// <summary>
+        /// 解析并链接 behaviors.json 的全部树。先把所有 root 收集进字典、再逐棵解析，
+        /// 因此 ref 可以前向或后向引用任意树；内容有错只累积 error，不抛异常。
+        /// </summary>
         public static BehaviorLibrary Load(string json, out List<string> errors)
         {
             errors = new List<string>();
@@ -42,6 +48,8 @@ namespace Rougelike.Model.Ai
                 return library;
             }
 
+            // 这一段只收集 root 并做 id 去重；真正建节点留给 ResolveTree，
+            // 这样被 ref 引用的树不必在文件里先出现。
             var roots = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
             foreach (var entry in trees)
             {
@@ -74,11 +82,16 @@ namespace Rougelike.Model.Ai
             return library;
         }
 
+        /// <summary>
+        /// 解析单棵树并缓存结果。state 里 1 = 解析中、2 = 已完成，用来查 ref 环：
+        /// 回到“解析中”的树说明互相引用成环，报错并返回 null，避免无限递归。
+        /// </summary>
         private static BtNode ResolveTree(string id, Dictionary<string, JsonObject> roots,
             Dictionary<string, int> state, List<string> errors, Dictionary<string, BtNode> resolved)
         {
             if (state.TryGetValue(id, out var value))
             {
+                // 已解析过就直接复用同一实例：一棵树只构造一次，ref 不复制节点。
                 if (value == 2) return resolved.TryGetValue(id, out var done) ? done : null;
                 if (value == 1)
                 {
@@ -100,6 +113,10 @@ namespace Rougelike.Model.Ai
             return node;
         }
 
+        /// <summary>
+        /// 把一个 JSON 节点递归解析成 BtNode。未知类型、缺必填字段、引用未注册的
+        /// predicate / skill 都只记一条 error 并返回 null；上层会跳过这个坏子节点。
+        /// </summary>
         private static BtNode ParseNode(JsonObject node, string path, Dictionary<string, JsonObject> roots,
             Dictionary<string, int> state, List<string> errors, Dictionary<string, BtNode> resolved)
         {
@@ -109,6 +126,8 @@ namespace Rougelike.Model.Ai
                 case "selector":
                 case "sequence":
                 {
+                    // selector / sequence 必须有非空 children；子节点解析失败会被丢弃，
+                    // 因此“写错一个子节点”不会让整棵树消失，只是少一个分支。
                     var children = node.GetArray("children");
                     if (children == null || children.Count == 0)
                     {
@@ -164,6 +183,8 @@ namespace Rougelike.Model.Ai
 
                 case "weighted":
                 {
+                    // 权重下限是 1：非正权重会记一条 error，但节点仍按 1 参与抽取，
+                    // 保证行为树不会因为数值写错而整棵失效。
                     var children = node.GetArray("children");
                     if (children == null || children.Count == 0)
                     {
@@ -221,6 +242,7 @@ namespace Rougelike.Model.Ai
 
                 case "ref":
                 {
+                    // ref 直接复用目标树解析后的实例，不复制节点；同一技能树被多处引用时共享同一份。
                     var target = node.GetString("tree");
                     if (string.IsNullOrEmpty(target))
                     {

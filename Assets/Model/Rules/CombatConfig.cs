@@ -40,6 +40,7 @@ namespace Rougelike.Model
         public float BodyLength = 2f;
         public float SegmentHp = 8f;
 
+        /// <summary>从 game.json 的 combat 节点读取；缺省字段一律用默认值，兼容旧档。</summary>
         public static CombatConfig FromJson(JsonObject root)
         {
             if (root == null) return new CombatConfig();
@@ -76,6 +77,7 @@ namespace Rougelike.Model
             return (float)root.GetDouble(key, fallback);
         }
 
+        /// <summary>把当前数值写回 JSON；数值表（tuning.ps1）导出时也走这里。</summary>
         public JsonObject ToJson()
         {
             return new JsonObject
@@ -98,6 +100,7 @@ namespace Rougelike.Model
             };
         }
 
+        /// <summary>校验战斗数值的合法区间；返回第一条错误，全部合法返回 null。</summary>
         public string Validate()
         {
             if (PlayerHp < 1f || PlayerHp > 999f)

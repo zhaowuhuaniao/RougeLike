@@ -22,6 +22,7 @@ namespace Rougelike.Model
         private readonly List<StatModifier> _modifiers = new List<StatModifier>();
         private readonly ReadOnlyCollection<StatModifier> _readOnlyModifiers;
 
+        /// <summary>用一份基础属性建表；修正列表此时为空，可继续叠加。</summary>
         public CharacterSheet(CharacterStats baseStats)
         {
             _baseStats = baseStats;

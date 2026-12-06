@@ -9,9 +9,13 @@ namespace Rougelike.Screens
         private static Sprite _arrow;
         private static Color _arrowOutline;
 
+        /// <summary>
+        /// 返回共用的 1×1 白色精灵；首次调用时创建并缓存，后续所有色块视图复用同一张。
+        /// </summary>
         public static Sprite White()
         {
             if (_white != null) return _white;
+            // Point 过滤：色块放大后保持硬边，不被双线性插值抹成半透明。
             var texture = new Texture2D(1, 1, TextureFormat.RGBA32, false)
             {
                 filterMode = FilterMode.Point,

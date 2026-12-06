@@ -59,6 +59,10 @@ namespace Rougelike.Screens
         /// <summary>移动补间或反馈动画是否仍在进行（GameBootstrap 据此缓存输入）。</summary>
         public bool IsAnimating => _tweening || Time.time < _effectUntil;
 
+        /// <summary>
+        /// 准备调色板、贴图库与两个共用精灵：1×1 白块，以及按背景色描边的预警箭头。
+        /// 在 SetParent 之后、首次 Render 之前调用一次。
+        /// </summary>
         public void Build(Palette palette, SpriteLibrary library)
         {
             _palette = palette;
@@ -68,6 +72,9 @@ namespace Rougelike.Screens
             _arrow = SpriteFactory.Arrow(_palette?.Background ?? Color.black);
         }
 
+        /// <summary>
+        /// 指定所有精灵的挂载父节点；精灵按 id 直接挂在父节点下，随父节点整体移动。
+        /// </summary>
         public void SetParent(Transform parent)
         {
             _parent = parent;
@@ -102,11 +109,18 @@ namespace Rougelike.Screens
             return id;
         }
 
+        /// <summary>
+        /// 把某个精灵当前所在格写入 _previous，作为下一次 Render 的补间起点。
+        /// </summary>
         private void Record(string id, Cell cell)
         {
             _previous[id] = new Vector3(cell.X, cell.Y, -0.1f);
         }
 
+        /// <summary>
+        /// 按 RunState 摆放全部精灵：传送门、蛇头与身体节、拾取物、敌人与预警箭头、子弹、掉落。
+        /// animate 为 true 时从 Capture 记录的旧格补间到新格，否则直接落位；本帧没出现的池对象一律隐藏。
+        /// </summary>
         public void Render(RunState run, bool animate)
         {
             _seen.Clear();
@@ -134,6 +148,7 @@ namespace Rougelike.Screens
             {
                 var pickup = run.Pickups[i];
                 var sprite = _library?.Get("sprites." + PickupArtName(pickup.ItemId));
+                // 拾取物没有专用贴图时退回传送门蓝色块，保证在任何地板上都看得见。
                 Place($"pickup{i}", pickup.Position, _palette.Stairs, 0.9f, sprite);
             }
 
@@ -233,6 +248,9 @@ namespace Rougelike.Screens
             return entry.Renderer.transform.localPosition - entry.To;
         }
 
+        /// <summary>
+        /// 推进移动补间计时，并把位置、缩放与颜色写回每个精灵；父渲染器隐藏时同步关掉闪白层。
+        /// </summary>
         public void Tick(float dt)
         {
             var now = Time.time;
@@ -296,6 +314,9 @@ namespace Rougelike.Screens
             entry.Motion.StartLunge(direction, now);
         }
 
+        /// <summary>
+        /// 求出从精灵目标格指向事件目标格的单位方向；同格或没有目标格时返回零向量，只播放缩放不突进。
+        /// </summary>
         private static Vector3 DirectionTo(Vector3 from, Cell? to)
         {
             if (!to.HasValue) return Vector3.zero;
@@ -303,6 +324,9 @@ namespace Rougelike.Screens
             return delta.sqrMagnitude > 0.0001f ? delta.normalized : Vector3.zero;
         }
 
+        /// <summary>
+        /// 对指定精灵触发一次受击反馈；精灵不存在或已隐藏时直接忽略。
+        /// </summary>
         private void ApplyHit(string id, float now)
         {
             if (!_entries.TryGetValue(id, out var entry) || !entry.Renderer.enabled) return;
@@ -324,6 +348,9 @@ namespace Rougelike.Screens
             }
         }
 
+        /// <summary>
+        /// 结算本次摆放：确定每个精灵的补间起点、写入起始位置，并启动或停止补间计时。
+        /// </summary>
         private void FinishPlacement(bool animate)
         {
             foreach (var pair in _entries)
@@ -331,6 +358,7 @@ namespace Rougelike.Screens
                 var entry = pair.Value;
                 if (!entry.Renderer.enabled) continue;
                 entry.From = entry.Renderer.transform.localPosition;
+                // 没有记录过起点（新生成或直接落位）时把起点设成终点，避免精灵从原点飞过来。
                 if (!animate || !_previous.TryGetValue(pair.Key, out var from)) entry.From = entry.To;
                 else entry.From = from;
                 entry.Renderer.transform.localPosition = entry.From;
@@ -340,6 +368,10 @@ namespace Rougelike.Screens
             _tweening = animate;
         }
 
+        /// <summary>
+        /// 按 id 取得或创建精灵，并写入本帧的排序层、颜色、贴图、位置、缩放与旋转。
+        /// id 记入 _seen，表示本帧可见；之后统一隐藏没被再次 Place 的旧对象。
+        /// </summary>
         private Entry Place(string id, Cell cell, Color color, float scale, Sprite sprite, float offset = 0f,
             float angle = 0f, float verticalOffset = 0f, int sortingOrder = 1)
         {
@@ -393,6 +425,9 @@ namespace Rougelike.Screens
             }
         }
 
+        /// <summary>
+        /// 把道具 id（如 item.apple）映射成贴图名：取最后一个点之后的部分，找不到点时原样返回。
+        /// </summary>
         private static string PickupArtName(string itemId)
         {
             if (string.IsNullOrEmpty(itemId)) return string.Empty;

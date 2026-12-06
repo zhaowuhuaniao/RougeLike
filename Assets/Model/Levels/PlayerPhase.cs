@@ -80,6 +80,7 @@ namespace Rougelike.Model
             PickUpItemsAt(cell);
         }
 
+        /// <summary>拾取玩家脚下所有道具；倒序遍历以便边删边迭代。</summary>
         private void PickUpItemsAt(Cell cell)
         {
             for (var i = _run.Pickups.Count - 1; i >= 0; i--)
@@ -91,6 +92,10 @@ namespace Rougelike.Model
             }
         }
 
+        /// <summary>
+        /// 按道具类型生效：回血、额外行动、长身体。返回 false 表示未生效（未知类型
+        /// 或数据缺失），调用方据此保留道具，不静默吞掉。
+        /// </summary>
         private bool ApplyItem(Pickup pickup)
         {
             if (_run.Items == null || !_run.Items.TryGet(pickup.ItemId, out var def)) return false;
@@ -128,6 +133,10 @@ namespace Rougelike.Model
             return true;
         }
 
+        /// <summary>
+        /// 把装备装到第一个空的身体槽位；没有蛇身、没有装备表或所有槽位已满时返回 false，
+        /// 掉落物留在原地等玩家腾出槽位后再捡。
+        /// </summary>
         private bool TryEquipToFreeSlot(string equipmentId)
         {
             var body = _run.Player.Body;

@@ -18,6 +18,7 @@ namespace Rougelike.Model
 
             var combat = config.Combat ?? new CombatConfig();
             var board = new Board(level.Width, level.Height);
+            // '#' 记为墙，其余字符一律按地板；坐标就是字符在行内的下标。
             for (var y = 0; y < level.Height; y++)
                 for (var x = 0; x < level.Width; x++)
                     if (level.Rows[y][x] == '#') board.SetWall(new Cell(x, y), true);
@@ -48,6 +49,8 @@ namespace Rougelike.Model
 
             var enemies = new List<Actor>();
             var index = 0;
+            // 敌人 id 按出生顺序生成（enemy_0、enemy_1…）；行为树的随机流由 id 派生，
+            // 因此同一张地图、同一回合的敌方决策可复现。
             foreach (var spawn in level.Enemies)
             {
                 UnitDef unit = null;
@@ -74,6 +77,7 @@ namespace Rougelike.Model
             };
             foreach (var spawn in level.Items)
                 run.Pickups.Add(new Pickup(spawn.ItemId, new Cell(spawn.X, spawn.Y)));
+            // 开局先跑一次开始阶段：玩家第一回合就有行动点，HUD 的“剩余/上限”也正确。
             run.BeginTurn();
             return run;
         }

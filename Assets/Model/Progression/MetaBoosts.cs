@@ -31,6 +31,10 @@ namespace Rougelike.Model
             ["segmentHp"] = CharacterStat.SegmentHp
         };
 
+        /// <summary>
+        /// 应用局外成长：先复制一份 CombatConfig，再把基础属性与已购升级一起结算，
+        /// 最后把结果写回副本。baseConfig 不会被改动，重复调用也不会叠加加成。
+        /// </summary>
         public static GameConfig Apply(GameConfig baseConfig, MetaProgression meta, ProgressionConfig progression)
         {
             if (baseConfig == null) throw new ArgumentNullException(nameof(baseConfig));
@@ -87,7 +91,10 @@ namespace Rougelike.Model
                 if (string.IsNullOrEmpty(upgrade.Stat) || !StatMap.TryGetValue(upgrade.Stat, out var stat))
                     continue; // weaponAttack / attackRange 不走属性表
 
+                // levelsPerStep 表示“每几级算一档”；档数向下取整，未满一档的等级不生效。
                 var steps = upgrade.LevelsPerStep <= 0 ? level : level / upgrade.LevelsPerStep;
+                // 优先级取 MetaBoostPriority（最大），在结算顺序里排在最后；
+                // 当前公式 Flat 是求和，先后不改变数值，这个顺序留给分层规则与 UI 展示。
                 sheet.Add(new StatModifier(
                     stat,
                     flat: upgrade.PerLevel * steps,
@@ -118,6 +125,7 @@ namespace Rougelike.Model
             return bonus;
         }
 
+        /// <summary>复制一份 CombatConfig（逐字段拷贝），保证 Apply 只改副本、不动基础配置。</summary>
         private static CombatConfig Clone(CombatConfig source)
         {
             return new CombatConfig

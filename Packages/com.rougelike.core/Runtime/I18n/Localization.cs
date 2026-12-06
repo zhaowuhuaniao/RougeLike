@@ -8,6 +8,10 @@ namespace Rougelike.Core.I18n
     /// <summary>支持引号处理的 CSV 读取器，用于 ui.csv 翻译表。</summary>
     public static class CsvTable
     {
+        /// <summary>
+        /// 把整段 CSV 解析成“行 → 单元格”列表：支持双引号包裹、字段内逗号、
+        /// 两个连续引号表示一个转义引号；\r 被丢弃，\n 结束一行。
+        /// </summary>
         public static List<string[]> Parse(string text)
         {
             var rows = new List<string[]>();
@@ -68,6 +72,7 @@ namespace Rougelike.Core.I18n
         private readonly List<string> _malformed = new List<string>();
         private readonly Dictionary<string, string> _missingSet = new Dictionary<string, string>(StringComparer.Ordinal);
 
+        /// <summary>建一张空的文案表，并指定当前语言；调用 LoadCsv 之后才有内容。</summary>
         public Localization(string language = "zh")
         {
             CurrentLanguage = language;
@@ -83,6 +88,10 @@ namespace Rougelike.Core.I18n
 
         public int KeyCount => _byKey.Count;
 
+        /// <summary>
+        /// 用 ui.csv 文本重建整张表：首行是语言列名，首列是 key；
+        /// 以 # 开头的行视为注释，缺译文的 key 会被记录到 MalformedRows。
+        /// </summary>
         public void LoadCsv(string csvText)
         {
             _byKey.Clear();
@@ -122,8 +131,13 @@ namespace Rougelike.Core.I18n
             }
         }
 
+        /// <summary>表中是否有该 key（不看当前语言是否有译文）。</summary>
         public bool Has(string key) => key != null && _byKey.ContainsKey(key);
 
+        /// <summary>
+        /// 按 key 取当前语言文案；当前语言缺失时回退到表里第一个有译文的语言。
+        /// 未知 key 会被记录并返回 "[key]"，让缺失在界面上可见而不是静默变空。
+        /// </summary>
         public string T(string key, params object[] args)
         {
             if (string.IsNullOrEmpty(key)) return string.Empty;
@@ -139,6 +153,7 @@ namespace Rougelike.Core.I18n
 
             if (!translations.TryGetValue(CurrentLanguage, out var text) || string.IsNullOrEmpty(text))
             {
+                // 当前语言没译文时按表头顺序找第一个非空译文，保证界面不出现空白。
                 foreach (var lang in _languages)
                 {
                     if (translations.TryGetValue(lang, out text) && !string.IsNullOrEmpty(text)) break;

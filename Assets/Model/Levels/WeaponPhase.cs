@@ -89,6 +89,10 @@ namespace Rougelike.Model
             }
         }
 
+        /// <summary>
+        /// 玩家朝向对应的左右两侧发射角（度）：朝上/下时两侧是左右，取 0/180；
+        /// 朝左/右时两侧是上下，取 90/270。角度按屏幕坐标，Y 轴向上为正。
+        /// </summary>
         private static double[] SideAngles(Direction facing)
         {
             switch (facing)
@@ -100,6 +104,7 @@ namespace Rougelike.Model
                     return new[] { 90.0, 270.0 };
             }
         }
+        /// <summary>侧向两边的 Direction 版本：朝上/下时取左右，朝左/右时取上下。</summary>
         private static IEnumerable<Direction> SideDirections(Direction facing)
         {
             switch (facing)
@@ -120,6 +125,9 @@ namespace Rougelike.Model
             {
                 var bullet = _run.PlayerBullets[i];
                 var consumed = false;
+                // 玩家子弹一回合最多走 Speed 格（数据里的 playerCellsPerTurn，默认 10）；
+                // 逐格推进才能在每一格检查墙与命中，不能一次跳到底再判定。
+                // 撞墙或射程耗尽即消耗，命中后按 Pierce 决定是否继续。
                 for (var step = 0; step < bullet.Speed && !consumed; step++)
                 {
                     bullet.Position = new Cell(bullet.Position.X + bullet.Dx, bullet.Position.Y + bullet.Dy);

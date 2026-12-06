@@ -20,6 +20,10 @@ namespace Rougelike.Model
         public string DefaultLanguage = "zh";
         public CombatConfig Combat = new CombatConfig();
 
+        /// <summary>
+        /// 从 game.json 读取：棋盘字段在 board 节点，locale 与 combat 在根节点；
+        /// 没有 board 节点时退化为直接读根节点，兼容早期扁平写法。
+        /// </summary>
         public static GameConfig FromJson(JsonObject root)
         {
             var o = root?.GetObject("board") ?? root ?? new JsonObject();
@@ -38,6 +42,7 @@ namespace Rougelike.Model
             };
         }
 
+        /// <summary>把棋盘、语言与战斗数值写回 JSON；combat 嵌在根节点的 combat 下。</summary>
         public JsonObject ToJson()
         {
             return new JsonObject

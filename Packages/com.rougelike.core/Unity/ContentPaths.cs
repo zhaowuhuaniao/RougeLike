@@ -10,6 +10,10 @@ namespace Rougelike.Core.Unity
     /// </summary>
     public static class ContentPaths
     {
+        /// <summary>
+        /// Content 根目录的绝对路径：编辑器下回退到仓库根（Assets 的上一级），
+        /// 构建后指向 StreamingAssets 里由打包脚本镜像出的副本。
+        /// </summary>
         public static string Root
         {
             get
@@ -22,7 +26,9 @@ namespace Rougelike.Core.Unity
             }
         }
 
+        /// <summary>拼接 Content/data 下的文件路径，例如 game.json。</summary>
         public static string Data(string fileName) => Path.Combine(Root, "data", fileName);
+        /// <summary>拼接 Content/i18n 下的文件路径，例如 ui.csv。</summary>
         public static string I18n(string fileName) => Path.Combine(Root, "i18n", fileName);
     }
 }

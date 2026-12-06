@@ -10,10 +10,15 @@ namespace Rougelike.Core.Unity
     /// </summary>
     public static class TestModeDefaults
     {
+        /// <summary>
+        /// 仅在测试运行时生效：全局静音（不打扰人）、允许后台运行（不抢焦点）、
+        /// 关闭垂直同步（离屏渲染/截图不必等刷屏）。非测试模式直接返回，不覆盖玩家设置。
+        /// </summary>
         public static void Apply(IPlatform platform)
         {
             if (platform == null || !platform.IsTestMode) return;
             AudioListener.volume = 0f;
+            // 只把音量设为 0 仍会解码播放；pause 才是真正停住所有声音。
             AudioListener.pause = true;
             Application.runInBackground = true;
             QualitySettings.vSyncCount = 0;

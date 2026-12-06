@@ -10,6 +10,9 @@ namespace Rougelike.Screens
     /// </summary>
     public sealed class CombatEffects
     {
+        /// <summary>
+        /// 一条弹道线段的池对象；Active 标记该槽位本帧是否仍在播放。
+        /// </summary>
         private sealed class Trail
         {
             public SpriteRenderer Renderer;
@@ -42,6 +45,9 @@ namespace Rougelike.Screens
         /// <summary>弹道是否仍在播放（伤害数字不阻塞输入）。</summary>
         public bool IsAnimating => Time.time < _trailUntil;
 
+        /// <summary>
+        /// 缓存父节点、调色板与白块精灵，并创建一个可复用的伤害数字 TextMesh，初始隐藏。
+        /// </summary>
         public void Build(Transform parent, Palette palette)
         {
             _parent = parent;
@@ -111,6 +117,9 @@ namespace Rougelike.Screens
             _damageText.gameObject.SetActive(true);
         }
 
+        /// <summary>
+        /// 推进所有弹道与伤害数字的动画；到期的槽位关闭渲染或隐藏对象。
+        /// </summary>
         public void Tick()
         {
             var now = Time.time;
@@ -142,6 +151,7 @@ namespace Rougelike.Screens
                 trail.Renderer.transform.localScale = new Vector3(length, TrailThickness, 1f);
                 trail.Renderer.transform.localRotation =
                     Quaternion.Euler(0f, 0f, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg);
+                // 生长阶段保持不透明，最后 35% 线性淡出，收尾不突兀。
                 var alpha = k < TrailGrowPortion ? 1f : 1f - (k - TrailGrowPortion) / (1f - TrailGrowPortion);
                 var color = trail.BaseColor;
                 color.a = alpha;

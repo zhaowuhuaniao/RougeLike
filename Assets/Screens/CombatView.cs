@@ -31,6 +31,9 @@ namespace Rougelike.Screens
         /// <summary>移动 / 攻击 / 受击 / 弹道任何一项还在播放（用于缓存下一次输入）。</summary>
         public bool IsAnimating => _actors.IsAnimating || _effects.IsAnimating;
 
+        /// <summary>
+        /// 创建 CombatView，按棋盘尺寸 Build，并先以不带动画的方式渲染一帧。
+        /// </summary>
         public static CombatView Create(Transform parent, RunState run, Palette palette, SpriteLibrary library,
             Localization localization = null)
         {
@@ -42,6 +45,9 @@ namespace Rougelike.Screens
             return view;
         }
 
+        /// <summary>
+        /// 依次构建棋盘、角色动画、血条、一次性战斗反馈、圆形蒙版与开场提示。
+        /// </summary>
         public void Build(int width, int height, Palette palette, SpriteLibrary library,
             Localization localization = null)
         {
@@ -60,6 +66,9 @@ namespace Rougelike.Screens
             _prompt.Build(transform, width, height);
         }
 
+        /// <summary>
+        /// 外部没有传入 Localization 时，直接读 Content 的 ui.csv 兜底，保证截图与游戏内文案一致。
+        /// </summary>
         private static Localization LoadLocalization()
         {
             var localization = new Localization();
@@ -68,8 +77,14 @@ namespace Rougelike.Screens
             return localization;
         }
 
+        /// <summary>
+        /// 把当前精灵位置记为下一次 Render 的补间起点；必须在 Model 状态推进之前调用。
+        /// </summary>
         public void Capture(RunState run) => _actors.Capture(run);
 
+        /// <summary>
+        /// 按 RunState 重画棋盘、精灵与血条；animate 控制是否播放移动补间。
+        /// </summary>
         public void Render(RunState run, bool animate = true)
         {
             if (run == null) return;
@@ -118,27 +133,49 @@ namespace Rougelike.Screens
             }
         }
 
+        /// <summary>
+        /// 圆形蒙版收拢到全黑，收拢完成后回调 onBlack；用于进关切换。
+        /// </summary>
         public void FadeOut(Action onBlack) => _iris.FadeOut(onBlack);
 
+        /// <summary>
+        /// 圆形蒙版从当前半径展开回全亮。
+        /// </summary>
         public void FadeIn() => _iris.FadeIn();
 
+        /// <summary>
+        /// 把光圈半径直接设为 radius 并立即重建，用于 --shot 的 iris/start 画面。
+        /// </summary>
         public void ShowIris(float radius) => _iris.ShowIris(radius);
 
+        /// <summary>
+        /// 显示开场「点击开始」提示文字。
+        /// </summary>
         public void ShowStartPrompt(string text) => _prompt.Show(text);
 
+        /// <summary>
+        /// 隐藏开场提示文字。
+        /// </summary>
         public void HideStartPrompt() => _prompt.Hide();
 
+        /// <summary>
+        /// 把正交摄像机对准棋盘中心，视口留出顶部 HUD 空间，并把蒙版网格缩放到盖住整个视口。
+        /// </summary>
         public void ConfigureCamera(Camera camera)
         {
             if (camera == null) return;
             camera.orthographic = true;
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = _palette?.Background ?? Color.black;
+            // 摄像机对准棋盘中心；y 再抬 1.6 格，给棋盘上方的 HUD 留出可视空间。
             camera.transform.position = new Vector3((_width - 1) * 0.5f, (_height - 1) * 0.5f + 1.6f, -10f);
             camera.orthographicSize = _height * 0.5f + 2.0f;
             _iris.ConfigureCamera(camera);
         }
 
+        /// <summary>
+        /// 每帧推进精灵、血条、一次性反馈与蒙版动画；血条要在精灵之后读取偏移，顺序不能反。
+        /// </summary>
         private void Update()
         {
             var dt = Time.unscaledDeltaTime;

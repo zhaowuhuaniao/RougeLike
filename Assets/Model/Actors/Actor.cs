@@ -2,9 +2,12 @@ using System;
 
 namespace Rougelike.Model
 {
+    /// <summary>单位类型：玩家（蛇头，拥有身体节）或敌人（含 Boss）。</summary>
     public enum ActorKind
     {
+        /// <summary>玩家蛇头。</summary>
         Player,
+        /// <summary>敌人（普通小怪或 Boss）。</summary>
         Enemy
     }
 
@@ -15,6 +18,10 @@ namespace Rougelike.Model
     /// </summary>
     public sealed class Actor
     {
+        /// <summary>
+        /// 建立一个单位：id 必填、hp 至少 1；body 只给玩家（挂身体节），敌人传 null。
+        /// 最大生命直接取初始 hp，之后只通过受伤/治疗改变当前值。
+        /// </summary>
         public Actor(string id, ActorKind kind, Cell position, float hp, float attack, float defense, SnakeBody body = null, Direction facing = Direction.Right)
         {
             if (string.IsNullOrEmpty(id)) throw new ArgumentException("id must be set", nameof(id));
@@ -110,6 +117,7 @@ public bool IsBoss => Size > 1;
         public readonly System.Collections.Generic.Dictionary<string, int> SkillConsecutive =
             new System.Collections.Generic.Dictionary<string, int>();
 
+        /// <summary>按行优先枚举足迹覆盖的所有格子；普通敌人只有一格，Boss 为 size×size。</summary>
         public System.Collections.Generic.IEnumerable<Cell> Cells
         {
             get
@@ -120,6 +128,7 @@ public bool IsBoss => Size > 1;
             }
         }
 
+        /// <summary>该格是否落在足迹矩形内；是否存活由调用方另行判断。</summary>
         public bool Occupies(Cell cell)
             => cell.X >= Position.X && cell.X < Position.X + Size &&
                cell.Y >= Position.Y && cell.Y < Position.Y + Size;
@@ -157,6 +166,7 @@ public bool IsBoss => Size > 1;
             Facing = facing;
         }
 
+        /// <summary>该格是否与足迹（任一格）曼哈顿距离为 1；多格 Boss 按整块足迹算。</summary>
 public bool IsAdjacentTo(Cell cell)
         {
             foreach (var own in Cells)

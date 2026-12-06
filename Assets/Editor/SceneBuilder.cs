@@ -14,6 +14,9 @@ namespace Rougelike.EditorTools
     {
         public const string ScenePath = "Assets/Scenes/Game.unity";
 
+        /// <summary>
+        /// 新建空场景，放入正交主摄像机与 GameBootstrap，保存并登记为唯一的构建场景。
+        /// </summary>
         [MenuItem("Rougelike/Scenes/Build Game Scene")]
         public static void BuildGameScene()
         {

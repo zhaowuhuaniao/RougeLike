@@ -4,6 +4,7 @@ using Rougelike.Core.Json;
 
 namespace Rougelike.Model
 {
+    /// <summary>一条商店报价：id、显示 key、价格与治疗量；由 Shop 构建并只读展示。</summary>
     public sealed class ShopOffer
     {
         public string Id;
@@ -27,6 +28,7 @@ namespace Rougelike.Model
 
         public IReadOnlyList<ShopOffer> Offers => _offers;
 
+        /// <summary>构建默认的两种治疗报价；价格与治疗量都是固定常量。</summary>
         public static Shop CreateDefault()
         {
             var shop = new Shop();
@@ -35,6 +37,7 @@ namespace Rougelike.Model
             return shop;
         }
 
+        /// <summary>按 id 找报价；找不到返回 null。</summary>
         public ShopOffer Find(string id)
         {
             foreach (var offer in _offers)
@@ -42,6 +45,10 @@ namespace Rougelike.Model
             return null;
         }
 
+        /// <summary>
+        /// 购买一条报价：依次检查报价存在、金币足够、局内状态可用；
+        /// 全部通过才扣钱并治疗，失败时不产生任何副作用。
+        /// </summary>
         public bool TryBuy(string id, RunState run, RunStats stats, out string error)
         {
             error = null;
@@ -62,11 +69,13 @@ namespace Rougelike.Model
                 return false;
             }
 
+            // 先校验再扣钱：走到这里前面的检查都已通过，失败路径不会产生副作用。
             stats.RunGold -= offer.Price;
             run.Player.Heal(offer.Heal);
             return true;
         }
 
+        /// <summary>把报价列表序列化成调试接口与覆盖层共用的 JSON。</summary>
         public JsonObject ToJson()
         {
             var array = new JsonArray();

@@ -10,6 +10,11 @@ namespace Rougelike.Model
     /// </summary>
     public static class SkirmishLevel
     {
+        /// <summary>
+        /// 生成一张确定性的遭遇战：除中间一行外按 WallDensity 随机放墙，
+        /// 玩家固定在 (2, 中线)、身体节排在蛇头左侧，敌人从右侧每隔两格一个。
+        /// 同一 seed 结果完全一致；中间通道刻意留空，保证初始对局一定有路可走。
+        /// </summary>
         public static RunState Create(GameConfig config, int seed, int enemyCount = 1, WeaponDatabase weapons = null)
         {
             if (config == null) throw new ArgumentNullException(nameof(config));

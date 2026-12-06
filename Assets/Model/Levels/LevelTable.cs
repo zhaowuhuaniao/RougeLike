@@ -5,6 +5,7 @@ using J = Rougelike.Core.Json.Json;
 
 namespace Rougelike.Model
 {
+    /// <summary>levels.json 的一条敌人出生记录：格子坐标 + 单位 id（决定数值与行为树）。</summary>
     public sealed class EnemySpawn
     {
         public int X;
@@ -12,7 +13,7 @@ namespace Rougelike.Model
         public string UnitId;
     }
 
-    /// <summary>Content/data/levels.json 里的一张手写地图。</summary>
+    /// <summary>levels.json 的一条道具出生记录：道具 id + 格子坐标。</summary>
     public sealed class PickupSpawn
     {
         public string ItemId;
@@ -20,6 +21,7 @@ namespace Rougelike.Model
         public int Y;
     }
 
+    /// <summary>levels.json 里的一张手写地图：字符行、玩家出生点与敌人/道具出生列表。</summary>
     public sealed class LevelDef
     {
         public string Id;
@@ -33,6 +35,7 @@ namespace Rougelike.Model
         public int Width => Rows.Length == 0 ? 0 : Rows[0].Length;
         public int Height => Rows.Length;
 
+        /// <summary>把一条 levels.json 记录解析成关卡定义；缺字段先填空值，合法性交给 <see cref="Validate"/>。</summary>
         public static LevelDef FromJson(JsonObject root)
         {
             var level = new LevelDef
@@ -91,6 +94,10 @@ var items = root.GetArray("items");
             return level;
         }
 
+        /// <summary>
+        /// 校验关卡是否可用：id/章节非空、行存在且等宽、字符只有 '#' 与 '.'、
+        /// 玩家/道具/敌人出生点都落在 '.' 地板上。返回 null 表示通过，否则返回错误文本。
+        /// </summary>
         public string Validate()
         {
             if (string.IsNullOrEmpty(Id)) return "level.id is required";
@@ -98,6 +105,7 @@ var items = root.GetArray("items");
             if (Rows == null || Rows.Length == 0) return $"{Id}: rows are required";
 
             var width = Rows[0].Length;
+            // 所有行必须等宽：宽度取自第一行，后续行用于建 Board 时不能再变。
             for (var y = 0; y < Rows.Length; y++)
             {
                 if (Rows[y].Length != width) return $"{Id}: row {y} is {Rows[y].Length} wide, expected {width}";
@@ -123,6 +131,7 @@ for (var i = 0; i < Items.Count; i++)
             return null;
         }
 
+        /// <summary>坐标是否在地图范围内且为可走地板（'.'）；越界按 false 处理。</summary>
         public bool IsFloor(int x, int y)
         {
             if (y < 0 || y >= Rows.Length) return false;
@@ -131,10 +140,15 @@ for (var i = 0; i < Items.Count; i++)
         }
     }
 
+    /// <summary>按 id 索引的关卡表；加载时逐关校验，不保留非法关卡。</summary>
     public sealed class LevelTable
     {
         private readonly Dictionary<string, LevelDef> _byId = new Dictionary<string, LevelDef>();
 
+        /// <summary>
+        /// 解析并逐关校验 levels.json。任何一关非法（含重复 id）都返回 null 并写出 error，
+        /// 不产出“部分可用”的表，避免内容有错却照常开局。
+        /// </summary>
         public static LevelTable Load(string json, out string error)
         {
             error = null;
@@ -176,6 +190,7 @@ for (var i = 0; i < Items.Count; i++)
             return table;
         }
 
+        /// <summary>按 id 取关卡；id 为 null 时按空串查表，取不到返回 false。</summary>
         public bool TryGet(string id, out LevelDef level) => _byId.TryGetValue(id ?? string.Empty, out level);
 
         public IEnumerable<LevelDef> All => _byId.Values;
@@ -183,6 +198,7 @@ for (var i = 0; i < Items.Count; i++)
         public int Count => _byId.Count;
     }
 
+    /// <summary>chapters.json 里的一个章节：关卡顺序、后继章节，以及终章结局文案 key。</summary>
     public sealed class ChapterDef
     {
         public string Id;
@@ -192,6 +208,7 @@ for (var i = 0; i < Items.Count; i++)
         public bool IsFinal;
         public string EndingKey;
 
+        /// <summary>把一条 chapters.json 记录解析成章节定义；levels/next 里的非字符串元素直接忽略。</summary>
         public static ChapterDef FromJson(JsonObject root)
         {
             var chapter = new ChapterDef
@@ -215,6 +232,10 @@ for (var i = 0; i < Items.Count; i++)
             return chapter;
         }
 
+        /// <summary>
+        /// 校验章节：id 非空、至少一张关卡；终章必须有 endingKey 且不能有 next，
+        /// 非终章必须有 next。返回 null 表示通过，否则返回错误文本。
+        /// </summary>
         public string Validate()
         {
             if (string.IsNullOrEmpty(Id)) return "chapter.id is required";
@@ -232,10 +253,12 @@ for (var i = 0; i < Items.Count; i++)
         }
     }
 
+    /// <summary>按 id 索引的章节表；加载时逐章校验，不保留非法章节。</summary>
     public sealed class ChapterTable
     {
         private readonly Dictionary<string, ChapterDef> _byId = new Dictionary<string, ChapterDef>();
 
+        /// <summary>解析并逐章校验 chapters.json；任一章非法（含重复 id）都返回 null 并写出 error。</summary>
         public static ChapterTable Load(string json, out string error)
         {
             error = null;
@@ -277,6 +300,7 @@ for (var i = 0; i < Items.Count; i++)
             return table;
         }
 
+        /// <summary>按 id 取章节；id 为 null 时按空串查表，取不到返回 false。</summary>
         public bool TryGet(string id, out ChapterDef chapter) => _byId.TryGetValue(id ?? string.Empty, out chapter);
 
         public IEnumerable<ChapterDef> All => _byId.Values;

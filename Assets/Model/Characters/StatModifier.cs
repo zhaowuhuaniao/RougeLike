@@ -7,6 +7,7 @@ namespace Rougelike.Model
     /// </summary>
     public sealed class StatModifier
     {
+        /// <summary>构造一条不可变修正；百分比用小数表示，Priority 越大越晚结算。</summary>
         public StatModifier(
             CharacterStat stat,
             int flat = 0,

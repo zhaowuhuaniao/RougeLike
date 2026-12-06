@@ -42,6 +42,7 @@ namespace Rougelike.Model
         public readonly Cell? To;
         public readonly int Amount;
 
+        /// <summary>统一构造入口；只允许通过下面的静态工厂创建，保证 Kind 与字段组合正确。</summary>
         private CombatEvent(CombatEventKind kind, string actorId, string targetId,
             Cell? from, Cell? to, int amount)
         {
@@ -53,21 +54,27 @@ namespace Rougelike.Model
             Amount = amount;
         }
 
+        /// <summary>玩家从 from 走到 to。</summary>
         public static CombatEvent Move(string actorId, Cell from, Cell to)
             => new CombatEvent(CombatEventKind.Move, actorId, null, from, to, 0);
 
+        /// <summary>玩家跳过本回合（清空行动点），不带坐标与伤害。</summary>
         public static CombatEvent Wait(string actorId)
             => new CombatEvent(CombatEventKind.Wait, actorId, null, null, null, 0);
 
+        /// <summary>一次出手；targetId 为 null 表示落空，targetCell 为目标格。</summary>
         public static CombatEvent Attack(string actorId, string targetId, Cell? targetCell)
             => new CombatEvent(CombatEventKind.Attack, actorId, targetId, null, targetCell, 0);
 
+        /// <summary>一次命中；amount 是已取整的实际伤害，sourceId 可为 null。</summary>
         public static CombatEvent Hit(string targetId, string sourceId, int amount, Cell? cell)
             => new CombatEvent(CombatEventKind.Hit, targetId, sourceId, null, cell, amount);
 
+        /// <summary>某个单位死亡；body 死亡统一用 "player.body" 作为 actorId。</summary>
         public static CombatEvent Death(string actorId)
             => new CombatEvent(CombatEventKind.Death, actorId, null, null, null, 0);
 
+        /// <summary>一次开火：from 为开火格，toward 为瞄准格（玩家开火时取射线能到达的最后一格）。</summary>
         public static CombatEvent ShotFired(string actorId, Cell from, Cell toward)
             => new CombatEvent(CombatEventKind.ShotFired, actorId, null, from, toward, 0);
     }

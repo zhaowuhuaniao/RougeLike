@@ -2199,3 +2199,10 @@ avg levels 7.00 / 10、max level 7、avg kills 13.00、avg turns 133.00、deaths
 - 检查：`tools/ModelHarness/Tests/LevelTests.cs`（BossTests，新增 5 条）。
 - 证据：`out/boss-hitbox.png`、`out/board.png`。
 - 未改：关卡、数值表、行为树、Screens（View 缩放保持 0.8×Size）。
+## 55. 全量代码注释（2026-12-06）
+
+- 范围：`Assets/**`、`Packages/com.rougelike.core/**` 共 83 个 C# 文件；80 个有缺注释，3 个原本已完整。
+- 每个方法/构造函数/接口方法/override/private 辅助方法都补中文 `/// <summary>`；复杂逻辑（五阶段、蓄力/后摇、BFS、蛇身补位、动画状态机、存档迁移、JSON/HTTP 等）补行内 `//` 说明。
+- 机械核对：`git diff -U0 -- '*.cs'` 中新增/删除行全部是 `///` 或 `//`，非注释改动 0 行；共 1099 insertions / 2 deletions（2 行是旧注释被替换）。
+- 覆盖率审计：约 463 个方法声明（排除字段/属性初始化误匹配），缺 `///` 的方法 0 个；带 `[MenuItem]` 等特性的方法也已有注释（审计脚本会把特性行误判为缺失，人工确认）。
+- 验收：`dotnet build` 0 error；`--check` OK（88 keys）；`--selftest` 135；`test-checks` 19；`--simulate --runs 10` 两次逐字一致且仍为 avg 7.00 / kills 13.00 / turns 133.00；Unity 编译 0 error；`--shot board` / PlaySmoke OK。

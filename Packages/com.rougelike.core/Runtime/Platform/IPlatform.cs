@@ -18,8 +18,10 @@ namespace Rougelike.Core.Platform
         /// <summary>在 Unity 编辑器内运行时为 true（仅供参考，不要用它来分支玩法逻辑）。</summary>
         bool IsEditor { get; }
 
+        /// <summary>当前 UTC 时间；由宿主注入以便测试替换时钟。</summary>
         DateTime UtcNow { get; }
 
+        /// <summary>请求退出进程并返回指定退出码；测试实现可只记录不真的退出。</summary>
         void Quit(int exitCode);
 
         /// <summary>给调试接口用的稳定描述：进程 id、构建版本、存档根目录。</summary>

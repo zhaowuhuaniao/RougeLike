@@ -2,11 +2,16 @@ using System;
 
 namespace Rougelike.Model
 {
+    /// <summary>四方向；坐标增量见 <see cref="Directions.Delta"/>（+Y 朝上）。</summary>
     public enum Direction
     {
+        /// <summary>上，+Y。</summary>
         Up,
+        /// <summary>下，-Y。</summary>
         Down,
+        /// <summary>左，-X。</summary>
         Left,
+        /// <summary>右，+X。</summary>
         Right
     }
 
@@ -16,29 +21,39 @@ namespace Rougelike.Model
         public readonly int X;
         public readonly int Y;
 
+        /// <summary>构造一个整数格坐标。</summary>
         public Cell(int x, int y)
         {
             X = x;
             Y = y;
         }
 
+        /// <summary>格坐标相加；常见用法是“格子 + 方向增量”。</summary>
         public static Cell operator +(Cell a, Cell b) => new Cell(a.X + b.X, a.Y + b.Y);
 
+        /// <summary>按值比较坐标是否相同。</summary>
         public static bool operator ==(Cell a, Cell b) => a.Equals(b);
 
+        /// <summary>按值比较坐标是否不同。</summary>
         public static bool operator !=(Cell a, Cell b) => !a.Equals(b);
 
+        /// <summary>按 X/Y 判等；供 HashSet/Dictionary 等集合使用。</summary>
         public bool Equals(Cell other) => X == other.X && Y == other.Y;
 
+        /// <summary>装箱判等：只有同样是 Cell 且坐标相同才返回 true。</summary>
         public override bool Equals(object obj) => obj is Cell other && Equals(other);
 
+        /// <summary>与 Equals 一致的哈希：397 乘子混合 X/Y。</summary>
         public override int GetHashCode() => (X * 397) ^ Y;
 
+        /// <summary>调试文本，格式为“X,Y”。</summary>
         public override string ToString() => $"{X},{Y}";
     }
 
+    /// <summary>Direction 的扩展方法：方向增量、反方向与文本解析。</summary>
     public static class Directions
     {
+        /// <summary>方向对应的单位格增量；枚举值非法时抛异常，说明调用方传入了坏数据。</summary>
         public static Cell Delta(this Direction direction)
         {
             switch (direction)
@@ -51,6 +66,7 @@ namespace Rougelike.Model
             }
         }
 
+        /// <summary>返回相反方向。</summary>
         public static Direction Opposite(this Direction direction)
         {
             switch (direction)
@@ -63,6 +79,10 @@ namespace Rougelike.Model
             }
         }
 
+        /// <summary>
+        /// 解析方向文本：接受全称、单字母与 WASD 写法，忽略大小写与首尾空白。
+        /// 失败时返回 false，direction 回落到 Up（调用方不应使用失败时的值）。
+        /// </summary>
         public static bool TryParse(string text, out Direction direction)
         {
             direction = Direction.Up;

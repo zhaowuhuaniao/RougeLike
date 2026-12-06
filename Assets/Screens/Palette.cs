@@ -20,6 +20,9 @@ namespace Rougelike.Screens
         public Color Stairs = new Color32(0x5D, 0xA9, 0xFF, 0xFF);
         public Color Hazard = new Color32(0xB0, 0x61, 0xFF, 0xFF);
 
+        /// <summary>
+        /// 从 palette.json 文本解析颜色；缺失或无法解析的字段保留默认色，空白输入直接返回默认调色板。
+        /// </summary>
         public static Palette Load(string json)
         {
             var palette = new Palette();
@@ -36,6 +39,9 @@ namespace Rougelike.Screens
             return palette;
         }
 
+        /// <summary>
+        /// 解析单个 HTML 颜色字符串；解析失败时返回 fallback。
+        /// </summary>
         private static Color Read(JsonObject root, string key, Color fallback)
             => ColorUtility.TryParseHtmlString(root.GetString(key), out var color) ? color : fallback;
     }

@@ -16,6 +16,7 @@ namespace Rougelike.Core.Assets
         private readonly Dictionary<string, HashSet<string>> _groups =
             new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
 
+        /// <summary>解析 keys.json：每个顶层数组是一组 key，非数组字段忽略。</summary>
         public static AssetKeyRegistry Load(string json)
         {
             var registry = new AssetKeyRegistry();
@@ -33,9 +34,11 @@ namespace Rougelike.Core.Assets
 
         public IReadOnlyCollection<string> Groups => _groups.Keys;
 
+        /// <summary>该组下是否登记了指定 key；组或 key 缺失都返回 false。</summary>
         public bool Has(string group, string key)
             => key != null && _groups.TryGetValue(group, out var set) && set.Contains(key);
 
+        /// <summary>枚举某组的全部 key；组不存在时返回空序列。</summary>
         public IEnumerable<string> Keys(string group)
             => _groups.TryGetValue(group, out var set) ? set : Enumerable.Empty<string>();
 

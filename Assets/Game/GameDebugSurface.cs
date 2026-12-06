@@ -13,13 +13,19 @@ namespace Rougelike.Game
     {
         private readonly GameBootstrap _game;
 
+        /// <summary>绑定到组合根；后续所有动作都借它的公共方法驱动同一套正式代码路径。</summary>
         public GameDebugSurface(GameBootstrap game)
         {
             _game = game ?? throw new ArgumentNullException(nameof(game));
         }
 
+        /// <summary>GET /state 的状态快照。</summary>
         public string GetStateJson() => J.Stringify(BuildState());
 
+        /// <summary>
+        /// POST /action 的分发：按动作名调用组合根的公共方法，返回统一 JSON。
+        /// 会话尚未就绪时只回错误，不抛异常。
+        /// </summary>
         public string ExecuteAction(string action, JsonObject args)
         {
             var session = _game.Session;
@@ -82,6 +88,7 @@ namespace Rougelike.Game
                 {
                     var segment = args.GetInt("segment", 0);
                     var equipmentId = args.GetString("id");
+                    // 校验与加成重算都交给 Model 的 EquipmentService，调试层不复制规则。
                     var ok = Rougelike.Model.EquipmentService.Equip(session.Run.Player, segment, equipmentId, _game.Content.Equipment);
                     return J.Stringify(new JsonObject
                     {
@@ -99,6 +106,7 @@ namespace Rougelike.Game
 
                 case "buy":
                 {
+                    // 购买走 CombatSession.TryBuy，与界面按键是同一条正式代码路径。
                     var ok = session.TryBuy(args.GetString("id"), out var error);
                     return J.Stringify(new JsonObject
                     {
@@ -144,6 +152,10 @@ namespace Rougelike.Game
             }
         }
 
+        /// <summary>
+        /// 离屏渲染：临时挂 RenderTexture 截一帧再恢复相机原状，
+        /// 尺寸做 16..4096 的上下限保护，避免恶意/误传值撑爆显存。
+        /// </summary>
         public byte[] CapturePng(int width, int height)
         {
             var camera = _game.ViewCamera != null ? _game.ViewCamera : Camera.main;
@@ -178,6 +190,10 @@ namespace Rougelike.Game
             }
         }
 
+        /// <summary>
+        /// 组装完整状态：先给会话/关卡标识，再依次补蛇、拾取物、传送门、武器、
+        /// 身体节、敌人与敌弹，最后附本局统计与档案。会话未就绪时返回 not_ready。
+        /// </summary>
         private JsonObject BuildState()
         {
             var state = new JsonObject
@@ -260,6 +276,7 @@ state["portal"] = run.Portal.HasValue ? (object)CellJson(run.Portal.Value) : nul
             return state;
         }
 
+        /// <summary>把格子序列化成 [x, y]，供所有 cell 字段复用。</summary>
         private static JsonArray CellJson(Cell cell) => new JsonArray { cell.X, cell.Y };
 
         /// <summary>调试 JSON 的数值显示：保留 1 位小数（与 HUD 的 0.# 一致）；整数写成 25，小数写成 52.5。</summary>

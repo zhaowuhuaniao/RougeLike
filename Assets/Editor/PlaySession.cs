@@ -10,6 +10,9 @@ namespace Rougelike.EditorTools
     /// </summary>
     public static class PlaySession
     {
+        /// <summary>
+        /// 打开 Game 场景并进入播放模式；供 -executeMethod 从外部拉起一局，之后保持运行等调试接口驱动。
+        /// </summary>
         public static void Start()
         {
             EditorSceneManager.OpenScene(SceneBuilder.ScenePath);

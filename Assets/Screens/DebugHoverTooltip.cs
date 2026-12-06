@@ -50,6 +50,9 @@ namespace Rougelike.Screens
             return tooltip;
         }
 
+        /// <summary>
+        /// 创建描边与半透明背景两块色块、一个文本节点，并缓存本地化；调色板为空时用默认色。
+        /// </summary>
         private void Build(Palette palette, Localization localization)
         {
             var colors = palette ?? new Palette();
@@ -76,6 +79,9 @@ namespace Rougelike.Screens
             if (_textRenderer != null) _textRenderer.sortingOrder = TextOrder;
         }
 
+        /// <summary>
+        /// 创建一个白色色块精灵并设置排序层，供描边和背景复用。
+        /// </summary>
         private SpriteRenderer NewSprite(string name, int sortingOrder)
         {
             var go = new GameObject(name);
@@ -86,6 +92,9 @@ namespace Rougelike.Screens
             return renderer;
         }
 
+        /// <summary>
+        /// 外部没有传入 Localization 时，直接读 Content 的 ui.csv 兜底。
+        /// </summary>
         private static Localization LoadLocalization()
         {
             var localization = new Localization();
@@ -145,8 +154,14 @@ namespace Rougelike.Screens
             return true;
         }
 
+        /// <summary>
+        /// 隐藏提示，但保留对象与文本，供下次悬停复用。
+        /// </summary>
         public void Hide() => SetVisible(false);
 
+        /// <summary>
+        /// 统一开关描边、背景与文字三个渲染器，避免只隐藏其中一层留下残影。
+        /// </summary>
         private void SetVisible(bool visible)
         {
             if (_border != null) _border.enabled = visible;
@@ -229,11 +244,20 @@ namespace Rougelike.Screens
             return false;
         }
 
+        /// <summary>
+        /// 拼出「当前/最大」血量一行。
+        /// </summary>
         private string HpLine(float hp, float maxHp)
             => L("ui.combat.hp", FormatHp(hp), FormatHp(maxHp));
 
+        /// <summary>
+        /// 拼出格子坐标一行。
+        /// </summary>
         private string PositionLine(Cell cell) => L("ui.debug.position", cell.X, cell.Y);
 
+        /// <summary>
+        /// 查道具定义并返回本地化名称；查不到或没有名称 key 时返回 null，由调用方退回显示 id。
+        /// </summary>
         private string PickupName(RunState run, string itemId)
         {
             if (run.Items == null || !run.Items.TryGet(itemId, out var def) || def == null ||
@@ -241,6 +265,9 @@ namespace Rougelike.Screens
             return L(def.NameKey);
         }
 
+        /// <summary>
+        /// 返回武器本地化名称；没有武器时返回 "-"，没有名称 key 时退回武器 id。
+        /// </summary>
         private string WeaponName(WeaponState weapon)
         {
             if (weapon?.Def == null) return "-";
@@ -248,6 +275,9 @@ namespace Rougelike.Screens
             return string.IsNullOrEmpty(key) ? weapon.Def.Id : L(key);
         }
 
+        /// <summary>
+        /// 把可空方向映射成 ui.debug.dir.* 文案；没有方向时显示 none。
+        /// </summary>
         private string DirectionName(Direction? direction)
         {
             if (!direction.HasValue) return L("ui.debug.none");
@@ -260,8 +290,14 @@ namespace Rougelike.Screens
             }
         }
 
+        /// <summary>
+        /// 本地化查询的简写，统一走当前 Localization。
+        /// </summary>
         private string L(string key, params object[] args) => _localization.T(key, args);
 
+        /// <summary>
+        /// 把 HP 转成显示文本，与血条数字保持同一格式。
+        /// </summary>
         private static string FormatHp(float value) => HpText.Format(value);
     }
 }

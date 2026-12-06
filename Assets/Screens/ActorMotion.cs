@@ -31,6 +31,9 @@ namespace Rougelike.Screens
             StartPunch(now);
         }
 
+        /// <summary>
+        /// 从 now 开始一次朝 direction 的突进；零方向（同格或落空）直接忽略，避免原地抖动。
+        /// </summary>
         public void StartLunge(Vector3 direction, float now)
         {
             if (direction.sqrMagnitude < 0.0001f) return;
@@ -38,6 +41,9 @@ namespace Rougelike.Screens
             _lungeDirection = direction;
         }
 
+        /// <summary>
+        /// 从 now 开始一次攻击缩放；重复调用只重置起点，不叠加次数。
+        /// </summary>
         public void StartPunch(float now)
         {
             _punchStart = now;
@@ -48,10 +54,14 @@ namespace Rougelike.Screens
         {
             _flashUntil = now + FlashSeconds;
             _shakeStart = now;
+            // 每次受击随机一个抖动方向，连续命中时看起来不会重复同一条直线。
             var angle = Random.Range(0f, Mathf.PI * 2f);
             _shakeDirection = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0f);
         }
 
+        /// <summary>
+        /// now 是否仍落在受击闪白的时间窗内。
+        /// </summary>
         public bool IsFlashing(float now) => now < _flashUntil;
 
         /// <summary>当前相对目标格的位置偏移：突进 + 抖动叠加。</summary>

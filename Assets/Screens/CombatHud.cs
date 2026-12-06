@@ -12,6 +12,9 @@ namespace Rougelike.Screens
         private TextMesh _intent;
         private TextMesh _hint;
 
+        /// <summary>
+        /// 创建 CombatHud 组件，挂到指定父节点后立即 Build，返回实例。
+        /// </summary>
         public static CombatHud Create(Transform parent, Localization localization, int rows, Palette palette)
         {
             var go = new GameObject("CombatHud");
@@ -21,6 +24,9 @@ namespace Rougelike.Screens
             return hud;
         }
 
+        /// <summary>
+        /// 缓存本地化与字体，创建状态、意图、提示三行文本，并按棋盘行数排在棋盘上方。
+        /// </summary>
         public void Build(Localization localization, int rows, Palette palette)
         {
             _localization = localization;
@@ -35,6 +41,9 @@ namespace Rougelike.Screens
             _hint.transform.localPosition = new Vector3(0f, top - 1.4f, 0f);
         }
 
+        /// <summary>
+        /// 按 RunState 刷新三行 HUD：关卡、血量、回合、武器冷却与行动点，敌人意图，以及死亡/清层提示。
+        /// </summary>
         public void Render(RunState run, string chapterId, string levelId)
         {
             if (_status == null || run == null) return;
@@ -64,6 +73,9 @@ namespace Rougelike.Screens
             else _hint.text = "";
         }
 
+        /// <summary>
+        /// 创建左对齐、挂在 HUD 节点下的 TextMesh，供三行文本共用。
+        /// </summary>
         private TextMesh NewText(string name, Font font, Color color)
         {
             var go = new GameObject(name);
@@ -72,6 +84,7 @@ namespace Rougelike.Screens
             text.font = font;
             text.fontSize = 64;
             text.characterSize = 0.08f;
+            // 左上对齐：三行文本按 Build 里的固定 y 偏移向下排，不随文字长度抖动。
             text.anchor = TextAnchor.UpperLeft;
             text.alignment = TextAlignment.Left;
             text.color = color;

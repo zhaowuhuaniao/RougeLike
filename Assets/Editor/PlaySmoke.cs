@@ -17,6 +17,9 @@ namespace Rougelike.EditorTools
         private static double _deadline;
         private static bool _entered;
 
+        /// <summary>
+        /// 打开 Game 场景、挂上 update 轮询并进入播放模式；30 秒内没等到会话就算失败。
+        /// </summary>
         [MenuItem("Rougelike/Tests/Play Mode Smoke")]
         public static void Run()
         {
@@ -27,8 +30,12 @@ namespace Rougelike.EditorTools
             EditorApplication.EnterPlaymode();
         }
 
+        /// <summary>
+        /// 轮询播放状态与会话：等 GameBootstrap 建好会话后校验初始状态，再走两步并结束。
+        /// </summary>
         private static void Tick()
         {
+            // 用编辑器启动时间计时而不是帧数：批处理模式的帧率不可控。
             if (EditorApplication.timeSinceStartup > _deadline)
             {
                 Finish("SMOKE FAIL: timed out waiting for the session");
@@ -62,6 +69,9 @@ namespace Rougelike.EditorTools
             Finish($"SMOKE OK level={session.ChapterId}-{session.LevelId} turn={run.Turn} hp={run.Player.Hp}/{run.Player.MaxHp} " +
                    $"enemies={run.Enemies.Count} test={bootstrap.Platform.IsTestMode} saves={bootstrap.Platform.SavesRoot}");
         }
+        /// <summary>
+        /// 按消息前缀判定成败、输出日志、退出播放模式，并以 0/1 退出编辑器。
+        /// </summary>
         private static void Finish(string message)
         {
             EditorApplication.update -= Tick;

@@ -16,6 +16,7 @@ namespace Rougelike.Game
 
         public Shop Shop { get; } = Shop.CreateDefault();
 
+        /// <summary>新建一局：先把局外成长叠加到配置上，再按章节顺序载入第一关。</summary>
         public CombatSession(ContentBundle content, MetaProgression meta, int seed)
         {
             Content = content;
@@ -41,6 +42,7 @@ namespace Rougelike.Game
         /// <summary>已通关最后一张编排关卡：本局抵达结局。</summary>
         public bool IsAtEnding => Run.Status == RunStatus.Cleared && !HasNextLevel;
 
+        /// <summary>当前章节在 chapters.json 里登记的结局文案 key；章节缺失时为 null。</summary>
         public string EndingKey
         {
             get
@@ -50,6 +52,7 @@ namespace Rougelike.Game
             }
         }
 
+        /// <summary>执行一次移动/攻击，并把击杀数、金币与剩余蛇身同步进本局统计。</summary>
         public CombatTurnResult Move(Direction direction)
         {
             var result = Engine.Move(direction);
@@ -78,10 +81,13 @@ namespace Rougelike.Game
             return true;
         }
 
+        /// <summary>购买商店 offer：成功则扣掉局内金币并治疗蛇头。</summary>
         public bool TryBuy(string offerId, out string error) => Shop.TryBuy(offerId, Run, Stats, out error);
 
+        /// <summary>按本局统计与存活状态生成结算结果。</summary>
         public RunSettlement Settle() => RunSettlement.From(Stats, Run.Status != RunStatus.Dead);
 
+        /// <summary>沿 chapters.json 的 next 链展开关卡顺序；遇到终章或没有后继就停。</summary>
         private void BuildOrder()
         {
             var chapterId = "A";
@@ -93,6 +99,7 @@ namespace Rougelike.Game
             }
         }
 
+        /// <summary>载入指定序号的关卡，并把上一关的跨关快照带进新关卡。</summary>
         private void LoadIndex(int index)
         {
             _index = index;

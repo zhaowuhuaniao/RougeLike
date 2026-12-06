@@ -13,6 +13,9 @@ namespace Rougelike.Screens
         private Palette _palette;
         private Sprite _white;
 
+        /// <summary>
+        /// 缓存棋盘尺寸与调色板，创建背景与 width×height 个格子精灵；格子精灵初始为白色，由 Render 上色。
+        /// </summary>
         public void Build(Transform parent, int width, int height, Palette palette, SpriteLibrary library)
         {
             _width = width;
@@ -28,6 +31,7 @@ namespace Rougelike.Screens
                 _background = go.AddComponent<SpriteRenderer>();
                 _background.sprite = backgroundSprite;
                 _background.sortingOrder = -2;
+                // 先量出背景贴图的 world bounds，再按棋盘格数缩放，贴图尺寸变化也能铺满。
                 var size = backgroundSprite.bounds.size;
                 _background.transform.position = new Vector3((width - 1) * 0.5f, (height - 1) * 0.5f, 0f);
                 _background.transform.localScale = new Vector3(
@@ -44,6 +48,7 @@ namespace Rougelike.Screens
                     var cell = new GameObject($"cell_{x}_{y}");
                     cell.transform.SetParent(parent, false);
                     cell.transform.localPosition = new Vector3(x, y, 0f);
+                    // 每格缩到 0.96，格子之间留出细缝当网格线，不必额外画线。
                     cell.transform.localScale = Vector3.one * 0.96f;
                     var sr = cell.AddComponent<SpriteRenderer>();
                     sr.sprite = _white;
@@ -53,6 +58,9 @@ namespace Rougelike.Screens
             }
         }
 
+        /// <summary>
+        /// 按当前棋盘刷新每格：墙格用墙色，地板格用地面色；没有背景贴图时地板格也要显示。
+        /// </summary>
         public void Render(RunState run)
         {
             for (var y = 0; y < _height; y++)

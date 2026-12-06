@@ -23,6 +23,10 @@ namespace Rougelike.Model.Content
         public Rougelike.Model.Ai.BehaviorLibrary Behaviors;
         public UnitDatabase Units;
 
+        /// <summary>
+        /// 依次加载 Content/data 下的各张 JSON 表并做基础校验；
+        /// 任一文件缺失、解析失败或引用非法都返回 null，错误信息带文件路径。
+        /// </summary>
         public static ContentBundle Load(string contentRoot, out string error)
         {
             error = null;
@@ -105,6 +109,7 @@ var behaviorsPath = Path.Combine(contentRoot, "data", "behaviors.json");
                 error = $"missing content file: {behaviorsPath}";
                 return null;
             }
+            // 行为必须先于单位加载：units.json 的 behavior 字段要在这里解析成节点树。
             bundle.Behaviors = Rougelike.Model.Ai.BehaviorLibrary.Load(File.ReadAllText(behaviorsPath), out var behaviorErrors);
             if (behaviorErrors.Count > 0)
             {
@@ -154,6 +159,10 @@ var behaviorsPath = Path.Combine(contentRoot, "data", "behaviors.json");
             return bundle;
         }
 
+        /// <summary>
+        /// 跨表引用校验：配置自身 → 初始武器存在 → 局外解锁目标都是武器 → 章节与关卡互相对应。
+        /// 返回第一条错误文本，全部通过返回 null。
+        /// </summary>
         public string Validate()
         {
             if (Config == null) return "config was not loaded";
@@ -167,6 +176,10 @@ foreach (var unlock in Progression.UnlockPrices)
             return ValidateChapters();
         }
 
+        /// <summary>
+        /// 校验章节表：章节引用的关卡必须存在且反向登记了同一章节，
+        /// next 指向的章节也必须存在。最后一行取末关只为确认索引非空。
+        /// </summary>
         private string ValidateChapters()
         {
             foreach (var chapter in Chapters.All)

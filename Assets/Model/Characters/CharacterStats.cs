@@ -12,6 +12,7 @@ namespace Rougelike.Model
     /// </summary>
     public readonly struct CharacterStats : IEquatable<CharacterStats>
     {
+        /// <summary>构造一份基础属性；所有参数都有默认值 0，可只指定关心的项。</summary>
         public CharacterStats(
             float maxHp = 0f,
             float defense = 0f,
@@ -60,16 +61,22 @@ namespace Rougelike.Model
             }
         }
 
+        /// <summary>返回替换最大生命后的新实例。</summary>
         public CharacterStats WithMaxHp(float value) => new CharacterStats(value, Defense, Move, BodyLength, SegmentHp);
 
+        /// <summary>返回替换防御后的新实例。</summary>
         public CharacterStats WithDefense(float value) => new CharacterStats(MaxHp, value, Move, BodyLength, SegmentHp);
 
+        /// <summary>返回替换移动后的新实例。</summary>
         public CharacterStats WithMove(float value) => new CharacterStats(MaxHp, Defense, value, BodyLength, SegmentHp);
 
+        /// <summary>返回替换身体长度后的新实例。</summary>
         public CharacterStats WithBodyLength(float value) => new CharacterStats(MaxHp, Defense, Move, value, SegmentHp);
 
+        /// <summary>返回替换每节血量后的新实例。</summary>
         public CharacterStats WithSegmentHp(float value) => new CharacterStats(MaxHp, Defense, Move, BodyLength, value);
 
+        /// <summary>按五项属性逐一比较是否相等。</summary>
         public bool Equals(CharacterStats other)
         {
             return MaxHp == other.MaxHp
@@ -79,8 +86,10 @@ namespace Rougelike.Model
                 && SegmentHp == other.SegmentHp;
         }
 
+        /// <summary>装箱相等比较：只有同类型且五项都相等才为 true。</summary>
         public override bool Equals(object obj) => obj is CharacterStats other && Equals(other);
 
+        /// <summary>五项属性共同决定哈希，保证与 Equals 一致。</summary>
         public override int GetHashCode()
         {
             unchecked
@@ -95,8 +104,10 @@ namespace Rougelike.Model
             }
         }
 
+        /// <summary>逐项比较的相等运算符。</summary>
         public static bool operator ==(CharacterStats left, CharacterStats right) => left.Equals(right);
 
+        /// <summary>逐项比较的不等运算符。</summary>
         public static bool operator !=(CharacterStats left, CharacterStats right) => !left.Equals(right);
     }
 }

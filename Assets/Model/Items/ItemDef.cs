@@ -5,6 +5,7 @@ using J = Rougelike.Core.Json.Json;
 
 namespace Rougelike.Model
 {
+    /// <summary>道具效果种类；items.json 的 kind 文本会映射到这里。</summary>
     public enum ItemKind
     {
         Heal,
@@ -13,6 +14,7 @@ namespace Rougelike.Model
         GrowBody
     }
 
+    /// <summary>一件道具的定义：id、显示 key、效果种类与数值；不可变数据，运行时不修改。</summary>
     public sealed class ItemDef
     {
         public string Id;
@@ -21,6 +23,7 @@ namespace Rougelike.Model
         public int Amount = 5;
         public int DurationTurns;
 
+        /// <summary>从 items.json 的单条记录解析；缺省数值沿用定义里的默认值。</summary>
         public static ItemDef FromJson(JsonObject root)
         {
             return new ItemDef
@@ -45,6 +48,7 @@ namespace Rougelike.Model
             }
         }
 
+        /// <summary>校验道具定义：id/nameKey 必填，回血与增长量至少 1，持续型效果必须有回合数。</summary>
         public string Validate()
         {
             if (string.IsNullOrEmpty(Id)) return "item.id is required";
@@ -56,10 +60,12 @@ namespace Rougelike.Model
         }
     }
 
+    /// <summary>items.json 的只读索引：按 id 查道具定义，加载时校验并拒绝重复 id。</summary>
     public sealed class ItemDatabase
     {
         private readonly Dictionary<string, ItemDef> _byId = new Dictionary<string, ItemDef>();
 
+        /// <summary>从 items.json 文本加载；解析或校验失败时返回 null 并给出错误。</summary>
         public static ItemDatabase Load(string json, out string error)
         {
             error = null;
@@ -102,14 +108,17 @@ namespace Rougelike.Model
             return database;
         }
 
+        /// <summary>按 id 查道具；id 为 null 时按空串处理。</summary>
         public bool TryGet(string id, out ItemDef def) => _byId.TryGetValue(id ?? string.Empty, out def);
 
+        /// <summary>所有已加载的道具定义。</summary>
         public IEnumerable<ItemDef> All => _byId.Values;
     }
 
     /// <summary>掉在地板上的道具；蛇头走进该格即拾取。</summary>
     public sealed class Pickup
     {
+        /// <summary>在指定格子上登记一件掉落道具。</summary>
         public Pickup(string itemId, Cell position)
         {
             ItemId = itemId;

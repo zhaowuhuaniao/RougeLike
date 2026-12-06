@@ -7,6 +7,9 @@ namespace Rougelike.Screens
     /// <summary>一次性构建商店 / 局外覆盖层文本，供游戏内与 --shot 共用。</summary>
     public static class OverlayText
     {
+        /// <summary>
+        /// 把商店标题、每条报价与金币提示拼成多行文本，供覆盖层与 --shot 共用。
+        /// </summary>
         public static string Shop(Shop shop, RunStats stats, Localization localization)
         {
             var sb = new StringBuilder();
@@ -22,6 +25,9 @@ namespace Rougelike.Screens
             return sb.ToString();
         }
 
+        /// <summary>
+        /// 拼出结局标题、结局文案、得分/金币与本局统计。
+        /// </summary>
 public static string Ending(string endingKey, RunStats stats, RunSettlement settlement, Localization localization)
         {
             var sb = new StringBuilder();
@@ -33,6 +39,9 @@ public static string Ending(string endingKey, RunStats stats, RunSettlement sett
             return sb.ToString();
         }
 
+        /// <summary>
+        /// 拼出局外成长标题、每项升级的等级/上限/价格与金币余额。
+        /// </summary>
         public static string Meta(MetaProgression meta, ProgressionConfig progression, Localization localization)
         {
             var sb = new StringBuilder();

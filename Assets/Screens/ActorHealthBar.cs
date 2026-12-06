@@ -68,6 +68,9 @@ namespace Rougelike.Screens
         private Localization _localization;
         private Font _font;
 
+        /// <summary>
+        /// 保存父节点、调色板、角色动画器与本地化，并缓存内置字体；血条对象在首次 Apply 时才创建。
+        /// </summary>
         public void Build(Transform parent, Palette palette, ActorAnimator actors, Localization localization)
         {
             _parent = parent;
@@ -181,6 +184,7 @@ namespace Rougelike.Screens
             }
 
             // 身体节的血量是 float（百分比加成可能产生 .5），用 "0.#" 保留小数又不显示多余的 .0。
+            // 数字模板沿用 ui.enemy.hp 的「当前/最大」格式，玩家与敌人共用同一套显示。
             var text = _localization.T("ui.enemy.hp", FormatHp(hp), FormatHp(maxHp));
             if (bar.HpText != text)
             {
@@ -222,12 +226,18 @@ namespace Rougelike.Screens
             }
         }
 
+        /// <summary>
+        /// 同时隐藏血条根节点与数字根节点；池对象保留，之后同一 key 再次出现时直接复用。
+        /// </summary>
         private static void HideBar(Bar bar)
         {
             bar.Root.SetActive(false);
             bar.LabelRoot.SetActive(false);
         }
 
+        /// <summary>
+        /// 把 HP 转成显示文本，与 HpText 共用同一格式，保证血条内外的数字写法一致。
+        /// </summary>
         private static string FormatHp(float value) => HpText.Format(value);
 
         /// <summary>身体节换位后重写血条与数字的 sortingOrder，保证越靠头的节压在越上面。</summary>
@@ -245,6 +255,9 @@ namespace Rougelike.Screens
             if (textRenderer != null) textRenderer.sortingOrder = TextOrder + layer;
         }
 
+        /// <summary>
+        /// 按 key 从池中取血条；首次出现时创建描边、背景、填充三层色块，以及数字的四个方向描边。
+        /// </summary>
         private Bar Ensure(string key, string visualId, int layer)
         {
             if (_bars.TryGetValue(key, out var existing)) return existing;
@@ -301,6 +314,9 @@ namespace Rougelike.Screens
             return bar;
         }
 
+        /// <summary>
+        /// 创建一个居中对齐、指定排序层的 TextMesh；字号与字符尺寸统一走本类常量。
+        /// </summary>
         private TextMesh NewText(Transform parent, string name, Color color, int sortingOrder)
         {
             var go = new GameObject(name);

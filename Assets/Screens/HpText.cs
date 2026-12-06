@@ -8,6 +8,9 @@ namespace Rougelike.Screens
     /// </summary>
     public static class HpText
     {
+        /// <summary>
+        /// 用不变文化格式化 HP，避免不同区域设置把小数点显示成逗号。
+        /// </summary>
         public static string Format(float value) => value.ToString("0.#", CultureInfo.InvariantCulture);
     }
 }

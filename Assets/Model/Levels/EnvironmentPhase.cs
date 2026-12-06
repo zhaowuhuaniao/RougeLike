@@ -19,6 +19,7 @@ namespace Rougelike.Model
             foreach (var enemy in _run.Enemies)
             {
                 if (!enemy.IsAlive) continue;
+                // 冷却每回合（怪物阶段开头）统一 -1：cooldown = N 表示接下来 N 个回合该技能不可用。
                 foreach (var key in new List<string>(enemy.SkillCooldowns.Keys))
                     if (enemy.SkillCooldowns[key] > 0) enemy.SkillCooldowns[key]--;
 
@@ -179,13 +180,20 @@ namespace Rougelike.Model
             return enemy.Position != from;
         }
 
+        /// <summary>
+        /// 记录一次技能触发：连续计数只统计“当前技能连环使用”，其他技能归零；
+        /// 若技能配置了冷却则写入冷却表，并累加本局技能使用统计供结算/调试读取。
+        /// 冷却在怪物阶段开头每回合统一递减。
+        /// </summary>
         private void RecordSkill(Actor enemy, Intent intent)
         {
             var id = intent.SkillId;
             if (string.IsNullOrEmpty(id)) return;
 
+            // 换了别的技能就说明“连续”中断，先把其他技能的连续计数清零。
             foreach (var key in new List<string>(enemy.SkillConsecutive.Keys))
                 if (key != id) enemy.SkillConsecutive[key] = 0;
+            // 同一个技能连续第 N 次触发；配置了上限时，MaxConsecutive 门据此拦住连环使用。
             enemy.SkillConsecutive[id] = enemy.SkillConsecutive.TryGetValue(id, out var used) ? used + 1 : 1;
 
             if (SkillRegistry.TryGet(id, out var def) && def.Cooldown > 0)

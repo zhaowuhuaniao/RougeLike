@@ -14,6 +14,10 @@ namespace Rougelike.Model.Content
     /// </summary>
     public static class ContentValidator
     {
+        /// <summary>
+        /// 独立校验入口：按依赖顺序加载武器、行为、单位，再检查关卡里的敌人引用。
+        /// 返回累积的错误列表（空列表表示通过），不依赖 --check 的其它部分。
+        /// </summary>
         public static List<string> Validate(string contentRoot)
         {
             var errors = new List<string>();
@@ -30,6 +34,7 @@ namespace Rougelike.Model.Content
             return errors;
         }
 
+        /// <summary>从 weapons.json 收集所有武器 id；文件或数组缺失时记一条错误并返回空集合。</summary>
         private static HashSet<string> LoadWeaponIds(string contentRoot, List<string> errors)
         {
             var ids = new HashSet<string>(StringComparer.Ordinal);
@@ -58,6 +63,7 @@ namespace Rougelike.Model.Content
             return ids;
         }
 
+        /// <summary>加载 behaviors.json；失败时返回空库，让后续单位校验也能继续报错。</summary>
         private static BehaviorLibrary LoadBehaviors(string contentRoot, List<string> errors)
         {
             var path = Path.Combine(contentRoot, "data", "behaviors.json");
@@ -72,6 +78,10 @@ namespace Rougelike.Model.Content
             return library;
         }
 
+        /// <summary>
+        /// 逐条读取 units.json：跳过非对象与缺 id 的条目，收集重复 id，
+        /// 并校验武器/行为引用、移速与后摇范围。
+        /// </summary>
         private static Dictionary<string, UnitDef> LoadUnits(string contentRoot, BehaviorLibrary behaviors,
             HashSet<string> weapons, List<string> errors)
         {
@@ -152,6 +162,10 @@ namespace Rougelike.Model.Content
             return units;
         }
 
+        /// <summary>
+        /// 检查 levels.json 里每个敌人的 unit 引用与占格：禁止内联数值字段，
+        /// 并按单位 size 逐格确认在地图内、是地板、且不与玩家出生点重叠。
+        /// </summary>
         private static void ValidateLevels(string contentRoot, Dictionary<string, UnitDef> units, List<string> errors)
         {
             var path = Path.Combine(contentRoot, "data", "levels.json");
@@ -212,6 +226,7 @@ namespace Rougelike.Model.Content
 
                     var x = enemy.GetInt("x", -1);
                     var y = enemy.GetInt("y", -1);
+                    // 按 size 展开足迹：2x2 的 Boss 要占满四格，任何一格非法都算错。
                     for (var dy = 0; dy < unit.Size; dy++)
                     {
                         for (var dx = 0; dx < unit.Size; dx++)

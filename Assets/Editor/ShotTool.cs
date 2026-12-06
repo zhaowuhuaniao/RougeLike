@@ -18,6 +18,9 @@ namespace Rougelike.EditorTools
     /// </summary>
     public static class ShotTool
     {
+        /// <summary>
+        /// --shot 入口：读命令行参数，构建一局会话与视图，按 screen 摆好画面后离屏渲染并写 PNG。
+        /// </summary>
         public static void CaptureBoard()
         {
             try
@@ -110,6 +113,9 @@ else if (screen == "boss")
             }
         }
 
+        /// <summary>
+        /// 临时把摄像机渲染到 RenderTexture，读回像素编码成 PNG，最后恢复相机状态并销毁临时对象。
+        /// </summary>
         private static byte[] Render(Camera camera, int width, int height)
         {
             var previousTarget = camera.targetTexture;
@@ -120,6 +126,7 @@ else if (screen == "boss")
             {
                 rt = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32);
                 camera.aspect = width / (float)height;
+                // 改用离屏 RenderTexture，截图不再依赖当前 Game 视图的尺寸与状态。
                 camera.targetTexture = rt;
                 camera.Render();
 
@@ -133,12 +140,16 @@ else if (screen == "boss")
             {
                 camera.targetTexture = previousTarget;
                 camera.aspect = previousAspect;
+                // 必须手动还原 active：否则后续渲染会继续写进即将销毁的 RT。
                 RenderTexture.active = null;
                 if (rt != null) Object.DestroyImmediate(rt);
                 if (tex != null) Object.DestroyImmediate(tex);
             }
         }
 
+        /// <summary>
+        /// 在命令行参数里找 name 后面的值；找不到返回 null。
+        /// </summary>
         private static string Arg(string[] args, string name)
         {
             for (var i = 0; i < args.Length - 1; i++)
@@ -147,6 +158,9 @@ else if (screen == "boss")
             return null;
         }
 
+        /// <summary>
+        /// 读取整数参数；缺失或解析失败时返回 fallback。
+        /// </summary>
         private static int IntArg(string[] args, string name, int fallback)
         {
             var raw = Arg(args, name);

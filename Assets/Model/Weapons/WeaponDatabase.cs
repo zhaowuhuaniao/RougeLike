@@ -10,6 +10,10 @@ namespace Rougelike.Model
     {
         private readonly Dictionary<string, WeaponDef> _byId = new Dictionary<string, WeaponDef>();
 
+        /// <summary>
+        /// 解析 weapons.json 并建立 id 索引。缺数组、单条校验失败或 id 重复
+        /// 都返回 null，并通过 error 给出原因（不保留半套数据）。
+        /// </summary>
         public static WeaponDatabase Load(string json, out string error)
         {
             error = null;
@@ -34,6 +38,7 @@ namespace Rougelike.Model
             foreach (var entry in weapons)
             {
                 var def = WeaponDef.FromJson(entry as JsonObject);
+                // 启动期数据坏一条就整表拒绝：宁可启动失败，也不要带着半套武器跑。
                 var invalid = def.Validate();
                 if (invalid != null)
                 {
@@ -51,6 +56,7 @@ namespace Rougelike.Model
             return database;
         }
 
+        /// <summary>从磁盘读取并解析武器表；文件不存在时返回 null 并给出缺失路径。</summary>
         public static WeaponDatabase LoadFromFile(string path, out string error)
         {
             if (!File.Exists(path))
@@ -61,8 +67,10 @@ namespace Rougelike.Model
             return Load(File.ReadAllText(path), out error);
         }
 
+        /// <summary>按 id 取武器；id 为空或查不到时返回 false，def 为 null，不抛异常。</summary>
         public bool TryGet(string id, out WeaponDef def) => _byId.TryGetValue(id ?? string.Empty, out def);
 
+        /// <summary>全部武器定义；顺序不保证，只用于遍历/校验，不要依赖下标。</summary>
         public IEnumerable<WeaponDef> All => _byId.Values;
     }
 }

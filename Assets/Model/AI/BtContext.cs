@@ -9,6 +9,10 @@ namespace Rougelike.Model.Ai
     /// </summary>
     public sealed class BtContext
     {
+        /// <summary>
+        /// 为一次 Tick 拍快照：目标格取最近的玩家占位格（含身体节），没有可达目标时退回蛇头；
+        /// 同时算好距离、是否相邻、能否蓄力/远程视线，并按敌人与回合派生一条独立随机流。
+        /// </summary>
         public BtContext(RunState run, Actor enemy, int turn)
         {
             Run = run;
@@ -29,7 +33,9 @@ namespace Rougelike.Model.Ai
             ChargeRemaining = enemy.ChargeRemaining;
             RecoverTurns = enemy.RecoverTurns;
             LastIntent = enemy.Intent;
+            // 后摇中不能起手；能打到玩家（近身或远程有角度）才值得蓄力。
             CanCharge = !enemy.IsRecovering && EnemyTargeting.CanHitPlayer(run, enemy);
+            // 只有远程武器才有“视线”概念：能从当前位置直线打到任一玩家格即为 true。
             LineOfSight = enemy.Weapon != null && enemy.Weapon.Def.Kind == WeaponKind.Ranged &&
                           EnemyTargeting.TryFindRangedTarget(run, enemy, out _);
             Random = new RandomSource(SubstreamSeed(run.Seed, enemy.Id, turn));
@@ -64,12 +70,19 @@ namespace Rougelike.Model.Ai
         /// <summary>按敌人、按回合从本局种子派生的随机数流；绝不使用主序列。</summary>
         public RandomSource Random { get; }
 
+        /// <summary>该技能还剩几次冷却；没有记录按 0（即可用）。</summary>
         public int Cooldown(string skillId)
             => Enemy.SkillCooldowns.TryGetValue(skillId ?? string.Empty, out var value) ? value : 0;
 
+        /// <summary>该技能已连续触发多少次；没有记录按 0。</summary>
         public int Consecutive(string skillId)
             => Enemy.SkillConsecutive.TryGetValue(skillId ?? string.Empty, out var value) ? value : 0;
 
+        /// <summary>
+        /// 用 FNV-1a（32 位）把本局种子、敌人 id、回合数混成随机流种子：同一局里同一敌人、
+        /// 同一回合必然得到同一条序列；按敌人/回合隔离，一个敌人的随机决策不会扰动另一个
+        /// 敌人或主随机序列。返回前把最低位置 1。
+        /// </summary>
         private static int SubstreamSeed(int runSeed, string enemyId, int turn)
         {
             unchecked

@@ -16,6 +16,10 @@ namespace Rougelike.Model
             new Cell(0, 1), new Cell(1, 0), new Cell(0, -1), new Cell(-1, 0)
         };
 
+        /// <summary>
+        /// BFS 求最短路径，返回含起点与终点的完整格子列表；终点不可通行或不可达时返回 null。
+        /// blocked 只过滤中间格，终点即使被目标单位占据也照样接收。
+        /// </summary>
         public static List<Cell> FindPath(Board board, Cell from, Cell goal, Func<Cell, bool> blocked = null)
         {
             if (board == null) throw new ArgumentNullException(nameof(board));
@@ -30,10 +34,12 @@ namespace Rougelike.Model
             while (queue.Count > 0)
             {
                 var current = queue.Dequeue();
+                // Steps 顺序固定（上右下左），同距离路径的取舍因此可复现。
                 foreach (var step in Steps)
                 {
                     var next = current + step;
                     if (!board.IsOpen(next) || visited.Contains(next)) continue;
+                    // 终点不做 blocked 判定：目标单位本身就站在终点上。
                     if (next != goal && blocked != null && blocked(next)) continue;
 
                     visited.Add(next);
@@ -54,6 +60,7 @@ namespace Rougelike.Model
             return path != null && path.Count > 1 ? path[1] : (Cell?)null;
         }
 
+        /// <summary>从 cameFrom 回溯出 from→goal 的路径并反转；调用时已保证终点可达。</summary>
         private static List<Cell> Reconstruct(Dictionary<Cell, Cell> cameFrom, Cell from, Cell goal)
         {
             var path = new List<Cell> { goal };

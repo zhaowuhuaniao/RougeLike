@@ -53,8 +53,10 @@ namespace Rougelike.Game
         private bool _introDone;
         private Direction? _bufferedDirection;
 
+        /// <summary>Unity 生命周期入口：场景加载时完成一次组合根装配。</summary>
         private void Awake() => Build();
 
+        /// <summary>每帧：先收调试请求，再读玩家输入，最后补发缓存的方向。</summary>
         private void Update()
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -67,6 +69,7 @@ namespace Rougelike.Game
 #endif
         }
 
+        /// <summary>销毁时停掉调试端点并释放音频，避免残留线程与宿主对象。</summary>
         private void OnDestroy()
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -75,9 +78,14 @@ namespace Rougelike.Game
             _audio?.Dispose();
         }
 
+        /// <summary>
+        /// 组合根装配：平台与测试默认值 → 内容与本地化 → 存档与局外进度 →
+        /// 相机 → 开局 → 调试服务。任一步失败只记录 StartupError，不继续开局。
+        /// </summary>
         public void Build()
         {
             Platform = new UnityPlatform();
+            // 测试默认值必须先于存档服务应用：它决定存档根目录是否隔离到 Temp/TestSaves/。
             TestModeDefaults.Apply(Platform);
 
             Palette = Palette.Load(ReadContentFile("data", "palette.json"));
@@ -93,6 +101,7 @@ namespace Rougelike.Game
             var csv = ReadContentFile("i18n", "ui.csv");
             if (csv != null) Localization.LoadCsv(csv);
 
+            // 存档版本号是迁移链的唯一事实来源；读到旧档时 SaveService 会逐版升级。
             Saves = new SaveService(new FileSaveStorage(Platform.SavesRoot), 3);
             Profile = LoadProfile();
             Meta = MetaProgression.FromJson(Profile);
@@ -102,6 +111,7 @@ namespace Rougelike.Game
             var camera = Camera.main;
             if (camera == null)
             {
+                // 场景里没有相机时补一个：视图、悬停换算与 /shot 都依赖它。
                 var cameraGo = new GameObject("Main Camera") { tag = "MainCamera" };
                 camera = cameraGo.AddComponent<Camera>();
                 camera.transform.position = new Vector3(0f, 0f, -10f);
@@ -114,6 +124,7 @@ namespace Rougelike.Game
                       $"test={Platform.IsTestMode} saves={Platform.SavesRoot} debug={DebugEndpointOrOff()}");
         }
 
+        /// <summary>以给定种子开新局，并重建本局的视图、HUD 与覆盖层。</summary>
         public void StartRun(int runSeed)
         {
             Session = new CombatSession(Content, Meta, runSeed);
@@ -143,6 +154,7 @@ namespace Rougelike.Game
 #endif
         }
 
+        /// <summary>走一步：先给视图拍快照，再结算、刷新视图与 HUD，最后做回合收尾。</summary>
         public CombatTurnResult Step(Direction direction)
         {
             if (Session == null) return default;
@@ -180,6 +192,7 @@ namespace Rougelike.Game
             else if (Session.Run.PortalEntered && Session.HasNextLevel) AdvanceLevel();
         }
 
+        /// <summary>抵达结局：结算本局并弹出结局文案，同时把成绩写进档案。</summary>
         public void ShowEnding()
 
         {
@@ -189,6 +202,10 @@ namespace Rougelike.Game
             _overlay?.Show(OverlayText.Ending(Session.EndingKey, Session.Stats, settlement, Localization));
         }
 
+        /// <summary>
+        /// 清层且还有下一关时切关：黑场淡出 → 会话推进 → 重建视图 → 淡入。
+        /// 过渡期间用 _transitioning 挡住输入，避免重复触发。
+        /// </summary>
         public bool AdvanceLevel()
         {
             if (_transitioning || Session == null || Session.Run.Status != RunStatus.Cleared || !Session.HasNextLevel) return false;
@@ -204,6 +221,7 @@ namespace Rougelike.Game
             return true;
         }
 
+        /// <summary>按当前 Session.Run 重建视图、HUD 与悬停提示（切关后复用）。</summary>
         private void RebuildViews()
         {
             if (_view != null) Destroy(_view.gameObject);
@@ -227,24 +245,28 @@ namespace Rougelike.Game
 #endif
         }
 
+        /// <summary>打开商店覆盖层，内容取自本局商店的 offer 列表。</summary>
 public void ShowShop()
         {
             _overlayMode = "shop";
             _overlay?.Show(OverlayText.Shop(Session.Shop, Session.Stats, Localization));
         }
 
+        /// <summary>打开局外成长覆盖层，展示已解锁进度与价格。</summary>
         public void ShowMeta()
         {
             _overlayMode = "meta";
             _overlay?.Show(OverlayText.Meta(Meta, Content.Progression, Localization));
         }
 
+        /// <summary>关闭当前覆盖层，并把模式标记清空，让输入恢复为战斗操作。</summary>
         public void HideOverlay()
         {
             _overlayMode = string.Empty;
             _overlay?.Show(null);
         }
 
+        /// <summary>按序号购买商店 offer；仍在商店界面时立刻刷新覆盖层。</summary>
         public bool BuyOffer(int index)
         {
             if (Session == null || index < 0 || index >= Session.Shop.Offers.Count) return false;
@@ -265,6 +287,7 @@ public void ShowShop()
             Step(direction);
         }
 
+        /// <summary>补发移动动画期间缓存的方向：只有动画结束且无过渡时才真正走一步。</summary>
         private void FlushBufferedMove()
         {
             if (!_bufferedDirection.HasValue || _transitioning || _introPending) return;
@@ -285,6 +308,10 @@ public void ShowShop()
             Wait();
         }
 
+        /// <summary>
+        /// 键盘输入：方向键/WASD 走一步，E 跳过回合，R 重开，Tab/M 开商店/成长，
+        /// Esc 关覆盖层，1/2 在商店里买对应 offer。开场提示未消失前只认启动输入。
+        /// </summary>
         private void ReadInput()
         {
                         if (Session == null) return;
@@ -372,12 +399,17 @@ if (keyboard.rKey.wasPressedThisFrame) StartRun(seed++);
         }
 #endif
 
+        /// <summary>
+        /// 一局结束只记一次：累加局外金币，刷新最佳分数/关卡与局数/死亡数，
+        /// 再落盘。RunRecorded 防止同一局被结算多次。
+        /// </summary>
         private void RecordRunEnd()
         {
             if (RunRecorded || Saves == null) return;
             RunRecorded = true;
 
             var settlement = Session.Settle();
+            // 先累加局外收益，再刷新历史最佳，最后统一落盘，避免中间态被读到。
             Profile["metaGold"] = Profile.GetInt("metaGold", 0) + settlement.MetaGold;
             Profile["bestScore"] = Math.Max(Profile.GetInt("bestScore", 0), settlement.Score);
             Profile["bestLevel"] = Math.Max(Profile.GetInt("bestLevel", 0), Session.Stats.LevelsCleared);
@@ -392,6 +424,7 @@ if (keyboard.rKey.wasPressedThisFrame) StartRun(seed++);
                       $"totalGold={Profile.GetInt("metaGold")} levels={Session.Stats.LevelsCleared}");
         }
 
+        /// <summary>把局外进度写回 profile 槽位；写之前先合并 Meta 的最新字段。</summary>
         public void SaveProfile()
         {
             var metaJson = Meta.ToJson();
@@ -399,6 +432,10 @@ if (keyboard.rKey.wasPressedThisFrame) StartRun(seed++);
             Saves.Save("profile", Profile);
         }
 
+        /// <summary>
+        /// 读取 profile 槽位；不存在时给一份版本 3 的默认档案。
+        /// 迁移与版本校验由 SaveService 负责，这里拿到的已经是当前版本。
+        /// </summary>
         private JsonObject LoadProfile()
         {
             if (Saves != null && Saves.TryLoad("profile", out var document, out _)) return document.Data;
@@ -414,6 +451,7 @@ if (keyboard.rKey.wasPressedThisFrame) StartRun(seed++);
             };
         }
 
+        /// <summary>只在编辑器/开发构建里启动本机调试端点；端口被占等失败只警告，不影响游戏。</summary>
         private void StartDebugServer()
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -426,6 +464,7 @@ if (keyboard.rKey.wasPressedThisFrame) StartRun(seed++);
 #endif
         }
 
+        /// <summary>调试端点地址，供启动日志使用；发行构建固定返回 "off"。</summary>
         private string DebugEndpointOrOff()
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -435,12 +474,14 @@ if (keyboard.rKey.wasPressedThisFrame) StartRun(seed++);
 #endif
         }
 
+        /// <summary>读 Content 下的文本文件；文件不存在返回 null（调用方决定是否致命）。</summary>
         private string ReadContentFile(string folder, string file)
         {
             var path = Path.Combine(ContentPaths.Root, folder, file);
             return File.Exists(path) ? File.ReadAllText(path) : null;
         }
 
+        /// <summary>命令行 -seed 覆盖场景里的种子；没有该参数时用序列化值。</summary>
         private int SeedArg()
         {
             var args = Environment.GetCommandLineArgs();
@@ -451,6 +492,7 @@ if (keyboard.rKey.wasPressedThisFrame) StartRun(seed++);
             return seed;
         }
 
+        /// <summary>命令行 -lang 覆盖内容里的默认语言；没有该参数时用内容配置。</summary>
         private string LanguageArg(string fallback)
         {
             var args = Environment.GetCommandLineArgs();

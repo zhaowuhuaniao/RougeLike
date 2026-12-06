@@ -9,6 +9,9 @@ namespace Rougelike.Screens
         private int _width;
         private int _height;
 
+        /// <summary>
+        /// 创建居中的开场提示 TextMesh，排序压过场景内容，初始隐藏。
+        /// </summary>
         public void Build(Transform parent, int width, int height)
         {
             _width = width;
@@ -24,10 +27,14 @@ namespace Rougelike.Screens
             _text.alignment = TextAlignment.Center;
             _text.color = Color.white;
             var renderer = go.GetComponent<MeshRenderer>();
+            // 排序 200：压过圆形蒙版（100），开场提示在光圈之上仍可见。
             if (renderer != null) renderer.sortingOrder = 200;
             go.SetActive(false);
         }
 
+        /// <summary>
+        /// 设置文案并显示在棋盘中心。
+        /// </summary>
         public void Show(string text)
         {
             _text.text = text ?? string.Empty;
@@ -35,6 +42,9 @@ namespace Rougelike.Screens
             _text.gameObject.SetActive(true);
         }
 
+        /// <summary>
+        /// 隐藏开场提示文本。
+        /// </summary>
         public void Hide()
         {
             if (_text != null) _text.gameObject.SetActive(false);

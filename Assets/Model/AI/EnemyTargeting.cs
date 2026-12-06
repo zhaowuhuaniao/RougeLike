@@ -239,6 +239,7 @@ namespace Rougelike.Model.Ai
             return null;
         }
 
+        /// <summary>该格是否被另一个活着的敌人占住（Boss 按 size×size 足迹判断）；自己不算。</summary>
         private static bool IsOtherEnemyCell(RunState run, Actor enemy, Cell cell)
         {
             foreach (var other in run.Enemies)

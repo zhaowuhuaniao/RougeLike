@@ -11,9 +11,14 @@ namespace Rougelike.Model
     /// </summary>
     public static class BulletResolver
     {
+        /// <summary>沿四方向射出一条射线经过的格子；range 是最大格数，遇到墙即停止。</summary>
         public static List<Cell> Trace(Board board, Cell start, Direction direction, int range)
             => TraceVector(board, start, direction.Delta().X, direction.Delta().Y, range);
 
+        /// <summary>
+        /// 按任意方向向量采样出射线经过的格子：以 0.25 格步进，跳过起点、去重，
+        /// 遇到墙停止，最多返回 range 格。角度由方向向量决定，不要求是四方向。
+        /// </summary>
         public static List<Cell> TraceVector(Board board, Cell start, double dx, double dy, int range)
         {
             var cells = new List<Cell>();
@@ -22,6 +27,7 @@ namespace Rougelike.Model
             dx /= length;
             dy /= length;
 
+            // 从格子中心出发，0.25 格的小步长让射线近似连续，避免沿轴向整格跳过目标。
             double x = start.X + 0.5;
             double y = start.Y + 0.5;
             var seen = new HashSet<Cell>();
@@ -30,6 +36,7 @@ namespace Rougelike.Model
                 x += dx * 0.25;
                 y += dy * 0.25;
                 var cell = new Cell((int)Math.Floor(x), (int)Math.Floor(y));
+                // 起点与已采样过的格子不重复计入；枪口格不能算作命中。
                 if (cell == start || !seen.Add(cell)) continue;
                 if (board != null && board.IsWall(cell)) break;
                 cells.Add(cell);
@@ -51,16 +58,22 @@ namespace Rougelike.Model
             return Resolve(run, cells, weapon, onHit, damage ?? weapon.Damage);
         }
 
+        /// <summary>按四方向开火；内部把方向换算成角度后走 FireVector。</summary>
         public static int Fire(RunState run, Cell start, Direction direction, WeaponDef weapon,
             Action<Actor, int> onHit = null, int? damage = null)
             => FireVector(run, start, AngleOf(direction), weapon, onHit, damage);
 
+        /// <summary>
+        /// 创建一颗跨回合飞行的玩家子弹。角度先吸附到水平/垂直主轴（子弹按格前进），
+        /// 伤害取传入值或武器基础值，射程与穿透原样带进子弹状态。
+        /// </summary>
 public static PlayerBullet Spawn(Cell start, double angleDegrees, WeaponDef weapon, int? damage = null)
         {
             var radians = angleDegrees * Math.PI / 180.0;
             var cos = Math.Cos(radians);
             var sin = Math.Sin(radians);
             int dx = 0, dy = 0;
+            // 取绝对值较大的分量作为主轴：斜角射击在网格上也只能走四个方向。
             if (Math.Abs(cos) >= Math.Abs(sin)) dx = cos >= 0 ? 1 : -1;
             else dy = sin >= 0 ? 1 : -1;
 
@@ -76,6 +89,7 @@ public static PlayerBullet Spawn(Cell start, double angleDegrees, WeaponDef weap
             };
         }
 
+        /// <summary>四方向 → 角度（度）：右 0、上 90、左 180、下 270。</summary>
         public static double AngleOf(Direction direction)
         {
             switch (direction)
@@ -87,12 +101,17 @@ public static PlayerBullet Spawn(Cell start, double angleDegrees, WeaponDef weap
             }
         }
 
+        /// <summary>
+        /// 沿射线逐格结算命中：chain 交给 ResolveChain，laser 视为无限穿透，
+        /// 其余弹型按 weapon.Pierce 递减。同一敌人只结算一次（Boss 多格足迹去重）。
+        /// </summary>
         private static int Resolve(RunState run, List<Cell> cells, WeaponDef weapon,
             Action<Actor, int> onHit, int damage)
         {
             if (weapon.Bullet == BulletType.Chain) return ResolveChain(run, cells, weapon, onHit, damage);
 
             var hits = 0;
+            // laser 贯穿整条射线；projectile 命中后按 pierce 决定是否继续。
             var remainingPierce = weapon.Bullet == BulletType.Laser ? int.MaxValue : weapon.Pierce;
             var hitOnce = new HashSet<Actor>();
 
@@ -111,6 +130,10 @@ public static PlayerBullet Spawn(Cell start, double angleDegrees, WeaponDef weap
             return hits;
         }
 
+        /// <summary>
+        /// 连锁弹：先取射线上第一个敌人作为首跳，之后每次跳到半径内最近的未命中敌人，
+        /// 最多跳 ChainCount 次；每个敌人只受一次伤害。
+        /// </summary>
         private static int ResolveChain(RunState run, List<Cell> cells, WeaponDef weapon,
             Action<Actor, int> onHit, int damage)
         {
@@ -130,11 +153,13 @@ public static PlayerBullet Spawn(Cell start, double angleDegrees, WeaponDef weap
                 var applied = current.TakeDamage(damage);
                 onHit?.Invoke(current, (int)Math.Round(applied, MidpointRounding.AwayFromZero));
                 hits++;
+                // 后续跳跃只比较曼哈顿距离，不检查墙体/视线（当前连锁规则如此）。
                 current = NearestEnemy(run, current.Position, weapon.ChainRadius, hit);
             }
             return hits;
         }
 
+        /// <summary>在给定半径（曼哈顿距离，含边界）内找最近的未命中敌人；没有则返回 null。</summary>
         private static Actor NearestEnemy(RunState run, Cell from, int radius, HashSet<Actor> exclude)
         {
             Actor best = null;
@@ -174,6 +199,7 @@ public static PlayerBullet Spawn(Cell start, double angleDegrees, WeaponDef weap
     /// <summary>敌人子弹：每回合前进一格，跨回合保留，直到命中或撞墙。</summary>
     public sealed class EnemyBullet
     {
+        /// <summary>创建一颗敌方子弹；range 是剩余可推进的格数，耗尽后 Expired 为真。</summary>
         public EnemyBullet(Cell position, Direction direction, int damage, int range, string ownerId = null)
         {
             Position = position;
@@ -191,6 +217,7 @@ public static PlayerBullet Spawn(Cell start, double angleDegrees, WeaponDef weap
         /// <summary>开火者 id，供命中事件标注伤害来源；旧数据可为 null。</summary>
         public string OwnerId { get; }
 
+        /// <summary>射程是否已经耗尽（Range 被减到 0 或更小）。</summary>
         public bool Expired => Range <= 0;
 
         /// <summary>前进一格；撞墙或耗尽射程时返回 true。</summary>

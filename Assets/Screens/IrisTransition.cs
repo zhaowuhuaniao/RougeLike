@@ -6,6 +6,7 @@ namespace Rougelike.Screens
     /// <summary>圆形蒙版过渡：外黑内亮，半径从 1.3 收到 0 再从 0 展开。</summary>
     public sealed class IrisTransition
     {
+        // 圆周分段数；半径 1.3 放大到全屏后仍看不出多边形棱角。
         private const int Segments = 96;
         private const float Duration = 0.35f;
         private const float OpenRadius = 1.3f;
@@ -20,6 +21,9 @@ namespace Rougelike.Screens
         private float _start = OpenRadius;
         private Action _onClosed;
 
+        /// <summary>
+        /// 在棋盘中心生成一个环形网格，并初始化为全亮；网格排序 100，压过所有战斗表现。
+        /// </summary>
         public void Build(Transform parent, int width, int height)
         {
             var go = new GameObject("iris");
@@ -57,9 +61,13 @@ namespace Rougelike.Screens
             Rebuild(OpenRadius);
         }
 
+        /// <summary>
+        /// 按新半径重建网格顶点：内圈随 radius 收放，外圈固定；颜色全黑，靠遮住外圈实现蒙版。
+        /// </summary>
         private void Rebuild(float radius)
         {
             _radius = Mathf.Clamp(radius, 0f, OpenRadius);
+            // 外圈固定为初始半径：内圈收小时外圈仍盖住视口，只留下中间的圆形窗口。
             var outer = 1.3f;
             for (var i = 0; i <= Segments; i++)
             {
@@ -83,6 +91,9 @@ namespace Rougelike.Screens
             _time = 0f;
         }
 
+        /// <summary>
+        /// 从当前半径展开回全亮。
+        /// </summary>
         public void FadeIn()
         {
             _start = _radius;
@@ -90,8 +101,14 @@ namespace Rougelike.Screens
             _time = 0f;
         }
 
+        /// <summary>
+        /// 直接把光圈半径设成 radius，不启动动画。
+        /// </summary>
         public void ShowIris(float radius) => Rebuild(radius);
 
+        /// <summary>
+        /// 把蒙版网格移到摄像机中心，并放大到能盖住视口对角线，保证边缘不露出棋盘。
+        /// </summary>
         public void ConfigureCamera(Camera camera)
         {
             if (camera == null || _transform == null) return;
@@ -103,10 +120,14 @@ namespace Rougelike.Screens
             _transform.localScale = new Vector3(scale, scale, 1f);
         }
 
+        /// <summary>
+        /// 推进收拢或展开动画；收拢结束时触发一次 onClosed 回调，展开结束不回调。
+        /// </summary>
         public void Tick(float dt)
         {
             if (_direction == 0) return;
             _time += dt;
+            // 线性插值，0.35 秒走完整段；k 到 1 后停止推进，不再写网格。
             var k = Mathf.Clamp01(_time / Duration);
             var radius = _direction > 0
                 ? Mathf.Lerp(_start, 0f, k)

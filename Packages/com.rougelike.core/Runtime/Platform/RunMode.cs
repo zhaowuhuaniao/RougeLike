@@ -15,6 +15,10 @@ namespace Rougelike.Core.Platform
             "-test", "--test", "-batchmode", "-nographics", "--automated", "-automated"
         };
 
+        /// <summary>
+        /// 命令行里出现任一测试标志即为测试模式；匹配忽略大小写。
+        /// 工具链启动进程时统一带这些标志，因此隔离存档/静音不必逐次加参数。
+        /// </summary>
         public static bool IsTestMode(string[] args)
         {
             if (args == null || args.Length == 0) return false;
@@ -24,6 +28,7 @@ namespace Rougelike.Core.Platform
             return false;
         }
 
+        /// <summary>命令行里是否带有指定标志（忽略大小写）；args 为 null 时返回 false。</summary>
         public static bool HasFlag(string[] args, string flag)
             => args != null && Array.Exists(args, a => string.Equals(a, flag, StringComparison.OrdinalIgnoreCase));
     }

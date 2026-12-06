@@ -7,6 +7,9 @@ namespace Rougelike.Screens
     {
         private TextMesh _text;
 
+        /// <summary>
+        /// 创建覆盖层组件、Build 后先以空内容隐藏，返回实例。
+        /// </summary>
         public static CombatOverlay Create(Transform parent, int rows, Palette palette)
         {
             var go = new GameObject("CombatOverlay");
@@ -17,6 +20,9 @@ namespace Rougelike.Screens
             return overlay;
         }
 
+        /// <summary>
+        /// 创建覆盖层 TextMesh，锚定在棋盘左上角，并把排序层压到战斗数字之上。
+        /// </summary>
         public void Build(int rows, Palette palette)
         {
             var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
@@ -35,6 +41,9 @@ namespace Rougelike.Screens
             if (renderer != null) renderer.sortingOrder = 50;
         }
 
+        /// <summary>
+        /// 显示给定文本；text 为空或 null 时隐藏整个对象，避免空文本仍占一层渲染。
+        /// </summary>
         public void Show(string text)
         {
             if (_text == null) return;

@@ -9,11 +9,17 @@ namespace Rougelike.Core.Audio
     /// </summary>
     public interface IAudioService
     {
+        /// <summary>循环播放一条音乐；同 key 重复调用由实现决定是否重头。</summary>
         void PlayMusic(string key);
+        /// <summary>停止当前音乐。</summary>
         void StopMusic();
+        /// <summary>播放一次性音效；测试实现必须静音或只记录。</summary>
         void PlaySfx(string key);
+        /// <summary>全局音量，0..1。</summary>
         float Volume { get; set; }
+        /// <summary>当前是否静音。</summary>
         bool Muted { get; }
+        /// <summary>切换静音；自动化运行默认静音。</summary>
         void SetMuted(bool muted);
     }
 
@@ -23,9 +29,13 @@ namespace Rougelike.Core.Audio
         public float Volume { get; set; } = 1f;
         public bool Muted { get; private set; }
 
+        /// <summary>空实现：不播放音乐。</summary>
         public void PlayMusic(string key) { }
+        /// <summary>空实现：没有音乐需要停止。</summary>
         public void StopMusic() { }
+        /// <summary>空实现：不播放音效。</summary>
         public void PlaySfx(string key) { }
+        /// <summary>只记录静音状态，不做任何播放。</summary>
         public void SetMuted(bool muted) => Muted = muted;
     }
 
@@ -38,9 +48,13 @@ namespace Rougelike.Core.Audio
         public float Volume { get; set; } = 1f;
         public bool Muted { get; private set; }
 
+        /// <summary>记录被请求的音乐 key，供检查断言。</summary>
         public void PlayMusic(string key) { Music.Add(key); }
+        /// <summary>停止音乐不产生记录。</summary>
         public void StopMusic() { }
+        /// <summary>记录被请求的音效 key，供检查断言。</summary>
         public void PlaySfx(string key) { Sfx.Add(key); }
+        /// <summary>只记录静音状态，播放请求仍会被记录。</summary>
         public void SetMuted(bool muted) => Muted = muted;
     }
 }

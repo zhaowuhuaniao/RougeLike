@@ -4,6 +4,7 @@ using Rougelike.Model.Ai;
 
 namespace Rougelike.Model
 {
+    /// <summary>一次 Move / Wait 的结果快照：动作是否发生、伤害、当前回合与状态，以及按序事件。</summary>
     public readonly struct CombatTurnResult
     {
         public readonly bool Moved;
@@ -18,6 +19,7 @@ namespace Rougelike.Model
         /// <summary>本回合按实际结算顺序产生的只读事件，供表现层消费。</summary>
         public readonly IReadOnlyList<CombatEvent> Events;
 
+        /// <summary>构造结果快照；events 为 null 时填空数组，调用方无需判空。</summary>
         public CombatTurnResult(bool moved, bool attacked, bool enemyKilled, int damageToEnemy,
             int damageToPlayer, int turn, RunStatus status, int shotsFired = 0,
             IReadOnlyList<CombatEvent> events = null)
@@ -63,6 +65,7 @@ namespace Rougelike.Model
             public readonly int ShotsFired;
             public readonly bool Resolved;
 
+            /// <summary>构造玩家阶段结果；Resolved 为 true 表示已跑完开火/子弹推进，可进入后续阶段。</summary>
             public PlayerPhaseResult(bool moved, bool attacked, bool killed, int damage,
                 int shotsFired, bool resolved)
             {
@@ -75,6 +78,7 @@ namespace Rougelike.Model
             }
         }
 
+        /// <summary>绑定一份 RunState；回合数据都写在 RunState 上，引擎本身不另存可变状态。</summary>
         public TurnEngine(RunState run)
         {
             _run = run ?? throw new ArgumentNullException(nameof(run));
@@ -85,6 +89,7 @@ namespace Rougelike.Model
         /// <summary>开始新回合的事件记录；早退路径也会得到空列表。</summary>
         private void BeginEvents() => _events = new List<CombatEvent>();
 
+        /// <summary>向本回合缓冲追加一条事件；调用前必须已执行 BeginEvents。</summary>
         private void Emit(CombatEvent combatEvent) => _events.Add(combatEvent);
 
         /// <summary>玩家是否还能行动：正常进行中，或清层后仍在走向传送门。</summary>
@@ -187,6 +192,7 @@ namespace Rougelike.Model
             if (_run.PortalOpen && _run.Player.Position == _run.Portal.Value) _run.EnterPortal();
         }
 
+        /// <summary>把本回合累积结果与当前 RunState 打包成返回值；事件复制一份，不暴露可变缓冲。</summary>
         private CombatTurnResult Snapshot(bool moved, bool attacked, bool killed, int damageToEnemy,
             int damageToPlayer, int shotsFired)
             => new CombatTurnResult(moved, attacked, killed, damageToEnemy, damageToPlayer, _run.Turn,
@@ -203,6 +209,7 @@ namespace Rougelike.Model
             return null;
         }
 
+        /// <summary>当前存活敌人数；结算金币用“本回合前 - 本回合后”的差值判断击杀。</summary>
         private int CountAlive()
         {
             var count = 0;
@@ -210,6 +217,7 @@ namespace Rougelike.Model
             return count;
         }
 
+        /// <summary>是否还有活着的敌人；清层判定只看它，与飞行中的敌弹无关。</summary>
         private bool HasLivingEnemies()
         {
             foreach (var enemy in _run.Enemies)
@@ -219,6 +227,7 @@ namespace Rougelike.Model
 
 
 
+        /// <summary>两格共线时返回从 from 指向 to 的方向；不共线返回 null。</summary>
         private static Direction? DirectionToward(Cell from, Cell to)
         {
             if (from.Y == to.Y && from.X != to.X) return to.X > from.X ? Direction.Right : Direction.Left;
