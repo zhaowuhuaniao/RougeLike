@@ -11,7 +11,9 @@ namespace Rougelike.Model
         Heal,
         ExtraAction,
         /// <summary>吃到后蛇身长度 +1（在尾部追加一节）。</summary>
-        GrowBody
+        GrowBody,
+        /// <summary>吃到后玩家攻击力 +amount，跨关时按数量重新加回。</summary>
+        Attack
     }
 
     /// <summary>一件道具的定义：id、显示 key、效果种类与数值；不可变数据，运行时不修改。</summary>
@@ -23,6 +25,9 @@ namespace Rougelike.Model
         public int Amount = 5;
         public int DurationTurns;
 
+        /// <summary>资源 key；Model 只保存 key，具体贴图由表现层用后续任务补上。</summary>
+        public string IconKey;
+
         /// <summary>从 items.json 的单条记录解析；缺省数值沿用定义里的默认值。</summary>
         public static ItemDef FromJson(JsonObject root)
         {
@@ -32,7 +37,8 @@ namespace Rougelike.Model
                 NameKey = root.GetString("nameKey"),
                 Kind = ParseKind(root.GetString("kind")),
                 Amount = root.GetInt("amount", 5),
-                DurationTurns = root.GetInt("durationTurns", 0)
+                DurationTurns = root.GetInt("durationTurns", 0),
+                IconKey = root.GetString("iconKey")
             };
         }
 
@@ -44,17 +50,19 @@ namespace Rougelike.Model
                 case "heal": return ItemKind.Heal;
                 case "extraaction": return ItemKind.ExtraAction;
                 case "grow": return ItemKind.GrowBody;
+                case "attack": return ItemKind.Attack;
                 default: return ItemKind.Heal;
             }
         }
 
-        /// <summary>校验道具定义：id/nameKey 必填，回血与增长量至少 1，持续型效果必须有回合数。</summary>
+        /// <summary>校验道具定义：id/nameKey 必填，回血/增长/攻击量至少 1，持续型效果必须有回合数。</summary>
         public string Validate()
         {
             if (string.IsNullOrEmpty(Id)) return "item.id is required";
             if (string.IsNullOrEmpty(NameKey)) return $"{Id}: nameKey is required";
             if (Kind == ItemKind.Heal && Amount < 1) return $"{Id}: heal amount must be >= 1";
             if (Kind == ItemKind.GrowBody && Amount < 1) return $"{Id}: grow amount must be >= 1";
+            if (Kind == ItemKind.Attack && Amount < 1) return $"{Id}: attack amount must be >= 1";
             if (Kind == ItemKind.ExtraAction && DurationTurns < 1) return $"{Id}: durationTurns must be >= 1";
             return null;
         }

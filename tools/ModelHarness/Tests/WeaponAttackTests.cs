@@ -126,7 +126,7 @@ namespace Rougelike.ModelHarness
                 Y = enemyBelow ? 0 : 1,
                 UnitId = "unit_sword"
             });
-            return LevelBuilder.Create(level, config, weapons, 1, -1f, equipment,
+            return LevelBuilder.Create(level, config, weapons, 1, equipment,
                 content.Items, content.Units);
         }
     }

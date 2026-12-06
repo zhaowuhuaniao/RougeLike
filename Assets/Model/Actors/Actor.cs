@@ -19,18 +19,20 @@ namespace Rougelike.Model
     public sealed class Actor
     {
         /// <summary>
-        /// 建立一个单位：id 必填、hp 至少 1；body 只给玩家（挂身体节），敌人传 null。
-        /// 最大生命直接取初始 hp，之后只通过受伤/治疗改变当前值。
+        /// 建立一个单位：id 必填、hp 必须大于 0；body 只给玩家（挂身体节），敌人传 null。
+        /// maxHp 省略（或非正数）时取初始 hp，保持旧构造语义；跨关重建时显式传入
+        /// 上一关的最大 HP，这样当前 HP 不会把最大值一起改掉。
         /// </summary>
-        public Actor(string id, ActorKind kind, Cell position, float hp, float attack, float defense, SnakeBody body = null, Direction facing = Direction.Right)
+        public Actor(string id, ActorKind kind, Cell position, float hp, float attack, float defense,
+            SnakeBody body = null, Direction facing = Direction.Right, float maxHp = -1f)
         {
             if (string.IsNullOrEmpty(id)) throw new ArgumentException("id must be set", nameof(id));
-            if (hp < 1f) throw new ArgumentOutOfRangeException(nameof(hp), "hp must be at least 1");
+            if (hp <= 0f) throw new ArgumentOutOfRangeException(nameof(hp), "hp must be greater than 0");
             Id = id;
             Kind = kind;
             Position = position;
             Hp = hp;
-            MaxHp = hp;
+            MaxHp = maxHp > 0f && maxHp >= hp ? maxHp : hp;
             Attack = attack;
             Defense = defense;
             Body = body;
@@ -44,10 +46,12 @@ namespace Rougelike.Model
         public float MaxHp { get; }
 
         /// <summary>
-        /// 攻击 base。玩家：当前武器 damage + 局外 WeaponAttackBonus（见 LevelBuilder）；
-        /// 敌人：units.json / game.json 的敌人攻击。装备攻击不进这里，走 <see cref="BonusAttack"/>。
+        /// 攻击 base。玩家：当前武器 damage + 局外 WeaponAttackBonus + 已拾取攻击道具
+        /// （见 <see cref="RunState.ItemAttackBonus"/>）；敌人：units.json / game.json 的敌人攻击。
+        /// 装备攻击不进这里，走 <see cref="BonusAttack"/>。
+        /// 拾取一次性攻击道具时直接加到本字段，跨关重建时按道具数量加回。
         /// </summary>
-        public float Attack { get; }
+        public float Attack { get; set; }
 
         public float Defense { get; }
 

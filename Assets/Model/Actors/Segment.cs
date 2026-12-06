@@ -8,14 +8,23 @@ namespace Rougelike.Model
     /// </summary>
     public sealed class Segment
     {
-        /// <summary>建立一节身体：坐标、朝向、满血，可选装备 id；maxHp 必须大于 0。</summary>
+        /// <summary>建立一节满血身体：坐标、朝向、最大 HP，可选装备 id；maxHp 必须大于 0。</summary>
         public Segment(Cell position, Direction facing, float maxHp, string equipmentId = null)
+            : this(position, facing, maxHp, maxHp, equipmentId)
+        {
+        }
+
+        /// <summary>
+        /// 建立一节带当前 HP 的身体：跨关重建时用来保留受伤状态。
+        /// currentHp 钳在 [0, maxHp]；maxHp 必须大于 0。
+        /// </summary>
+        public Segment(Cell position, Direction facing, float maxHp, float currentHp, string equipmentId = null)
         {
             if (maxHp <= 0) throw new ArgumentOutOfRangeException(nameof(maxHp));
             Position = position;
             Facing = facing;
             MaxHp = maxHp;
-            Hp = maxHp;
+            Hp = currentHp < 0f ? 0f : currentHp > maxHp ? maxHp : currentHp;
             EquipmentId = equipmentId;
         }
 

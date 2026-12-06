@@ -53,6 +53,7 @@ namespace Rougelike.ModelHarness
             CombatRhythmTests();
             PathfinderTests();
             SessionTests();
+            CarryTests();
             SaveTests();
             LocalizationTests();
             JsonTests();

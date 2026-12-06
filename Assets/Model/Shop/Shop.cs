@@ -70,7 +70,9 @@ namespace Rougelike.Model
             }
 
             // 先校验再扣钱：走到这里前面的检查都已通过，失败路径不会产生副作用。
+            // 局内金币同时写回 RunState，保证下一关的 RunCarry 带走的是花掉之后的值。
             stats.RunGold -= offer.Price;
+            run.RunGold = stats.RunGold;
             run.Player.Heal(offer.Heal);
             return true;
         }

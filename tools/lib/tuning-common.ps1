@@ -73,7 +73,7 @@ $script:Tables = @(
         (New-TuningColumn 'nameKey' 'string' $true),
         (New-TuningColumn 'descKey' 'string' $false),
         (New-TuningColumn 'icon' 'path' $false),
-        (New-TuningColumn 'kind' 'enum' $true @('heal', 'extraAction', 'grow')),
+        (New-TuningColumn 'kind' 'enum' $true @('heal', 'extraAction', 'grow', 'attack')),
         (New-TuningColumn 'amount' 'int' $false),
         (New-TuningColumn 'durationTurns' 'int' $false)
     )),

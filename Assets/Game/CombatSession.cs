@@ -10,7 +10,7 @@ namespace Rougelike.Game
         private readonly List<(string Chapter, string Level)> _order = new List<(string, string)>();
         private int _index;
 
-        /// <summary>上一关清层时的跨关快照（HP / 总长度 / 各节装备）；首关为 null，按本关配置重建。</summary>
+        /// <summary>上一关清层时的完整跨关快照（角色状态 + 局内资源）；首关为 null，按本关配置重建。</summary>
         private RunCarry _carry;
         private readonly GameConfig _config;
 
@@ -71,12 +71,12 @@ namespace Rougelike.Game
             return result;
         }
 
-        /// <summary>在关卡清空后调用：前往下一张编排关卡。</summary>
+        /// <summary>在关卡清空后调用：把完整角色状态拍成快照，前往下一张编排关卡。</summary>
         public bool TryAdvance()
         {
             if (Run.Status != RunStatus.Cleared || !HasNextLevel) return false;
             Stats.LevelsCleared++;
-            _carry = RunCarry.Capture(Run.Player);
+            _carry = RunCarry.Capture(Run);
             LoadIndex(_index + 1);
             return true;
         }
@@ -99,7 +99,7 @@ namespace Rougelike.Game
             }
         }
 
-        /// <summary>载入指定序号的关卡，并把上一关的跨关快照带进新关卡。</summary>
+        /// <summary>载入指定序号的关卡，并把上一关的完整跨关快照带进新关卡。</summary>
         private void LoadIndex(int index)
         {
             _index = index;
@@ -107,10 +107,14 @@ namespace Rougelike.Game
             ChapterId = entry.Chapter;
             LevelId = entry.Level;
             Content.Levels.TryGet(LevelId, out var level);
-            // 跨关携带 HP、总长度与各节装备；首关 _carry 为 null，沿用关卡配置。
-            Run = LevelBuilder.Create(level, _config, Content.Weapons, Seed + index, _carry?.Hp ?? -1f,
-                Content.Equipment, Content.Items, Content.Units,
-                _carry?.BodyLength ?? -1, _carry?.Equipment);
+            // 跨关携带蛇头 HP/最大 HP、身体节当前/最大 HP 与装备、武器、金币、香蕉与道具；
+            // 首关 _carry 为 null，沿用关卡配置。
+            Run = LevelBuilder.Create(level, _config, Content.Weapons, Seed + index,
+                Content.Equipment, Content.Items, Content.Units, _carry);
+            // 新关卡的局内金币从快照恢复；先把 HUD/结算用的统计同步过来，
+            // 免得第一次移动前显示成 0。
+            Stats.RunGold = Run.RunGold;
+            Stats.RemainingSegments = Run.Player.Body?.Count ?? 0;
             Engine = new TurnEngine(Run);
         }
     }

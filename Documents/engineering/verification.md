@@ -2255,3 +2255,104 @@ TEST-CHECKS OK (19 cases)
 - 文档：`AGENTS.md`（砖 37 描述里的按键名）。
 - 未改：`Assets/Model/**`、`Content/data/levels.json`、`Content/data/tuning/**`、任何数值表。
 - 注：§37/§38 中出现的 E 键是当时的历史记录，本节记录新的键位；两节保留原文以免篡改验收历史。
+
+## 57. 跨关携带完整角色状态 + 攻击道具（2026-12-06）
+
+### 57.1 改动
+
+- `RunCarry` 从「蛇头 HP + 长度 + 装备」扩展为完整快照：`MaxHp/Hp`、`BodyLength`、`SegmentHp[]`、`SegmentMaxHp[]`、`Equipment[]`、`WeaponId`、`RunGold`、`ExtraActionTurns`、`ItemCounts`；`Capture(RunState)` 一次拍全，`Capture(Actor)` 保留为只带角色字段的兼容入口。
+- `RunCarry.Rebuild` 接收每节当前/最大 HP；身体节不再按本关 `segmentHp` 统一回满。
+- `LevelBuilder.Create(..., RunCarry)` 重建蛇头 `MaxHp/Hp`、身体节当前/最大 HP 与装备、武器 id、`RunGold`、`ExtraActionTurns`、`ItemCounts`；按 `ItemCounts` 调 `RunState.RecomputeItemBonus` 后把 `ItemAttackBonus` 加回 `Player.Attack`。
+- `CombatSession.TryAdvance` / `LoadIndex` 与 `CombatSimulator` 改用完整快照；商店扣金币时同步写回 `RunState.RunGold`。
+- `ItemKind.Attack`、`items.json` 的 `item.favicon`（`kind=attack`、`amount=3`、`iconKey=sprites.item_favicon`）、`items.csv`、`ui.csv` 中英文案、`keys.json` 登记；A1 在 `(2,2)` 放一个测试道具。
+- `PlayerPhase.ApplyItem` 对 Attack：`AddItem`、`Player.Attack += amount`、`ItemAttackBonus += amount`。
+
+### 57.2 新增检查（8 条，总数 135 → 143）
+
+```
+  PASS carry.head-hp-and-max-preserved
+  PASS carry.segment-hp-preserved
+  PASS carry.segment-max-hp-preserved
+  PASS carry.equipment-preserved
+  PASS carry.weapon-preserved
+  PASS carry.gold-and-extra-actions-preserved
+  PASS item.attack-adds-three
+  PASS carry.item-counts-and-attack-preserved
+SELFTEST PASSED 143
+```
+
+- `carry.segment-hp-preserved` 用 4.5/6 两个受伤节，重建后仍小于各自最大 HP，专抓「下一关回满」。
+- `carry.segment-max-hp-preserved` 用 7/11 两个非本关 `segmentHp=8` 的上限，防止统一用关卡配置覆盖。
+- `item.attack-adds-three` 用真实移动拾取两枚 `item.favicon`，断言 2→5→8、`ItemAttackBonus` 3→6。
+- `carry.item-counts-and-attack-preserved` 与不带快照的首关对比，断言新关 `Player.Attack` 正好多 6。
+
+### 57.3 反验
+
+每条新检查都做了「改坏 → 报错 → 改回 → 通过」：
+
+| 检查 | 改坏点 | 结果 |
+|---|---|---|
+| carry.head-hp-and-max-preserved | `LevelBuilder` 的 `playerMaxHp` 固定用 `combat.PlayerHp` | FAIL 点名该检查 |
+| carry.segment-hp-preserved | `Rebuild` 的 `hp` 固定取 `maxHp` | 同上 |
+| carry.segment-max-hp-preserved | `Rebuild` 的 `maxHp` 固定取 `fallbackSegmentHp` | 同上 |
+| carry.equipment-preserved | `Rebuild` 的 `equipmentId` 固定 null | 同上 |
+| carry.weapon-preserved | `LevelBuilder` 的 `weaponId` 固定用 `combat.PlayerWeapon` | 同上 |
+| carry.gold-and-extra-actions-preserved | `RunGold=0`、`RestoreExtraActions(0)` | 同上 |
+| item.attack-adds-three | 删掉 `Player.Attack += def.Amount` | 同上 |
+| carry.item-counts-and-attack-preserved | 不恢复 `ItemCounts`、不加 `ItemAttackBonus` | 同上 |
+
+临时改坏脚本跑完自动恢复源文件；恢复后 `SELFTEST PASSED 143`，`git diff` 无残留。
+
+### 57.4 全量验收
+
+```
+dotnet build Rougelike.sln -v q --nologo
+    11 个警告
+    0 个错误
+
+dotnet build tools/ModelHarness/ModelHarness.csproj -v q --nologo
+已成功生成。 0 个警告 0 个错误
+
+.\tools\run-game.ps1 --check
+TUNING OK (7 tables, 15 rows)
+check: 92 ui keys, languages: zh, en
+CHECK OK
+
+.\tools\run-game.ps1 --selftest
+SELFTEST PASSED 143
+
+cmd /c tools\test-checks.cmd
+TEST-CHECKS OK (19 cases)
+```
+
+模拟前后对比（`--simulate --runs 10`，同种子 12345..12354，两次逐字一致）：
+
+```
+before:
+  avg levels: 7.00 / 10   max level: 7
+  skill skill.move: 840
+  skill skill.charge: 370
+  avg kills: 13.00   avg turns: 133.00
+  deaths: 10   total kills: 130
+
+after:
+  avg levels: 7.00 / 10   max level: 7
+  skill skill.move: 840
+  skill skill.charge: 380
+  avg kills: 13.00   avg turns: 136.00
+  deaths: 10   total kills: 130
+```
+
+差异来自跨关完整携带（香蕉剩余回合/受伤身体节等进入下一关）；A1 额外攻击徽章也已进图，模拟可能变，属预期。
+
+Unity：`dotnet build Rougelike.sln` 0 error；batchmode 脚本编译日志无 `error CS` / `Compilation failed`；`.\tools\run-game.ps1 --shot board out\carry-board.png` → `SHOT OK ... screen=board`。
+
+### 57.5 文件
+
+- Model：`Assets/Model/Actors/RunCarry.cs`、`Actor.cs`、`Segment.cs`、`Runs/RunState.cs`、`Levels/LevelBuilder.cs`、`Levels/PlayerPhase.cs`、`Runs/CombatSimulator.cs`、`Items/ItemDef.cs`、`Shop/Shop.cs`。
+- 接线：`Assets/Game/CombatSession.cs`、`Assets/Editor/ShotTool.cs`。
+- 内容：`Content/data/items.json`、`Content/data/levels.json`、`Content/data/tuning/items.csv`、`Content/i18n/ui.csv`、`Content/keys.json`。
+- 检查：`tools/ModelHarness/Tests/CarryTests.cs`（8 条）、`SessionTests.cs` / `LevelTests.cs` / `ProgressionTests.cs` 更新，`SelfTest.cs` 注册。
+- 工具：`tools/lib/tuning-common.ps1`（items.kind 允许 attack）。
+- 证据：`out/carry-board.png`、`out/baseline-sim-1.txt`、`out/after-sim-1.txt`。
+- 未做：HUD 图标、开局房间、武器/装备/角色数值。

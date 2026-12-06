@@ -114,6 +114,23 @@
 - 玩家子弹 10 格/回合，敌方子弹 1 格/回合；玩家武器在玩家阶段结束、怪物阶段之前自动开火。
 - 战斗事件（`Attack` / `Hit` / `Death` / `ShotFired`）驱动表现层，Model 不感知动画时长。
 
+## 跨关携带（完整角色状态）
+
+进入下一关时由纯 Model 的 `Assets/Model/Actors/RunCarry.cs` 拍完整快照，`LevelBuilder.Create(..., RunCarry)` 逐项重建：
+
+| 字段 | 说明 |
+|---|---|
+| `MaxHp` / `Hp` | 蛇头最大与当前 HP（float） |
+| `BodyLength` / `SegmentHp` / `SegmentMaxHp` / `Equipment` | 身体节数量、每节当前/最大 HP 与装备 |
+| `WeaponId` | 当前武器 id |
+| `RunGold` | 局内累计金币 |
+| `ExtraActionTurns` | 香蕉剩余回合 |
+| `ItemCounts` | 道具 id → 数量（按 id 稳定排序，只读公开） |
+
+- 下一关**不再把身体节回满**，也不清空金币/香蕉/道具；`LevelBuilder.Create` 按快照重建全部字段。
+- 首关 `_carry == null` 用关卡配置；`CombatSession.TryAdvance` 与 `CombatSimulator` 都用 `RunCarry.Capture(RunState)`。
+- 攻击道具（`kind=attack`）拾取时 `Player.Attack += amount`，同时累计 `RunState.ItemAttackBonus`；新关卡按 `ItemCounts` 用 `RecomputeItemBonus` 重算并加回 `Player.Attack`。
+
 ## 验证命令
 
 ```powershell

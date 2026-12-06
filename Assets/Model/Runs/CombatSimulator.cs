@@ -56,8 +56,9 @@ public int MaxLevel;
     {
         /// <summary>
         /// 跑 runs 局，每局按章节顺序逐关推进，每关最多 maxTurnsPerLevel 个回合。
-        /// 自动玩家每回合沿最短路径走向最近的敌人；清层后把 HP/长度/装备带到下一关，
-        /// 金币只用于自动买小治疗。全过程无渲染、无输入，供 --simulate 做平衡回归。
+        /// 自动玩家每回合沿最短路径走向最近的敌人；清层后把完整 RunCarry（HP/身节/
+        /// 装备/武器/金币/香蕉/道具）带到下一关，金币只用于自动买小治疗。
+        /// 全过程无渲染、无输入，供 --simulate 做平衡回归。
         /// </summary>
         public static CombatSimReport Run(ContentBundle content, int seedBase, int runs, int maxTurnsPerLevel = 800)
         {
@@ -73,17 +74,15 @@ public int MaxLevel;
                 var levels = 0;
                 var kills = 0;
                 var turns = 0;
-                var gold = 0;
                 var died = false;
                 RunCarry carry = null;
 
                 for (var index = 0; index < order.Count; index++)
                 {
                     if (!content.Levels.TryGet(order[index].Level, out var level)) break;
-                    // 与 CombatSession 一致：清层后把蛇头 HP、总长度与各节装备带到下一关。
-                    var run = LevelBuilder.Create(level, content.Config, content.Weapons, seed + index, carry?.Hp ?? -1f,
-                        content.Equipment, content.Items, content.Units,
-                        carry?.BodyLength ?? -1, carry?.Equipment);
+                    // 与 CombatSession 一致：把完整跨关快照带进下一关；首关 carry 为 null。
+                    var run = LevelBuilder.Create(level, content.Config, content.Weapons, seed + index,
+                        content.Equipment, content.Items, content.Units, carry);
                     var engine = new TurnEngine(run);
                     var guard = 0;
 
@@ -106,15 +105,14 @@ public int MaxLevel;
                     if (run.Status == RunStatus.Cleared)
                     {
                         levels++;
-                        gold += run.RunGold;
-                        carry = RunCarry.Capture(run.Player);
-                        // 模拟器用金币回血：HP 也是快照的一部分，逐次重建快照，
-                        // 保证“带到下一关的东西”只有一个来源。
-                        while (gold >= Shop.HealSmallPrice && carry.Hp < run.Player.MaxHp)
+                        carry = RunCarry.Capture(run);
+                        // 模拟器用金币回血：金币与 HP 都写回同一份快照，
+                        // 保证“带到下一关的东西”只有一个来源，也不会重复累计金币。
+                        while (carry.RunGold >= Shop.HealSmallPrice && carry.Hp < carry.MaxHp)
                         {
-                            gold -= Shop.HealSmallPrice;
-                            carry = new RunCarry(Math.Min(run.Player.MaxHp, carry.Hp + Shop.HealSmallAmount),
-                                carry.BodyLength, carry.Equipment);
+                            carry = carry
+                                .WithHp(Math.Min(carry.MaxHp, carry.Hp + Shop.HealSmallAmount))
+                                .WithRunGold(carry.RunGold - Shop.HealSmallPrice);
                         }
                         continue;
                     }

@@ -40,6 +40,11 @@
                                          "id":  "item.banana",
                                          "x":  5,
                                          "y":  6
+                                     },
+                                     {
+                                         "id":  "item.favicon",
+                                         "x":  2,
+                                         "y":  2
                                      }
                                  ]
                    },

@@ -25,7 +25,13 @@ namespace Rougelike.ModelHarness
                 var carry = RunCarry.Capture(player);
 
                 if (carry.Hp != 12) return $"hp {carry.Hp}, expected 12";
+                if (carry.MaxHp != 12) return $"max hp {carry.MaxHp}, expected 12";
                 if (carry.BodyLength != 4) return $"body length {carry.BodyLength}, expected 4 (head + 3 segments)";
+                if (carry.SegmentHp.Count != 3) return $"segment hp count {carry.SegmentHp.Count}, expected 3";
+                if (carry.SegmentMaxHp.Count != 3) return $"segment max hp count {carry.SegmentMaxHp.Count}, expected 3";
+                if (carry.SegmentHp[0] != 10 || carry.SegmentMaxHp[0] != 10)
+                    return $"segment 0 hp {carry.SegmentHp[0]}/{carry.SegmentMaxHp[0]}, expected 10/10";
+                if (carry.WeaponId != null) return $"weapon id '{carry.WeaponId}', expected null";
                 if (carry.Equipment.Count != 3) return $"equipment count {carry.Equipment.Count}, expected 3";
                 if (carry.Equipment[0] != "eq_spikes")
                     return $"segment 0 equipment '{carry.Equipment[0]}', expected eq_spikes";
@@ -116,8 +122,8 @@ namespace Rougelike.ModelHarness
                     PlayerY = 1
                 };
                 var carry = new RunCarry(12, 6, new[] { "eq_spikes", null, "eq_plate" });
-                var run = LevelBuilder.Create(walled, content.Config, content.Weapons, 1, carry.Hp,
-                    content.Equipment, content.Items, content.Units, carry.BodyLength, carry.Equipment);
+                var run = LevelBuilder.Create(walled, content.Config, content.Weapons, 1,
+                    content.Equipment, content.Items, content.Units, carry);
                 if (run.Player.Body.Count != 5) return $"walled body count {run.Player.Body.Count}, expected 5";
                 foreach (var segment in run.Player.Body.Segments)
                     if (!run.Board.IsOpen(segment.Position))
@@ -151,8 +157,8 @@ namespace Rougelike.ModelHarness
                     PlayerY = 1
                 };
                 var edgeCarry = new RunCarry(9, 5, null);
-                var edgeRun = LevelBuilder.Create(edge, content.Config, content.Weapons, 1, edgeCarry.Hp,
-                    content.Equipment, content.Items, content.Units, edgeCarry.BodyLength, edgeCarry.Equipment);
+                var edgeRun = LevelBuilder.Create(edge, content.Config, content.Weapons, 1,
+                    content.Equipment, content.Items, content.Units, edgeCarry);
                 if (edgeRun.Player.Body.Count != 4) return $"edge body count {edgeRun.Player.Body.Count}, expected 4";
                 foreach (var segment in edgeRun.Player.Body.Segments)
                     if (!edgeRun.Board.IsOpen(segment.Position))

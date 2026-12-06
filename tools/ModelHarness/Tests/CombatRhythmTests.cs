@@ -81,7 +81,7 @@ namespace Rougelike.ModelHarness
                     PlayerY = 2
                 };
                 level.Enemies.Add(new EnemySpawn { X = 5, Y = 2, UnitId = "unit_sword" });
-                var run = LevelBuilder.Create(level, content.Config, content.Weapons, 1, -1,
+                var run = LevelBuilder.Create(level, content.Config, content.Weapons, 1,
                     content.Equipment, content.Items, content.Units);
                 var enemy = run.Enemies[0];
                 if (Math.Abs(enemy.MoveSpeed - 0.5) > 0.0001)

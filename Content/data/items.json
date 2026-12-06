@@ -20,6 +20,14 @@
       "descKey": "item.strawberry.desc",
       "kind": "grow",
       "amount": 1
+    },
+    {
+      "id": "item.favicon",
+      "nameKey": "item.favicon.name",
+      "descKey": "item.favicon.desc",
+      "kind": "attack",
+      "amount": 3,
+      "iconKey": "sprites.item_favicon"
     }
   ]
 }

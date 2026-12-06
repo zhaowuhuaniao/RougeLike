@@ -76,6 +76,7 @@
 | 2026-12-05 | 回合流程统一为**五阶段**：开始 → 玩家 → 怪物 → 环境 → 结算与回合结束；行动点重置属于开始阶段。 | Model 按五阶段推进；旧的「两段式」「三阶段蓄力（E0/E1/E2）」「500 格/秒」「出手后立刻续蓄力」全部作废，细则见下。 |
 | 2026-12-06 | **撞墙与撞自己都不会死**：撞墙＝原地不动（**不扣行动点、不推进回合**）；蛇头可以走回自己身上（身体节允许重叠）。 | `TurnEngine.TryPlayerAction` 撞墙直接返回、不调 `ConsumeAction`；`Move()` 在 `!Resolved` 时只做死亡/清层/传送门收尾。~~「撞墙/撞自己即死」~~ 是贪吃蛇原型遗留写法，作废。 |
 | 2026-12-06 | **移除身体节每回合自动回血**：结算与回合结束阶段不再调用 `SnakeBody.Regenerate`；`CombatConfig.RegenPerTurn`、`game.json` 的 `combat.regenPerTurn`、`global.csv` 的 `regenPerTurn` 列一并删除。后续回血改由**道具效果**提供（本轮不新增回血道具）。 | 用 `body.no-auto-regen` 与 `body.regen-only-by-effect` 两条无窗口检查守住：受伤后经过完整结算阶段 HP 不涨，且规则层不得重新出现自动回血字段。 |
+| 2026-12-06 | **跨关携带升级为完整角色状态**：蛇头当前/最大 HP、身体节数量与每节当前/最大 HP、每节装备、当前武器 id、局内金币、香蕉剩余回合、道具数量。 | `RunCarry` 承载全量快照，`LevelBuilder.Create` 逐项重建；身体节不再回满，金币/香蕉/道具不清空；攻击道具 `item.favicon`（kind=attack、+3）用于验证跨关攻击加成。 |
 
 ### 回合五阶段（2026-12-05 统一口径）
 
@@ -112,6 +113,14 @@
 > 这三条**覆盖**了「取消回合结束时的自动索敌开火」：那条只对近战成立，远程改为**玩家阶段结束**自动发射。
 > R2 的「发射方向＝蛇身两侧」已经定案，见 `combat-bullets.md` §7。
 > ~~R3 已确认为真·实时，架构上要引入时间~~ —— 2026-12-05 作废：不引入真实时间，玩家子弹按格推进（10 格/回合）。
+
+### 跨关携带（2026-12-06 升级为完整状态）
+
+- 过关快照由纯 Model 的 `RunCarry` 承载：蛇头 `MaxHp/Hp`、总长度、每节当前/最大 HP 与装备、当前武器 id、局内金币 `RunGold`、香蕉剩余回合 `ExtraActionTurns`、道具数量 `ItemCounts`。
+- `CombatSession.TryAdvance` 与 `CombatSimulator` 用 `RunCarry.Capture(RunState)` 拍快照；首关 `_carry == null`，全部沿用关卡配置。
+- `LevelBuilder.Create(..., carry)` 逐项重建：蛇头当前/最大 HP、每节当前/最大 HP 与装备、武器 id、金币、香蕉回合、道具数量，并按 `ItemCounts` 重算 `ItemAttackBonus` 后加回 `Player.Attack`。
+- 本关配置的 `segmentHp` 只用于首关和本关新增身体节；跨关的受伤节保持原血量，**不再回满**。
+- 新增测试道具 `item.favicon`：`kind=attack`、`amount=3`，A1 地图放置一个，用于验证攻击 +3 可叠加与跨关保留。
 
 ## 建议（待试玩确认）
 

@@ -39,7 +39,7 @@ namespace Rougelike.Model
         /// <summary>本关生效的战斗数值，可能已叠加局外成长；为空时各读取点按默认值兜底。</summary>
         public CombatConfig Combat { get; }
 
-        /// <summary>本关获得的金币；CombatSession 会把它同步进 RunStats。</summary>
+        /// <summary>本局累计获得的金币；跨关时写入 RunCarry，下一关从快照恢复后继续累加。</summary>
         public int RunGold { get; set; }
         /// <summary>玩家当前武器；本局内不换武器，冷却记在 WeaponState 上。</summary>
         public WeaponState PlayerWeapon { get; }
@@ -63,6 +63,73 @@ public List<Pickup> Pickups { get; } = new List<Pickup>();
 
         /// <summary>本局中每一种行为技能被选择的次数。</summary>
         public Dictionary<string, int> SkillUses { get; } = new Dictionary<string, int>();
+
+        /// <summary>已获得道具的 id → 数量；按 id 稳定排序，跨关时原样带进下一关。</summary>
+        private readonly SortedDictionary<string, int> _itemCounts =
+            new SortedDictionary<string, int>(StringComparer.Ordinal);
+
+        /// <summary>道具数量的只读视图；外部只能通过 <see cref="AddItem"/> 增加。</summary>
+        public IReadOnlyDictionary<string, int> ItemCounts => _itemCounts;
+
+        /// <summary>
+        /// 已获得攻击道具提供的攻击加成总和（kind=attack 的 amount × 数量）。
+        /// 拾取时即时累加；跨关重建时用 <see cref="RecomputeItemBonus"/> 从 ItemCounts 重算。
+        /// </summary>
+        public int ItemAttackBonus { get; private set; }
+
+        /// <summary>登记一件拾取到的道具；空 id 忽略，同一 id 数量 +1。</summary>
+        public void AddItem(string itemId)
+        {
+            if (string.IsNullOrEmpty(itemId)) return;
+            _itemCounts.TryGetValue(itemId, out var count);
+            _itemCounts[itemId] = count + 1;
+        }
+
+        /// <summary>查询某件道具的累计数量；没有时返回 0。</summary>
+        public int ItemCount(string itemId)
+        {
+            if (string.IsNullOrEmpty(itemId)) return 0;
+            return _itemCounts.TryGetValue(itemId, out var count) ? count : 0;
+        }
+
+        /// <summary>累加一次攻击道具加成；非正数忽略，避免回退时把加成扣成负数。</summary>
+        public void AddItemAttackBonus(int amount)
+        {
+            if (amount > 0) ItemAttackBonus += amount;
+        }
+
+        /// <summary>用跨关快照替换道具数量；只保留正数，重建时先清空再整体覆盖。</summary>
+        public void RestoreItemCounts(IReadOnlyDictionary<string, int> counts)
+        {
+            _itemCounts.Clear();
+            if (counts == null) return;
+            foreach (var pair in counts)
+            {
+                if (string.IsNullOrEmpty(pair.Key) || pair.Value <= 0) continue;
+                _itemCounts[pair.Key] = pair.Value;
+            }
+        }
+
+        /// <summary>
+        /// 按当前 ItemCounts 重算攻击道具加成；道具表缺失时清零。
+        /// 新关卡重建后调用，保证攻击加成不会因为换关而丢失。
+        /// </summary>
+        public void RecomputeItemBonus(ItemDatabase items)
+        {
+            ItemAttackBonus = 0;
+            if (items == null) return;
+            foreach (var pair in _itemCounts)
+            {
+                if (pair.Value <= 0 || !items.TryGet(pair.Key, out var def)) continue;
+                if (def.Kind == ItemKind.Attack) ItemAttackBonus += def.Amount * pair.Value;
+            }
+        }
+
+        /// <summary>用本局已挂载的 ItemDatabase 重算攻击道具加成；没有道具表时清零。</summary>
+        public void RecomputeItemBonus()
+        {
+            RecomputeItemBonus(Items);
+        }
 
         /// <summary>传送门所在的格子，清空本关后开启。</summary>
         public Cell? Portal { get; private set; }
@@ -99,6 +166,12 @@ public List<Pickup> Pickups { get; } = new List<Pickup>();
         public void GrantExtraActions(int turns)
         {
             if (turns > ExtraActionTurns) ExtraActionTurns = turns;
+        }
+
+        /// <summary>用跨关快照恢复香蕉剩余回合；新关卡初始化时调用，负数按 0 处理。</summary>
+        public void RestoreExtraActions(int turns)
+        {
+            ExtraActionTurns = Math.Max(0, turns);
         }
 
         /// <summary>每回合开始时调用：重置行动点，并让增益减少一回合。</summary>

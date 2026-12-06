@@ -77,6 +77,9 @@ private static void ShopTests()
                 var shop = Shop.CreateDefault();
                 if (!shop.TryBuy("heal_small", run, stats, out var error)) return error;
                 if (stats.RunGold != 15) return $"gold {stats.RunGold}";
+                // 局内金币必须写回 RunState，否则下次 Move 会把花掉的钱“补回来”，
+                // 跨关携带也会带走未扣除的旧值。
+                if (run.RunGold != 15) return $"run gold {run.RunGold}";
                 return run.Player.Hp == 9 ? null : $"hp {run.Player.Hp}";
             });
 

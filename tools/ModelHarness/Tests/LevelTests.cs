@@ -162,9 +162,14 @@ private static void ItemTests()
                 if (!content.Items.TryGet("item.banana", out var banana)) return "banana missing";
                 if (banana.Kind != ItemKind.ExtraAction || banana.DurationTurns != 5) return "banana is not 5 turns";
                 if (!content.Items.TryGet("item.strawberry", out var strawberry)) return "strawberry missing";
-                return strawberry.Kind == ItemKind.GrowBody && strawberry.Amount == 1
+                if (strawberry.Kind != ItemKind.GrowBody || strawberry.Amount != 1)
+                    return "strawberry is not grow 1";
+                if (!content.Items.TryGet("item.favicon", out var favicon)) return "favicon missing";
+                if (favicon.Kind != ItemKind.Attack || favicon.Amount != 3)
+                    return "favicon is not attack 3";
+                return favicon.IconKey == "sprites.item_favicon"
                     ? null
-                    : "strawberry is not grow 1";
+                    : $"favicon iconKey '{favicon.IconKey}'";
             });
 
             Check("pickup.apple-heals-five", () =>
@@ -257,7 +262,11 @@ private static void ItemPlacementTests()
                 if (content == null) return error;
                 if (!content.Levels.TryGet("A1", out var level)) return "A1 missing";
                 if (level.Items.Count == 0) return "A1 has no item spawns";
-                var run = LevelBuilder.Create(level, content.Config, content.Weapons, 1, -1, content.Equipment, content.Items);
+                var hasFavicon = false;
+                foreach (var spawn in level.Items)
+                    if (spawn.ItemId == "item.favicon") hasFavicon = true;
+                if (!hasFavicon) return "A1 has no item.favicon test spawn";
+                var run = LevelBuilder.Create(level, content.Config, content.Weapons, 1, content.Equipment, content.Items);
                 return run.Pickups.Count == level.Items.Count ? null : $"pickups {run.Pickups.Count} vs spawns {level.Items.Count}";
             });
 
@@ -341,7 +350,7 @@ private static void BossTests()
                 if (level.Enemies.Count == 0) return "A5 has no enemies";
                 if (level.Enemies[0].UnitId != "unit_boss_a5") return "A5 boss unit mismatch";
                 if (!content.Units.TryGet("unit_boss_a5", out var unit) || unit.Size != 2) return "A5 boss unit is not 2x2";
-                var run = LevelBuilder.Create(level, content.Config, content.Weapons, 1, -1, content.Equipment, content.Items, content.Units);
+                var run = LevelBuilder.Create(level, content.Config, content.Weapons, 1, content.Equipment, content.Items, content.Units);
                 var boss = run.Enemies[0];
                 if (boss.Size != 2) return $"built size {boss.Size}";
                 return boss.Hp == content.Config.Combat.BossHp ? null : $"boss hp {boss.Hp}";

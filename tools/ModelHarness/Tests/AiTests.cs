@@ -133,7 +133,7 @@ private static void AiTests()
                 var content = ContentBundle.Load(_contentRootForTests, out var error);
                 if (content == null) return error;
                 if (!content.Levels.TryGet("A5", out var level)) return "A5 missing";
-                var run = LevelBuilder.Create(level, content.Config, content.Weapons, 1, -1,
+                var run = LevelBuilder.Create(level, content.Config, content.Weapons, 1,
                     content.Equipment, content.Items, content.Units);
                 var boss = run.Enemies[0];
                 if (boss.Behavior == null) return "boss has no behavior tree";
@@ -145,9 +145,9 @@ private static void AiTests()
                 var content = ContentBundle.Load(_contentRootForTests, out var error);
                 if (content == null) return error;
                 if (!content.Levels.TryGet("A5", out var level)) return "A5 missing";
-                var withTree = LevelBuilder.Create(level, content.Config, content.Weapons, 1, -1,
+                var withTree = LevelBuilder.Create(level, content.Config, content.Weapons, 1,
                     content.Equipment, content.Items, content.Units);
-                var legacy = LevelBuilder.Create(level, content.Config, content.Weapons, 1, -1,
+                var legacy = LevelBuilder.Create(level, content.Config, content.Weapons, 1,
                     content.Equipment, content.Items, content.Units);
                 var withTreeBoss = withTree.Enemies[0];
                 var legacyBoss = legacy.Enemies[0];

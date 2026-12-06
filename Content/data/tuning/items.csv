@@ -2,3 +2,4 @@
 item.apple,item.apple.name,item.apple.desc,,heal,5,
 item.banana,item.banana.name,item.banana.desc,,extraAction,,5
 item.strawberry,item.strawberry.name,item.strawberry.desc,,grow,1,
+item.favicon,item.favicon.name,item.favicon.desc,,attack,3,
