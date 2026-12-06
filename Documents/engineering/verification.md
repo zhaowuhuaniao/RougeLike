@@ -2356,3 +2356,51 @@ Unity：`dotnet build Rougelike.sln` 0 error；batchmode 脚本编译日志无 `
 - 工具：`tools/lib/tuning-common.ps1`（items.kind 允许 attack）。
 - 证据：`out/carry-board.png`、`out/baseline-sim-1.txt`、`out/after-sim-1.txt`。
 - 未做：HUD 图标、开局房间、武器/装备/角色数值。
+
+## 58. 即时消耗品不进入道具库存（2026-12-06）
+
+### 58.1 语义
+
+- 只有 `ItemKind.Attack`（永久道具）写入 `RunState.ItemCounts` 并计入 `ItemAttackBonus`。
+- `Heal` / `ExtraAction` / `GrowBody` 仍然生效，但**不进入** `ItemCounts`；苹果/香蕉/草莓被吃掉后不会永久留在库存或 HUD。
+- 只改 `PlayerPhase.ApplyItem`；HUD 的库存展示沿用已有数据，不做额外改动。
+
+### 58.2 新增检查
+
+`item.consumables-not-in-inventory`：一次连续拾取苹果、香蕉、草莓、攻击徽章，断言
+
+- 苹果/香蕉/草莓 `ItemCount == 0`；
+- 攻击徽章 `ItemCount == 1`、`ItemAttackBonus == 3`、`Player.Attack` 增加 3；
+- 苹果回血、香蕉额外行动、草莓长身体仍然生效。
+
+```
+  PASS item.consumables-not-in-inventory
+SELFTEST PASSED 144
+```
+
+### 58.3 反验
+
+把 `_run.AddItem(def.Id);` 加回 `ItemKind.Heal` 分支 → `item.consumables-not-in-inventory` FAIL；恢复后 `SELFTEST PASSED 144`。`ExtraAction` / `GrowBody` 分支同样由该检查的计数断言覆盖。
+
+### 58.4 全量验收
+
+```
+.\tools\run-game.ps1 --check
+TUNING OK (7 tables, 15 rows)
+check: 104 ui keys, languages: zh, en
+CHECK OK
+
+.\tools\run-game.ps1 --selftest
+SELFTEST PASSED 144
+
+.\tools\run-game.ps1 --simulate --runs 10（两次）
+avg levels 7.00 / 10、max level 7、avg kills 13.00、avg turns 136.00、deaths 10、total kills 130；两次逐字一致，与 §57 记录的 136 一致（模拟不拾取攻击徽章，消耗品库存变化不影响战斗数值）。
+```
+
+### 58.5 文件
+
+- `Assets/Model/Levels/PlayerPhase.cs`：Heal / ExtraAction / GrowBody 分支移除 `AddItem`；仅 Attack 保留。
+- `tools/ModelHarness/Tests/CarryTests.cs`：新增 1 条检查。
+- `AGENTS.md`、`Documents/gdd/concept.md`：明确 `ItemCounts` 只记永久攻击道具。
+- `Documents/engineering/verification.md`：本节。
+- 未动 HUD。

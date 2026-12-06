@@ -125,11 +125,12 @@
 | `WeaponId` | 当前武器 id |
 | `RunGold` | 局内累计金币 |
 | `ExtraActionTurns` | 香蕉剩余回合 |
-| `ItemCounts` | 道具 id → 数量（按 id 稳定排序，只读公开） |
+| `ItemCounts` | 永久道具 id → 数量（当前仅攻击道具；按 id 稳定排序，只读公开） |
 
 - 下一关**不再把身体节回满**，也不清空金币/香蕉/道具；`LevelBuilder.Create` 按快照重建全部字段。
 - 首关 `_carry == null` 用关卡配置；`CombatSession.TryAdvance` 与 `CombatSimulator` 都用 `RunCarry.Capture(RunState)`。
 - 攻击道具（`kind=attack`）拾取时 `Player.Attack += amount`，同时累计 `RunState.ItemAttackBonus`；新关卡按 `ItemCounts` 用 `RecomputeItemBonus` 重算并加回 `Player.Attack`。
+- 回血/额外行动/长身体是**即时消耗品**：生效后不写入 `ItemCounts`；只有永久攻击道具进入库存并跨关携带。
 
 ## 验证命令
 

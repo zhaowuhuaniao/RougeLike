@@ -125,6 +125,62 @@ namespace Rougelike.ModelHarness
                 return run.Pickups.Count == 0 ? null : $"pickups left {run.Pickups.Count}";
             });
 
+            Check("item.consumables-not-in-inventory", () =>
+            {
+                var content = LoadCarryContent();
+                if (content == null) return "content load failed";
+
+                // 苹果/香蕉/草莓是即时消耗品：照样生效，但不应留在 ItemCounts 里；
+                // 同一串拾取里放一枚永久攻击道具，用来确认它仍然计数。
+                // 这里单独造一个带身体节的 RunState，保证草莓有尾巴可长。
+                var board = new Board(16, 9);
+                var body = new SnakeBody(new[] { new Segment(new Cell(1, 4), Direction.Right, 8f) });
+                var player = new Actor("player", ActorKind.Player, new Cell(2, 4), 22f, 2f, 0f,
+                    body, Direction.Right, 26f);
+                var enemy = new Actor("enemy", ActorKind.Enemy, new Cell(15, 8), 6, 0, 0);
+                var run = new RunState(board, player, new[] { enemy }, 1, new CombatConfig
+                {
+                    PlayerHp = 26f,
+                    PlayerMove = 1f,
+                    SegmentHp = 8f,
+                    BodyLength = 2f
+                }, null)
+                {
+                    Items = content.Items
+                };
+                run.Pickups.Add(new Pickup("item.apple", new Cell(3, 4)));
+                run.Pickups.Add(new Pickup("item.banana", new Cell(4, 4)));
+                run.Pickups.Add(new Pickup("item.strawberry", new Cell(5, 4)));
+                run.Pickups.Add(new Pickup("item.favicon", new Cell(6, 4)));
+                run.BeginTurn();
+
+                var engine = new TurnEngine(run);
+                var bodyBefore = run.Player.Body?.Count ?? 0;
+                var attackBefore = run.Player.Attack;
+
+                engine.Move(Direction.Right); // 苹果：回血
+                engine.Move(Direction.Right); // 香蕉：额外行动
+                engine.Move(Direction.Right); // 草莓：长身体
+                engine.Move(Direction.Right); // 攻击徽章：永久计数
+
+                if (run.ItemCount("item.apple") != 0) return $"apple counted as {run.ItemCount("item.apple")}";
+                if (run.ItemCount("item.banana") != 0) return $"banana counted as {run.ItemCount("item.banana")}";
+                if (run.ItemCount("item.strawberry") != 0)
+                    return $"strawberry counted as {run.ItemCount("item.strawberry")}";
+                if (run.ItemCount("item.favicon") != 1)
+                    return $"favicon count {run.ItemCount("item.favicon")}, expected 1";
+                if (run.ItemAttackBonus != 3) return $"item attack bonus {run.ItemAttackBonus}, expected 3";
+                if (run.Player.Attack != attackBefore + 3f)
+                    return $"attack {run.Player.Attack}, expected {attackBefore + 3f}";
+
+                // 即时效果不能被“只改库存”顺手弄丢。
+                if (run.Player.Hp != 26f) return $"hp {run.Player.Hp}, expected 26 after apple";
+                if (run.ExtraActionTurns <= 0) return "banana buff did not apply";
+                if ((run.Player.Body?.Count ?? 0) != bodyBefore + 1)
+                    return $"body count {run.Player.Body?.Count ?? 0}, expected {bodyBefore + 1} after strawberry";
+                return run.Pickups.Count == 0 ? null : $"pickups left {run.Pickups.Count}";
+            });
+
             Check("carry.item-counts-and-attack-preserved", () =>
             {
                 var content = LoadCarryContent();

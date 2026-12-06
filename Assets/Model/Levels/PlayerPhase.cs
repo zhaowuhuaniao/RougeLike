@@ -95,8 +95,8 @@ namespace Rougelike.Model
         /// <summary>
         /// 按道具类型生效：回血、额外行动、长身体、攻击加成。返回 false 表示未生效
         /// （未知类型或数据缺失），调用方据此保留道具，不静默吞掉。
-        /// 成功拾取都会登记进 RunState.ItemCounts，跨关时原样带走；
-        /// 攻击道具同时把 amount 加到玩家攻击与 ItemAttackBonus 上。
+        /// 回血/额外行动/长身体是即时消耗品，生效后不进入 ItemCounts；
+        /// 只有永久攻击道具会登记数量，并在跨关时按 ItemCounts 重新加回攻击。
         /// </summary>
         private bool ApplyItem(Pickup pickup)
         {
@@ -105,16 +105,12 @@ namespace Rougelike.Model
             {
                 case ItemKind.Heal:
                     _run.Player.Heal(def.Amount);
-                    _run.AddItem(def.Id);
                     return true;
                 case ItemKind.ExtraAction:
                     _run.GrantExtraActions(def.DurationTurns);
-                    _run.AddItem(def.Id);
                     return true;
                 case ItemKind.GrowBody:
-                    if (!GrowBody(def.Amount)) return false;
-                    _run.AddItem(def.Id);
-                    return true;
+                    return GrowBody(def.Amount);
                 case ItemKind.Attack:
                     // 攻击道具是永久加成：数量记在 RunState，换关时用 ItemCounts 重算并加回。
                     _run.AddItem(def.Id);

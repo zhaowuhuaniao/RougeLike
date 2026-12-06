@@ -116,9 +116,10 @@
 
 ### 跨关携带（2026-12-06 升级为完整状态）
 
-- 过关快照由纯 Model 的 `RunCarry` 承载：蛇头 `MaxHp/Hp`、总长度、每节当前/最大 HP 与装备、当前武器 id、局内金币 `RunGold`、香蕉剩余回合 `ExtraActionTurns`、道具数量 `ItemCounts`。
+- 过关快照由纯 Model 的 `RunCarry` 承载：蛇头 `MaxHp/Hp`、总长度、每节当前/最大 HP 与装备、当前武器 id、局内金币 `RunGold`、香蕉剩余回合 `ExtraActionTurns`、永久道具数量 `ItemCounts`。
 - `CombatSession.TryAdvance` 与 `CombatSimulator` 用 `RunCarry.Capture(RunState)` 拍快照；首关 `_carry == null`，全部沿用关卡配置。
-- `LevelBuilder.Create(..., carry)` 逐项重建：蛇头当前/最大 HP、每节当前/最大 HP 与装备、武器 id、金币、香蕉回合、道具数量，并按 `ItemCounts` 重算 `ItemAttackBonus` 后加回 `Player.Attack`。
+- `LevelBuilder.Create(..., carry)` 逐项重建：蛇头当前/最大 HP、每节当前/最大 HP 与装备、武器 id、金币、香蕉回合、永久道具数量，并按 `ItemCounts` 重算 `ItemAttackBonus` 后加回 `Player.Attack`。
+- **`ItemCounts` 只记录永久攻击道具**；回血/额外行动/长身体是即时消耗品，生效后不进入库存，避免吃掉的苹果/香蕉永久留在 HUD。
 - 本关配置的 `segmentHp` 只用于首关和本关新增身体节；跨关的受伤节保持原血量，**不再回满**。
 - 新增测试道具 `item.favicon`：`kind=attack`、`amount=3`，A1 地图放置一个，用于验证攻击 +3 可叠加与跨关保留。
 
