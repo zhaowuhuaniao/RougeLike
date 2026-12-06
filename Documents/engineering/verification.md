@@ -2404,3 +2404,112 @@ avg levels 7.00 / 10、max level 7、avg kills 13.00、avg turns 136.00、deaths
 - `AGENTS.md`、`Documents/gdd/concept.md`：明确 `ItemCounts` 只记永久攻击道具。
 - `Documents/engineering/verification.md`：本节。
 - 未动 HUD。
+
+## 59. Boss 后摇可见 / 移动抖动 / 预警箭头（2026-12-06）
+
+### 59.1 复现
+
+- 场景：真实内容 `unit_boss_a5`（size 2、recovery 3、`wp_sword`、`tree.boss_basic`），玩家站在 Boss 2×2 足迹左缘，连续 `Wait()` 20 回合。
+- 证据：`out/boss-trace.txt`（纯 Model，含“攻击一次后 Boss 移动”的场景 2）、`out/boss-view-trace.txt`（临时 View 探针：每回合 View 收到的 Hit 事件与 Boss 精灵补间偏移；探针代码已删除）。
+
+20 回合 Model 节奏（每回合末状态）：
+
+```
+turn | intent   | charge | telegraph | recover | bossPos | bossHp | playerHp
+   1 | Charge   |      1 | Left      |       0 | (4,4)   |     24 |       26
+   2 | Recover  |      0 | null      |       3 | (4,4)   |     24 |       23   Attack(enemy_0->player)+Hit(player<-enemy_0,3)
+   3 | Recover  |      0 | null      |       2 | (4,4)   |     24 |       23
+   4 | Recover  |      0 | null      |       1 | (4,4)   |     24 |       23
+   5 | Recover  |      0 | null      |       0 | (4,4)   |     24 |       23
+   6 | Charge   |      1 | Left      |       0 | (4,4)   |     24 |       23
+```
+
+结论：**后摇、蓄力和预警方向的 Model 节奏都正确**，三个现象都落在表现层。
+
+### 59.2 根因与修复
+
+**A. 后摇“看不见”**
+
+- Model 出手后 `BeginRecovery` 写入 `RecoverTurns=3`、`Intent=Recover`、`Telegraph=null`，之后 3 个环境阶段依次 3→2→1→0，期间不移动不蓄力；第 4 个阶段才重新蓄力。
+- View 里后摇与待机都画成 `_palette.Food`，棋盘上完全一样；HUD 虽有“后摇”文字，但棋盘上没有可读状态。
+- 修复：`ActorAnimator.Render` 在 `Intent == Recover` 时改用 `_palette.Wall`（冷灰）；蓄力紫、待机红、后摇灰三态可区分。
+- `--shot boss` 增加断言：Boss 出手后那一帧必须是 `Recover`、`RecoverTurns=3`，且精灵颜色必须等于 `palette.Wall`。
+
+**B. 每走一步都像受击**
+
+- Model 事件层没有重复 Hit：`out/boss-view-trace.txt` 中所有移动/等待回合 `hits=[]`；`out/boss-trace.txt` 场景 2 的 Boss 移动回合也没有 Boss 的 `Hit`。事件列表每回合由 `BeginEvents()` 重建，不存在残留。
+- 真正原因在 `ActorAnimator.Capture`：它把敌人的补间起点记成 `enemy.Position`（锚点），而 `Render` 的目标是足迹中心（锚点 + `(size-1)*0.5`）。2×2 Boss 因此每回合都从锚点弹回中心（实测 `offset=(-0.5,-0.5)`），移动回合还会斜着滑 1.5 格；这个“弹一下”看起来就是受击抖动，但因为 Model 没发 Hit，闪白并没有被真正触发。
+- 修复：`Capture` 对敌人按 `(size-1)*0.5` 记录足迹中心（新增 `RecordCenter`），1×1 敌人行为不变；补间起点与 `Place` 的目标点使用同一个偏移。
+- `--shot boss` 增加断言：2×2 Boss 的补间起点必须等于足迹中心，不等于就 `SHOT FAIL`。
+- 连续命中仍只由真实 `Hit` 驱动：`PlayHit` 入口未改，只在拿到 `Hit` 事件时触发闪白/抖动。
+
+**C. 预警箭头看不到**
+
+- Model 蓄力时 `TelegraphDirection` 有值（检查 `boss.telegraph-set-during-charge`）。
+- 箭头本身画得出来，但排序 `6` 低于 Boss 的 HP 数字（阴影 7 / 文字 8）；2×2 时箭头位于足迹中心偏上，底部会被 HP 数字压住。另外旧的 `--shot boss` 直接渲染 A5 初始态，Boss 还没进入射程，截图里根本没有预警。
+- 修复：箭头 `sortingOrder` 提到 `TelegraphOrder = 9`（高于敌人血条与 HP 数字，低于伤害数字与覆盖层）；`--shot boss` 改为让 Boss 沿正式回合走到玩家身边、真实进入蓄力后再截图，并断言箭头可见、排序高于 HP 数字、水平居中、位于足迹中心偏上。
+- `ActorHealthBar` 公开 `EnemyTopTextOrder`，断言不写魔法数。
+
+### 59.3 新增检查（Model，`--selftest` 147）
+
+- `boss.telegraph-set-during-charge`：真实 `unit_boss_a5` 站定后 `Intent=Charge`、`ChargeRemaining=1`、`TelegraphDirection=Left`、不移动。
+- `boss.recovery-blocks-three-phases`：出手后连续 3 个环境阶段 `Intent=Recover`、`RecoverTurns` 2/1/0、不移动、不蓄力、`Telegraph=null`、不产生 Boss `Hit`；第 4 个阶段才重新蓄力。
+- `boss.no-hit-event-on-move`：先用真实玩家攻击打 Boss 一次（必须产生 Boss `Hit`），再后退让 Boss 追；随后所有移动/等待回合的事件列表都不得含 Boss 的 `Hit`，且至少发生一次移动。
+
+### 59.4 反验（改坏 → 报错 → 改回）
+
+| 改坏 | 实际报错 |
+| --- | --- |
+| `StartCharge` 不写 `TelegraphDirection` | `FAIL boss.telegraph-set-during-charge: telegraph is null during charge`（共 `SELFTEST FAILED 7`，`boss.recovery-blocks-three-phases`、`boss.charge-one-telegraph-turn` 等同类检查也会失败） |
+| `BeginRecovery` 把 `RecoverTurns` 置 0 | `FAIL boss.recovery-blocks-three-phases: recover turns 0 after the attack, expected 3`（`SELFTEST FAILED 8`） |
+| `TryMoveEnemy` 移动后误发 Boss `Hit` | `FAIL boss.no-hit-event-on-move: boss got a Hit event on a move turn (3,2->2,2)`（`SELFTEST FAILED 1`） |
+| `Capture` 改回只记锚点 | `SHOT FAIL: boss tween starts at (3.00, 4.00, -0.10), expected footprint center (3.50, 4.50, -0.10)` |
+| 后摇颜色改回待机红 | `SHOT FAIL: boss recover color RGBA(1.000, 0.365, 0.365, 1.000) is not the recover wall color RGBA(0.227, 0.251, 0.333, 1.000)` |
+| 箭头排序改回 6 | `SHOT FAIL: telegraph order 6 is not above enemy HP text 8` |
+
+全部改回后 `SELFTEST PASSED 147`，`--shot boss` 恢复 `SHOT OK`。
+
+### 59.5 全量验收
+
+```
+dotnet build tools\ModelHarness\ModelHarness.csproj
+    0 个警告，0 个错误
+
+.\tools\run-game.ps1 --check
+TUNING OK (7 tables, 15 rows)
+check: 108 ui keys, languages: zh, en
+CHECK OK
+
+.\tools\run-game.ps1 --selftest
+SELFTEST PASSED 147
+
+dotnet ... --simulate --runs 10 --seed 12345（两次逐字一致）
+simulate: 10 runs, seed 12345..12354
+  avg levels: 7.00 / 10   max level: 7
+  skill skill.move: 840
+  skill skill.charge: 380
+  bt substream base seed: 12345
+  avg kills: 13.00   avg turns: 136.00
+  deaths: 10   total kills: 130
+
+.\tools\run-game.ps1 --shot boss out\boss-behavior.png
+SHOT TELEGRAPH visible id=enemy_0 dir=Left order=9 pos=(3.5,4.94)
+SHOT BOSS ANCHOR OK from=(3.5,4.5)
+SHOT BOSS RECOVER COLOR OK color=RGBA(0.227, 0.251, 0.333, 1.000) turns=3
+SHOT BOSS OK turn=14 intent=Charge charge=1 telegraph=Left recover=0 pos=(3,4)
+SHOT OK ... screen=boss
+
+.\tools\run-game.ps1 --shot boss out\boss-telegraph.png
+SHOT OK ... screen=boss
+```
+
+Unity batchmode 编译日志无 `error CS` / `Compilation failed`。模拟结果与本次改动前完全一致（本次没有改 Model 规则），并与 brick-64 的 `out/consumables-sim-1.txt` 相同：charge 380 / turns 136；`out/baseline-sim-1.txt` 是更早砖的旧基线（charge 370 / turns 133），差异不是本次引入的。
+
+### 59.6 文件
+
+- `Assets/Screens/ActorAnimator.cs`：`Capture` 按足迹中心记录补间起点；Recover 冷灰；`TelegraphOrder=9`。
+- `Assets/Screens/ActorHealthBar.cs`：新增 `EnemyTopTextOrder`，供箭头排序断言。
+- `Assets/Editor/ShotTool.cs`：`--shot boss` 真实走到蓄力态，断言箭头/补间起点/后摇颜色。
+- `tools/ModelHarness/Tests/BossRhythmTests.cs`：3 条新检查；`SelfTest.cs` 注册。
+- `Documents/engineering/verification.md`：本节。
+- 未改关卡、数值表、行为树或无关 UI。

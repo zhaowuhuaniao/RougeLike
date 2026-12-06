@@ -96,12 +96,49 @@ if (screen == "portal")
                 }
 else if (screen == "boss")
                 {
-                    if (content.Levels.TryGet("A5", out var bossLevel))
+                    // 从真实的 A5 关卡出发，让 Boss 自己走到玩家身边再起手蓄力：
+                    // 截图里既要有 2×2 足迹上的方向箭头，也要验证后摇颜色与移动补间起点。
+                    if (!content.Levels.TryGet("A5", out var bossLevel))
+                        throw new InvalidOperationException("A5 level is missing");
+
+                    var bossRun = LevelBuilder.Create(bossLevel, content.Config, content.Weapons, 1,
+                        content.Equipment, content.Items, content.Units);
+                    var bossEngine = new TurnEngine(bossRun);
+                    var boss = bossRun.Enemies[0];
+                    view.Render(bossRun, animate: false);
+                    AdvanceToTelegraph(bossRun, bossEngine, boss);
+
+                    // 预警态：箭头必须在可见、且排序高于 HP 数字。
+                    view.Render(bossRun, animate: false);
+                    VerifyBossTelegraph(boss);
+
+                    // 下一回合 Boss 出手并进入后摇：位置没变，所以补间的起点必须仍是
+                    // 足迹中心，而不是锚点（旧 bug 会让 2×2 Boss 每回合抖动半格）。
+                    view.Capture(bossRun);
+                    bossEngine.Wait();
+                    view.Render(bossRun, animate: true);
+                    VerifyBossMoveAnchor(boss);
+                    VerifyBossRecovery(boss, palette);
+                    Debug.Log($"SHOT BOSS RECOVER turn={bossRun.Turn} intent={boss.Intent} " +
+                              $"recover={boss.RecoverTurns} telegraph={(boss.TelegraphDirection?.ToString() ?? "null")}");
+
+                    // 走完后摇后重新蓄力，最终截图停在可看到箭头的那一帧。
+                    var reguard = 0;
+                    while (boss.TelegraphDirection == null && reguard++ < 8)
                     {
-                        var bossRun = LevelBuilder.Create(bossLevel, content.Config, content.Weapons, 1, content.Equipment, content.Items, content.Units);
-                        view.Render(bossRun, animate: false);
-                        hud.Render(bossRun, "A", "A5");
+                        if (bossRun.Status != RunStatus.Playing)
+                            throw new InvalidOperationException("boss level ended before the second telegraph");
+                        bossEngine.Wait();
                     }
+                    if (boss.TelegraphDirection == null)
+                        throw new InvalidOperationException("boss did not recharge after recovery");
+
+                    view.Render(bossRun, animate: false);
+                    hud.Render(bossRun, "A", "A5");
+                    VerifyBossTelegraph(boss);
+                    Debug.Log($"SHOT BOSS OK turn={bossRun.Turn} intent={boss.Intent} charge={boss.ChargeRemaining} " +
+                              $"telegraph={boss.TelegraphDirection} recover={boss.RecoverTurns} " +
+                              $"pos=({boss.Position.X},{boss.Position.Y})");
                 }
                 else if (screen == "shop") overlay.Show(OverlayText.Shop(session.Shop, session.Stats, localization));
                 else if (screen == "meta") overlay.Show(OverlayText.Meta(meta, content.Progression, localization));
@@ -130,6 +167,89 @@ else if (screen == "boss")
                 Debug.LogError($"SHOT FAIL: {ex.Message}");
                 EditorApplication.Exit(1);
             }
+        }
+
+        /// <summary>
+        /// 让 A5 的 Boss 自己走到玩家身边并起手蓄力；进不了预警态就让 --shot 失败，
+        /// 避免交出一张“Boss 还没进射程”的假截图。
+        /// </summary>
+        private static void AdvanceToTelegraph(RunState run, TurnEngine engine, Actor boss)
+        {
+            var guard = 0;
+            while (boss.TelegraphDirection == null && guard++ < 30)
+            {
+                if (run.Status != RunStatus.Playing)
+                    throw new InvalidOperationException("boss level ended before the telegraph");
+                engine.Wait();
+            }
+            if (boss.TelegraphDirection == null)
+                throw new InvalidOperationException("boss never entered charge/telegraph state");
+        }
+
+        /// <summary>
+        /// 2×2 Boss 的精灵目标是足迹中心；Capture 记录补间起点时也必须用中心，
+        /// 否则每回合都会从锚点弹回中心，看起来像受击抖动。
+        /// </summary>
+        private static void VerifyBossMoveAnchor(Actor boss)
+        {
+            var sprite = GameObject.Find(boss.Id);
+            if (sprite == null) throw new InvalidOperationException("boss sprite is missing");
+            var offset = (boss.Size - 1) * 0.5f;
+            var expected = new Vector3(boss.Position.X + offset, boss.Position.Y + offset, -0.1f);
+            var delta = sprite.transform.localPosition - expected;
+            if (delta.sqrMagnitude > 0.0001f)
+                throw new InvalidOperationException(
+                    $"boss tween starts at {sprite.transform.localPosition}, expected footprint center {expected}");
+            Debug.Log($"SHOT BOSS ANCHOR OK from=({expected.x:0.##},{expected.y:0.##})");
+        }
+
+        /// <summary>
+        /// 后摇阶段（Intent=Recover）Boss 色块必须换成冷灰，和待机红区分开；
+        /// 只靠 HUD 文字提示不够，棋盘上也要能看出这 3 个阶段不能行动。
+        /// </summary>
+        private static void VerifyBossRecovery(Actor boss, Palette palette)
+        {
+            if (boss.Intent != EnemyIntent.Recover || boss.RecoverTurns <= 0)
+                throw new InvalidOperationException(
+                    $"boss is not recovering: intent={boss.Intent} recover={boss.RecoverTurns}");
+            var sprite = GameObject.Find(boss.Id);
+            if (sprite == null) throw new InvalidOperationException("boss sprite is missing");
+            var renderer = sprite.GetComponent<SpriteRenderer>();
+            if (renderer == null) throw new InvalidOperationException("boss sprite has no renderer");
+            var color = renderer.color;
+            if (Mathf.Abs(color.r - palette.Wall.r) > 0.001f ||
+                Mathf.Abs(color.g - palette.Wall.g) > 0.001f ||
+                Mathf.Abs(color.b - palette.Wall.b) > 0.001f)
+                throw new InvalidOperationException(
+                    $"boss recover color {color} is not the recover wall color {palette.Wall}");
+            Debug.Log($"SHOT BOSS RECOVER COLOR OK color={color} turns={boss.RecoverTurns}");
+        }
+
+        /// <summary>
+        /// 截图用断言：蓄力中的 Boss 必须在场景里有一个可见、排序高于 HP 数字、
+        /// 且落在 2×2 足迹中心偏上的预警箭头。缺一就 SHOT FAIL，而不是交一张没预警的图。
+        /// </summary>
+        private static void VerifyBossTelegraph(Actor boss)
+        {
+            var arrow = GameObject.Find("telegraph." + boss.Id);
+            if (arrow == null) throw new InvalidOperationException("telegraph sprite is missing");
+            var renderer = arrow.GetComponent<SpriteRenderer>();
+            if (renderer == null || !renderer.enabled)
+                throw new InvalidOperationException("telegraph sprite is not visible");
+            if (renderer.sortingOrder <= ActorHealthBar.EnemyTopTextOrder)
+                throw new InvalidOperationException(
+                    $"telegraph order {renderer.sortingOrder} is not above enemy HP text {ActorHealthBar.EnemyTopTextOrder}");
+
+            var offset = (boss.Size - 1) * 0.5f;
+            var position = arrow.transform.localPosition;
+            if (Mathf.Abs(position.x - (boss.Position.X + offset)) > 0.01f)
+                throw new InvalidOperationException($"telegraph x {position.x} is not centered on the footprint");
+            if (position.y <= boss.Position.Y + offset)
+                throw new InvalidOperationException($"telegraph y {position.y} is not above the footprint center");
+            if (position.y > boss.Position.Y + boss.Size)
+                throw new InvalidOperationException($"telegraph y {position.y} escaped the footprint");
+            Debug.Log($"SHOT TELEGRAPH visible id={boss.Id} dir={boss.TelegraphDirection} " +
+                      $"order={renderer.sortingOrder} pos=({position.x:0.##},{position.y:0.##})");
         }
 
         /// <summary>

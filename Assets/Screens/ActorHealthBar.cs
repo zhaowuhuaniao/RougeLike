@@ -59,6 +59,9 @@ namespace Rougelike.Screens
         /// <summary>玩家血条数字的最高 sortingOrder（蛇头）；伤害数字要再压它一层。</summary>
         public const int PlayerTopTextOrder = TextOrder + PlayerLayerCount - 1;
 
+        /// <summary>敌人血条数字使用的 sortingOrder（敌人没有玩家那种逐节层数）；预警箭头必须高于它。</summary>
+        public const int EnemyTopTextOrder = TextOrder;
+
         private readonly Dictionary<string, Bar> _bars = new Dictionary<string, Bar>(StringComparer.Ordinal);
         private readonly List<string> _seen = new List<string>();
 

@@ -33,6 +33,9 @@ namespace Rougelike.Screens
         private const float ArrowAlpha = 0.6f;       // 预警箭头不透明度（压住数字时仍可读）
         private const float ArrowRise = 0.28f;       // 箭头中心在方格中心之上的偏移（格）
         private const float ArrowRisePerCell = 0.16f; // Boss 每多占一格上移的量
+        // 预警必须压在敌人血条（3..5）与 HP 数字（7/8）之上，否则 2×2 Boss 的
+        // HP 文字会盖住箭头底部；仍低于伤害数字（28）与覆盖层（50）。
+        private const int TelegraphOrder = 9;
 
         private readonly Dictionary<string, Entry> _entries = new Dictionary<string, Entry>(StringComparer.Ordinal);
         private readonly Dictionary<string, Vector3> _previous = new Dictionary<string, Vector3>(StringComparer.Ordinal);
@@ -92,7 +95,11 @@ namespace Rougelike.Screens
                     Record(BodyVisualId(segment), segment.Position);
                 }
             foreach (var enemy in run.Enemies)
-                if (enemy.IsAlive) Record(enemy.Id, enemy.Position);
+                if (enemy.IsAlive)
+                    // 敌人精灵的目标点是“足迹中心”：1×1 无偏移，2×2 Boss 偏移 +0.5。
+                    // 补间起点必须用同一个中心点，否则每次 Render 都会先从锚点跳到中心，
+                    // 看起来像每回合都被打了一下（Boss 受击抖动的来源）。
+                    RecordCenter(enemy.Id, enemy.Position, (enemy.Size - 1) * 0.5f);
         }
 
         /// <summary>
@@ -115,6 +122,15 @@ namespace Rougelike.Screens
         private void Record(string id, Cell cell)
         {
             _previous[id] = new Vector3(cell.X, cell.Y, -0.1f);
+        }
+
+        /// <summary>
+        /// 记录一个以足迹中心为目标的精灵位置：offset 与 Place 的 footprint 偏移一致，
+        /// 多格单位因此不会再从锚点滑向中心。
+        /// </summary>
+        private void RecordCenter(string id, Cell cell, float offset)
+        {
+            _previous[id] = new Vector3(cell.X + offset, cell.Y + offset, -0.1f);
         }
 
         /// <summary>
@@ -155,12 +171,17 @@ namespace Rougelike.Screens
             foreach (var enemy in run.Enemies)
             {
                 if (!enemy.IsAlive) continue;
-                var color = enemy.IsCharging ? _palette.Hazard : _palette.Food;
+                // 三种可读状态：蓄力紫、后摇冷灰、其余待机红。后摇只靠 HUD 文字提示
+                // 太容易错过，棋盘上的色块也必须能看出这 3 个阶段不能行动。
+                var color = enemy.IsCharging ? _palette.Hazard
+                    : enemy.Intent == EnemyIntent.Recover ? _palette.Wall
+                    : _palette.Food;
                 var offset = (enemy.Size - 1) * 0.5f;
                 Place(enemy.Id, enemy.Position, color, 0.8f * enemy.Size, null, offset);
 
                 // 蓄力预警：水平居中，垂直方向让开方格中心的 HP 数字（普通 +0.26 格，
-                // Boss +0.44 格），alpha 0.6；排序压过顶部血条、低于数字，所以三者都看得见。
+                // Boss +0.44 格），alpha 0.6；TelegraphOrder 已高于血条与 HP 数字，
+                // 2×2 Boss 的箭头不会被色块/血条/数字盖住。
                 // 不蓄力时模型会清空方向，这里随之隐藏。
                 if (enemy.TelegraphDirection.HasValue)
                 {
@@ -168,7 +189,7 @@ namespace Rougelike.Screens
                     var arrow = Place("telegraph." + enemy.Id, enemy.Position, Color.white,
                         ArrowScale + ArrowScalePerCell * (size - 1), _arrow, offset,
                         TelegraphAngle(enemy.TelegraphDirection.Value),
-                        ArrowRise + ArrowRisePerCell * (size - 1), sortingOrder: 6);
+                        ArrowRise + ArrowRisePerCell * (size - 1), sortingOrder: TelegraphOrder);
                     arrow.BaseColor = new Color(1f, 1f, 1f, ArrowAlpha);
                     arrow.Renderer.color = arrow.BaseColor;
                 }
