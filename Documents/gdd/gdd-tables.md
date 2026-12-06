@@ -113,7 +113,7 @@
 
 | 类别 | 数量 | 出现场景 | 能否买卖 | 表 |
 |---|---|---|---|---|
-| **武器** | **一局只有 1 把**，开局携带，整局不变 | 战斗（自动发射/撞击） | 否 | `weapons.json` |
+| **武器** | **一局只有 1 把**，开局携带，整局不变**（2026-12-06 已调整：初始房间可通过地面武器交换，进关后以手持为准）** | 战斗（自动发射/撞击） | 否 | `weapons.json` |
 | **装备** | 多件，负载在**蛇身**上 | 战斗（有战斗逻辑） | 能 | `equipment.json` |
 | **道具** | 多件 | **不出现在战斗场景**，只提供额外效果 | 能 | `items.json` |
 
@@ -153,6 +153,8 @@
 | `params` | object | | 参数 |
 | `price` | int | ✓ | 局内售价 |
 
+> **2026-12-06 已调整**：道具效果改为 `effects` 数组（见 §2.2.1）；旧 `effect` / `params` / `kind` 仅作兼容，不再作为新内容写法。
+
 两种典型效果：
 
 ```json
@@ -163,6 +165,50 @@
 > 每回合自动回血已从规则层移除（2026-12-06）；回血类道具需要重新设计独立效果，不能引用已删除的 `regenPerTurn`。
 > 「每受到 5 点伤害回 1 点血」这类需要**触发器**：`damageTaken / kill / turnStart / bodySegmentLost`。
 > 触发器是有限枚举，效果是接口实现——**复杂度可控，又能扩展**。
+
+### 2.2.1 效果结构（2026-12-06 起）
+
+道具与武器共用同一套数据化效果：**一个效果 = 类型 + 触发时机 + 目标 + 概率 + 参数**。`effects` 是效果数组，按 `order` 升序稳定执行；没有 `order` 视为 0，同 `order` 保持列表顺序。
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `effects` | array | | 效果列表；省略时按旧 `kind` 合成等价效果（兼容旧数据） |
+| `type` | string | ✓ | 效果类型。内置：`heal` / `grant-action` / `grow-body` / `damage` / `stat`；未知类型在内容校验时报错 |
+| `trigger` | string | ✓ | 触发时机：`onPickup` / `onUse` / `onHit` / `onDamaged` / `onKill` / `onTurnStart` / `onTurnEnd` / `onEquip` / `onUnequip`；武器触发器容器会覆写为容器的 `on` |
+| `target` | string | | 作用对象：`self` / `triggerer` / `currentTarget` / `allEnemies` / `randomEnemy` / `cell`；省略时按场景默认目标（命中类默认本次目标） |
+| `order` | int | | 执行顺序，默认 0；升序稳定执行 |
+| `chancePercent` | int | | 触发概率 **0–100**，默认 100；0/100 边界不消耗随机数 |
+| `amount` | number | | 数值：伤害/治疗量/行动点/身体长度/属性加成，由 `type` 解释 |
+| `stat` | string | | 修改属性时使用；当前支持 `attack` |
+| `statusId` | string | | 状态 id，预留 |
+| `itemId` | string | | 关联道具/召唤物 id，预留 |
+| `durationTurns` | int | | 持续回合数，如香蕉 5 |
+| `params` | object | | 类型专属参数 |
+
+`useMode` 决定道具进入哪条路径：
+
+| `useMode` | 含义 | 库存与跨关 |
+|---|---|---|
+| `autoUse` | 拾取即执行使用效果 | 即时消耗，不进入永久库存 |
+| `passive` | 拾取只登记永久效果 | 永久攻击道具进入库存，跨关携带 |
+| `inventory` | 背包占位 | 未实现；拾取不会生效，道具留在地上 |
+
+旧四种道具的迁移口径：
+
+| 旧 `kind` | 新效果 | 触发 / 目标 | 库存 |
+|---|---|---|---|
+| `heal` | `type=heal`、`amount`（苹果 5） | `onUse` / `self` | 即时消耗 |
+| `extraAction` | `type=grant-action`、`durationTurns`（香蕉 5） | `onUse` / `self` | 即时消耗；剩余回合属于角色状态，可跨关 |
+| `grow` | `type=grow-body`、`amount`（草莓 1） | `onUse` / `self` | 即时消耗 |
+| `attack` | `type=stat`、`stat=attack`、`amount`（攻击徽章 3） | `onPickup` / `self` | 永久库存，跨关按数量重算攻击加成 |
+
+兼容与边界：
+
+- 没有 `effects` 的旧数据仍按 `kind` 合成等价效果，行为不变；旧 `effect` / `params` 写法不再作为新内容入口。
+- 只有永久攻击道具进入永久库存；回血、额外行动、长身体是即时消耗品，生效后不进入库存。
+- 背包与主动使用未实现；Q/E 仍为占位，道具拾取即生效。
+- 同一效果列表按固定顺序执行；每个效果独立判概率；效果造成击杀时，死亡在本次效果结算后补判。
+- 当前可由 `stat` 永久修改的角色属性只有 `attack`；其余属性没有可写字段，内容校验应拒绝。
 
 ### 2.3 待确认
 
@@ -183,6 +229,10 @@
 | `damage` | 全部 | 单次/单颗伤害 |
 | `cooldown` | 全部 | **按回合计算** |
 | `range` | 全部 | 近战恒 1；远程为最大飞行格数 |
+| `canAttack` | 全部 | 是否允许普通攻击，默认 `true`；`false` 时撞敌人按撞墙处理（转向、不移动、不扣行动点、不推进回合、无伤害/事件），远程也不会自动开火 |
+| `hitCount` | 全部 | 一次攻击的命中段数，默认 `1`，必须 ≥1；每段独立结算与概率 |
+| `onHitEffects` | 全部 | 每段命中执行的效果列表；为空时使用默认伤害，非空时不再叠加默认伤害 |
+| `triggers` | 全部 | 条件触发器列表，如 `{ "on": "move", "every": 2, "effects": [...] }`；成功移动后按步数触发 |
 | `firePattern` | 仅 ranged | `burst` / `spread` / `radial` |
 | `bulletCount` | 仅 ranged | 单次发射子弹数 |
 | `bulletType` | 仅 ranged | `projectile` / `laser` / `chain` |
@@ -195,7 +245,27 @@
 | `art.sfxFire` / `art.sfxHit` | 全部 | 音效 key |
 
 - **发射方向**：由**蛇头朝向**决定，子弹朝两侧飞（`combat-bullets.md` §7.6），表里不需要朝向字段。
-- `--check` 按 `kind` 校验必填项：`ranged` 必须有 `firePattern` / `bulletCount` / `bulletType` / `bulletSpeed`；`playerCellsPerTurn` 缺省 10；`melee` 的 `range` 必须为 1。
+- `--check` 按 `kind` 校验必填项：`ranged` 必须有 `firePattern` / `bulletCount` / `bulletType` / `bulletSpeed`；`playerCellsPerTurn` 缺省 10；`melee` 的 `range` 必须为 1。`canAttack` / `hitCount` 可选，`hitCount` 必须 ≥1；`onHitEffects` / `triggers` 里的 `type` / `trigger` 必须能解析，`triggers.on` 必须是已知触发时机。
+
+### 3.1 攻击管线（2026-12-06）
+
+一次攻击 = 一次攻击动作 + `hitCount` 个命中段。表现层只播一次攻击动作；规则层每段独立判定命中、概率、伤害；击杀在结算后补死亡事件，同一敌人一次攻击只补一次。
+
+- 默认伤害：`onHitEffects` 为空时，每段按“武器伤害 − 目标防御，最低 1”结算；非空时执行效果列表，不再叠加默认伤害。
+- 随机：每段命中用本局种子派生的独立随机子流；移动触发同样按种子派生；同一局面、同一操作顺序可复现。
+- 武器交换：攻击力、段数、触发按新武器重算；武器跨关保留；移动计数每关重建。
+- `canAttack=false` 还会阻止远程自动开火；撞敌人按撞墙处理，不产生命中/伤害/事件。
+
+### 3.2 两把房间武器
+
+| 武器 | 位置 / 标记 | 攻击 | 特殊规则 |
+|---|---|---|---|
+| `wp_double_strike` 双连击 | 初始房间 (5,2)，红色三角形 | 近战，2 伤害 × 2 段，每段独立 50% | 一次攻击只播一次动作 |
+| `wp_step_bolt` 步法雷 | 初始房间 (5,4)，蓝色三角形 | 禁止普通攻击 | 每成功移动 2 步，对随机存活敌人造成 3 伤害 |
+
+- 两把武器当前只出现在初始房间，并用于规则自检；普通关卡地面不放置。
+- 步法雷的“成功移动”只计实际改变位置的移动；撞墙、撞敌人、原地不动不计；移动计数每关从 0 开始。
+- 武器交换后以新武器为准；这一条把旧的“武器整局不变”改为“初始房间可换，进关后不变”。
 
 ---
 
@@ -252,3 +322,4 @@
 ## 变更记录
 
 - 2026-12-03：建立本文档，定义单位表 / 道具表 / 章节表引子 / 统计结构；标注迁移影响。
+- 2026-12-06：武器表补 `canAttack` / `hitCount` / `onHitEffects` / `triggers` 与攻击管线；道具表补 `effects` 结构、`useMode`、旧四种道具迁移；旧 `effect` / `params` 与武器“整局不变”标注已调整。
